@@ -1,0 +1,23 @@
+class_name MasteryData
+extends Resource
+
+enum Trigger {
+	TRIGGER_ALWAYS = 0,
+	TRIGGER_ON_ATTACK = 1,
+	TRIGGER_ON_DEFEND = 2,
+	TRIGGER_ON_COUNTER = 3,
+	TRIGGER_ON_KILL = 4,
+}
+
+@export var id: String = ""
+@export var display_name: String = ""
+@export var description: String = ""
+@export var trigger: int = Trigger.TRIGGER_ALWAYS
+@export var atk_bonus: int = 0
+@export var def_bonus: int = 0
+@export var hit_bonus: int = 0
+@export var crit_bonus: int = 0
+@export var avo_bonus: int = 0
+@export var spd_bonus: int = 0
+@export var min_distance: int = 0
+@export var refresh_on_kill: bool = false

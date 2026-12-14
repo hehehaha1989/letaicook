@@ -1,0 +1,535 @@
+extends Node3D
+
+enum PhaseState {
+	IDLE,
+	UNIT_SELECTED,
+	ACTION_SELECT,
+	FORECAST_CONFIRM,
+	ANIMATING,
+	ENEMY_PHASE,
+	BATTLE_OVER,
+}
+
+const TILE_SIZE: float = 1.0
+
+@onready var camera_rig: Node3D = $CameraRig
+@onready var camera: Camera3D = $CameraRig/Camera3D
+@onready var hud: BattleHUD = $BattleHUD
+
+var grid_map: GridMapData
+var units: Array[UnitState] = []
+var unit_views: Dictionary = {}
+var rng := RandomNumberGenerator.new()
+
+var _board_root: Node3D
+var _highlight_root: Node3D
+var _units_root: Node3D
+var _cursor_mesh: MeshInstance3D
+
+var _state: int = PhaseState.IDLE
+var _turn_number: int = 1
+var _selected_unit: UnitState = null
+var _move_origin: Vector2i = Vector2i.ZERO
+var _reachable_tiles: Dictionary = {}
+var _attackable_enemies: Array[UnitState] = []
+var _pending_target: UnitState = null
+var _hover_tile: Vector2i = Vector2i(-1, -1)
+
+var _camera_zoom: float = 10.5
+
+
+func _ready() -> void:
+	rng.randomize()
+	_board_root = Node3D.new()
+	_highlight_root = Node3D.new()
+	_units_root = Node3D.new()
+	add_child(_board_root)
+	add_child(_highlight_root)
+	add_child(_units_root)
+
+	_build_cursor()
+	_connect_hud()
+	_start_new_battle()
+
+
+func _connect_hud() -> void:
+	hud.end_turn_pressed.connect(_on_end_turn_pressed)
+	hud.wait_pressed.connect(_on_wait_pressed)
+	hud.cancel_pressed.connect(_on_cancel_pressed)
+	hud.confirm_attack_pressed.connect(_on_confirm_attack_pressed)
+	hud.restart_pressed.connect(_start_new_battle)
+
+
+func _build_cursor() -> void:
+	_cursor_mesh = MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(0.90, 0.90)
+	_cursor_mesh.mesh = plane
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(1.0, 0.92, 0.25, 0.45)
+	_cursor_mesh.material_override = mat
+	_cursor_mesh.visible = false
+	add_child(_cursor_mesh)
+
+
+func _start_new_battle() -> void:
+	for child in _board_root.get_children():
+		child.queue_free()
+	for child in _highlight_root.get_children():
+		child.queue_free()
+	for child in _units_root.get_children():
+		child.queue_free()
+	unit_views.clear()
+
+	grid_map = RosterFactory.create_demo_map()
+	units = RosterFactory.create_demo_units()
+	_turn_number = 1
+	_selected_unit = null
+	_pending_target = null
+	_state = PhaseState.IDLE
+
+	_build_board_meshes()
+	_spawn_unit_views()
+
+	camera_rig.position = Vector3(float(grid_map.width - 1) * 0.5, 0.0, float(grid_map.height - 1) * 0.5)
+	camera.position = Vector3(0.0, _camera_zoom, _camera_zoom * 0.85)
+	camera.look_at(camera_rig.position, Vector3.UP)
+
+	hud.hide_result()
+	hud.hide_forecast()
+	hud.show_unit(null)
+	hud.set_action_buttons(false, false)
+	hud.set_phase(_turn_number, true)
+	hud.set_log("第 1 回合开始！点击我方蓝色光环单位开始行动。")
+
+
+func _build_board_meshes() -> void:
+	var floor_scene: PackedScene = load("res://assets/generated/tile_floor.glb") as PackedScene if ResourceLoader.exists("res://assets/generated/tile_floor.glb") else null
+	var cover_scene: PackedScene = load("res://assets/generated/tile_cover.glb") as PackedScene if ResourceLoader.exists("res://assets/generated/tile_cover.glb") else null
+	var wall_scene: PackedScene = load("res://assets/generated/tile_wall.glb") as PackedScene if ResourceLoader.exists("res://assets/generated/tile_wall.glb") else null
+
+	for y in range(grid_map.height):
+		for x in range(grid_map.width):
+			var pos := Vector2i(x, y)
+			var t: int = grid_map.get_terrain(pos)
+			var tile_node: Node3D = null
+			if t == GridMapData.Terrain.TERRAIN_PLAIN and floor_scene != null:
+				tile_node = floor_scene.instantiate() as Node3D
+			elif t == GridMapData.Terrain.TERRAIN_COVER and cover_scene != null:
+				tile_node = cover_scene.instantiate() as Node3D
+			elif t == GridMapData.Terrain.TERRAIN_WALL and wall_scene != null:
+				tile_node = wall_scene.instantiate() as Node3D
+
+			if tile_node == null:
+				tile_node = _make_fallback_tile(t)
+			tile_node.position = Vector3(float(x) * TILE_SIZE, 0.0, float(y) * TILE_SIZE)
+			_board_root.add_child(tile_node)
+
+
+func _make_fallback_tile(t: int) -> Node3D:
+	var mesh_inst := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	var mat := StandardMaterial3D.new()
+	if t == GridMapData.Terrain.TERRAIN_WALL:
+		box.size = Vector3(0.9, 1.3, 0.9)
+		mesh_inst.position = Vector3(0.0, 0.65, 0.0)
+		mat.albedo_color = Color(0.14, 0.16, 0.20)
+	elif t == GridMapData.Terrain.TERRAIN_COVER:
+		box.size = Vector3(0.92, 0.45, 0.5)
+		mesh_inst.position = Vector3(0.0, 0.22, 0.0)
+		mat.albedo_color = Color(0.32, 0.40, 0.48)
+	else:
+		box.size = Vector3(0.94, 0.14, 0.94)
+		mesh_inst.position = Vector3(0.0, -0.07, 0.0)
+		mat.albedo_color = Color(0.22, 0.25, 0.30)
+	mesh_inst.mesh = box
+	mesh_inst.material_override = mat
+	return mesh_inst
+
+
+func _spawn_unit_views() -> void:
+	for u in units:
+		var view := UnitView.new()
+		_units_root.add_child(view)
+		view.setup(u, TILE_SIZE)
+		unit_views[u] = view
+
+
+func _process(delta: float) -> void:
+	_update_camera(delta)
+	_update_hover_tile()
+
+
+func _update_camera(delta: float) -> void:
+	var move_vec := Vector2.ZERO
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		move_vec.y -= 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		move_vec.y += 1.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		move_vec.x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		move_vec.x += 1.0
+
+	if move_vec.length() > 0.01:
+		move_vec = move_vec.normalized()
+		var basis := camera_rig.global_transform.basis
+		var forward := Vector3(basis.z.x, 0.0, basis.z.z).normalized()
+		var right := Vector3(basis.x.x, 0.0, basis.x.z).normalized()
+		camera_rig.position += (right * move_vec.x + forward * move_vec.y) * 7.5 * delta
+
+	if Input.is_key_pressed(KEY_Q):
+		camera_rig.rotate_y(1.6 * delta)
+	if Input.is_key_pressed(KEY_E):
+		camera_rig.rotate_y(-1.6 * delta)
+
+
+func _update_hover_tile() -> void:
+	var mouse_pos: Vector2 = get_viewport().get_mouse_position()
+	var ray_origin: Vector3 = camera.project_ray_origin(mouse_pos)
+	var ray_dir: Vector3 = camera.project_ray_normal(mouse_pos)
+	var ground_plane := Plane(Vector3.UP, 0.0)
+	var hit_variant: Variant = ground_plane.intersects_ray(ray_origin, ray_dir)
+	if hit_variant == null:
+		_cursor_mesh.visible = false
+		_hover_tile = Vector2i(-1, -1)
+		return
+
+	var hit: Vector3 = hit_variant
+	var gx: int = roundi(hit.x / TILE_SIZE)
+	var gy: int = roundi(hit.z / TILE_SIZE)
+	var gp := Vector2i(gx, gy)
+	if not grid_map.in_bounds(gp):
+		_cursor_mesh.visible = false
+		_hover_tile = Vector2i(-1, -1)
+		return
+
+	if gp != _hover_tile:
+		_hover_tile = gp
+		_cursor_mesh.position = Vector3(float(gp.x) * TILE_SIZE, 0.02, float(gp.y) * TILE_SIZE)
+		_cursor_mesh.visible = true
+		hud.set_terrain_text(grid_map.get_terrain_name(gp))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_camera_zoom = clampf(_camera_zoom - 1.0, 5.5, 18.0)
+			camera.position = Vector3(0.0, _camera_zoom, _camera_zoom * 0.85)
+			camera.look_at(camera_rig.position, Vector3.UP)
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_camera_zoom = clampf(_camera_zoom + 1.0, 5.5, 18.0)
+			camera.position = Vector3(0.0, _camera_zoom, _camera_zoom * 0.85)
+			camera.look_at(camera_rig.position, Vector3.UP)
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			_handle_left_click()
+		elif mb.button_index == MOUSE_BUTTON_RIGHT:
+			_on_cancel_pressed()
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		_on_cancel_pressed()
+
+
+func _clear_highlights() -> void:
+	for child in _highlight_root.get_children():
+		child.queue_free()
+
+
+func _add_tile_highlight(pos: Vector2i, color: Color) -> void:
+	var mi := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(0.86, 0.86)
+	mi.mesh = plane
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = color
+	mi.material_override = mat
+	mi.position = Vector3(float(pos.x) * TILE_SIZE, 0.012, float(pos.y) * TILE_SIZE)
+	_highlight_root.add_child(mi)
+
+
+func _show_selection_highlights() -> void:
+	_clear_highlights()
+	if _selected_unit == null:
+		return
+	if _state == PhaseState.UNIT_SELECTED:
+		for pos_key in _reachable_tiles.keys():
+			var pos: Vector2i = pos_key
+			_add_tile_highlight(pos, Color(0.20, 0.58, 1.0, 0.36))
+	for enemy in _attackable_enemies:
+		_add_tile_highlight(enemy.grid_pos, Color(1.0, 0.25, 0.25, 0.48))
+
+
+func _handle_left_click() -> void:
+	if _state == PhaseState.ANIMATING or _state == PhaseState.ENEMY_PHASE or _state == PhaseState.BATTLE_OVER:
+		return
+	if not grid_map.in_bounds(_hover_tile):
+		return
+
+	var clicked_unit: UnitState = grid_map.get_unit_at(_hover_tile, units)
+
+	if _state == PhaseState.IDLE:
+		if clicked_unit != null:
+			hud.show_unit(clicked_unit)
+			if clicked_unit.is_ally() and not clicked_unit.has_acted:
+				_select_unit(clicked_unit)
+		return
+
+	if _state == PhaseState.UNIT_SELECTED:
+		# Click an attackable enemy directly from current position
+		if clicked_unit != null and not clicked_unit.is_ally() and _attackable_enemies.has(clicked_unit):
+			_open_forecast(clicked_unit)
+			return
+		# Click another unacted ally to switch selection
+		if clicked_unit != null and clicked_unit.is_ally() and not clicked_unit.has_acted and clicked_unit != _selected_unit:
+			_select_unit(clicked_unit)
+			return
+		# Click a reachable tile (including own tile) to move/act
+		if _reachable_tiles.has(_hover_tile):
+			_preview_move_to(_hover_tile)
+			return
+		return
+
+	if _state == PhaseState.ACTION_SELECT:
+		if clicked_unit != null and not clicked_unit.is_ally() and _attackable_enemies.has(clicked_unit):
+			_open_forecast(clicked_unit)
+			return
+		if _hover_tile == _selected_unit.grid_pos:
+			_on_wait_pressed()
+		return
+
+	if _state == PhaseState.FORECAST_CONFIRM:
+		if clicked_unit == _pending_target:
+			_on_confirm_attack_pressed()
+		else:
+			_on_cancel_pressed()
+
+
+func _select_unit(u: UnitState) -> void:
+	_selected_unit = u
+	_move_origin = u.grid_pos
+	_state = PhaseState.UNIT_SELECTED
+	_reachable_tiles = grid_map.get_reachable_tiles(u, units)
+	_attackable_enemies = grid_map.get_attackable_enemies_from(u.grid_pos, u, units)
+	hud.show_unit(u)
+	hud.set_action_buttons(false, true)
+	_show_selection_highlights()
+
+
+func _preview_move_to(target_pos: Vector2i) -> void:
+	var path: Array[Vector2i] = grid_map.get_shortest_path(_move_origin, target_pos, _selected_unit, units)
+	_state = PhaseState.ANIMATING
+	_clear_highlights()
+	_selected_unit.grid_pos = target_pos
+	var view: UnitView = unit_views[_selected_unit]
+	await view.animate_move(path)
+	view.sync_from_state()
+
+	_state = PhaseState.ACTION_SELECT
+	_attackable_enemies = grid_map.get_attackable_enemies_from(_selected_unit.grid_pos, _selected_unit, units)
+	hud.set_action_buttons(true, true)
+	_show_selection_highlights()
+	if _attackable_enemies.size() > 0:
+		hud.set_log("点击红色高亮敌人查看战斗预测，或点击「待机」。")
+	else:
+		hud.set_log("射程内无敌人，可点击「待机」或右键取消移动。")
+
+
+func _open_forecast(target: UnitState) -> void:
+	_pending_target = target
+	_state = PhaseState.FORECAST_CONFIRM
+	var fc: Dictionary = CombatResolver.compute_forecast(_selected_unit, target, grid_map)
+	hud.show_forecast(_selected_unit, target, fc)
+	hud.set_action_buttons(false, true)
+
+
+func _on_confirm_attack_pressed() -> void:
+	if _state != PhaseState.FORECAST_CONFIRM or _selected_unit == null or _pending_target == null:
+		return
+	hud.hide_forecast()
+	hud.set_action_buttons(false, false)
+	_clear_highlights()
+	_state = PhaseState.ANIMATING
+
+	var attacker: UnitState = _selected_unit
+	var defender: UnitState = _pending_target
+	attacker.has_acted = true
+
+	var res: Dictionary = CombatResolver.resolve_combat(attacker, defender, grid_map, rng)
+	await _play_combat_sequence(res, attacker)
+
+	_selected_unit = null
+	_pending_target = null
+	if _check_battle_end():
+		return
+
+	_state = PhaseState.IDLE
+	_auto_end_turn_if_all_acted()
+
+
+func _play_combat_sequence(res: Dictionary, attacker: UnitState) -> void:
+	var steps: Array[Dictionary] = res["steps"]
+	var log_parts: PackedStringArray = []
+	for step in steps:
+		var s_atk: UnitState = step["attacker"]
+		var s_def: UnitState = step["defender"]
+		var atk_view: UnitView = unit_views[s_atk]
+		var def_view: UnitView = unit_views[s_def]
+
+		await atk_view.animate_attack_lunge(def_view.position)
+		if bool(step["hit"]):
+			var dmg: int = int(step["damage"])
+			var is_crit: bool = bool(step["crit"])
+			var tag: String = "暴击! -%d" % dmg if is_crit else "-%d" % dmg
+			var col: Color = Color(1.0, 0.85, 0.20) if is_crit else Color(1.0, 0.35, 0.35)
+			def_view.sync_from_state()
+			await def_view.show_floating_text(tag, col)
+			log_parts.append("%s %s %s (%d)" % [s_atk.data.unit_name, "暴击" if is_crit else "命中", s_def.data.unit_name, dmg])
+		else:
+			await def_view.show_floating_text("MISS", Color(0.75, 0.82, 0.90))
+			log_parts.append("%s 攻击 %s 未命中" % [s_atk.data.unit_name, s_def.data.unit_name])
+		atk_view.sync_from_state()
+		def_view.sync_from_state()
+
+	if bool(res["refreshed_attacker"]):
+		var m_name: String = str(res["refresh_mastery_name"])
+		var atk_view: UnitView = unit_views[attacker]
+		atk_view.sync_from_state()
+		await atk_view.show_floating_text("再行动!", Color(0.25, 0.95, 0.90))
+		log_parts.append("触发【%s】再行动!" % m_name)
+
+	hud.set_log(" | ".join(log_parts))
+
+
+func _on_wait_pressed() -> void:
+	if _selected_unit == null:
+		return
+	if _state != PhaseState.ACTION_SELECT and _state != PhaseState.UNIT_SELECTED:
+		return
+	_selected_unit.has_acted = true
+	var view: UnitView = unit_views[_selected_unit]
+	view.sync_from_state()
+	_selected_unit = null
+	_pending_target = null
+	_clear_highlights()
+	hud.hide_forecast()
+	hud.set_action_buttons(false, false)
+	_state = PhaseState.IDLE
+	_auto_end_turn_if_all_acted()
+
+
+func _on_cancel_pressed() -> void:
+	if _state == PhaseState.FORECAST_CONFIRM:
+		hud.hide_forecast()
+		_pending_target = null
+		_state = PhaseState.ACTION_SELECT if _selected_unit.grid_pos != _move_origin else PhaseState.UNIT_SELECTED
+		hud.set_action_buttons(_state == PhaseState.ACTION_SELECT, true)
+		return
+
+	if _state == PhaseState.ACTION_SELECT and _selected_unit != null:
+		_selected_unit.grid_pos = _move_origin
+		var view: UnitView = unit_views[_selected_unit]
+		view.sync_from_state()
+		_state = PhaseState.UNIT_SELECTED
+		_attackable_enemies = grid_map.get_attackable_enemies_from(_selected_unit.grid_pos, _selected_unit, units)
+		hud.set_action_buttons(false, true)
+		_show_selection_highlights()
+		return
+
+	if _state == PhaseState.UNIT_SELECTED:
+		_selected_unit = null
+		_clear_highlights()
+		hud.set_action_buttons(false, false)
+		_state = PhaseState.IDLE
+
+
+func _auto_end_turn_if_all_acted() -> void:
+	for u in units:
+		if u.is_alive() and u.is_ally() and not u.has_acted:
+			return
+	_start_enemy_phase()
+
+
+func _on_end_turn_pressed() -> void:
+	if _state == PhaseState.ANIMATING or _state == PhaseState.ENEMY_PHASE or _state == PhaseState.BATTLE_OVER:
+		return
+	_selected_unit = null
+	_pending_target = null
+	_clear_highlights()
+	hud.hide_forecast()
+	hud.set_action_buttons(false, false)
+	_start_enemy_phase()
+
+
+func _start_enemy_phase() -> void:
+	_state = PhaseState.ENEMY_PHASE
+	hud.set_phase(_turn_number, false)
+	hud.set_log("敌方回合行动中...")
+
+	for u in units:
+		if not u.is_alive() or u.is_ally():
+			continue
+		u.reset_turn()
+
+	for u in units:
+		if _state == PhaseState.BATTLE_OVER:
+			return
+		if not u.is_alive() or u.is_ally():
+			continue
+
+		var decision: Dictionary = EnemyAI.decide_action(u, units, grid_map)
+		var move_to: Vector2i = decision["move_to"]
+		var target: UnitState = decision["target"]
+
+		if move_to != u.grid_pos:
+			var path: Array[Vector2i] = grid_map.get_shortest_path(u.grid_pos, move_to, u, units)
+			u.grid_pos = move_to
+			var view: UnitView = unit_views[u]
+			await view.animate_move(path)
+			view.sync_from_state()
+
+		if target != null and target.is_alive():
+			var res: Dictionary = CombatResolver.resolve_combat(u, target, grid_map, rng)
+			await _play_combat_sequence(res, u)
+			if _check_battle_end():
+				return
+
+		u.has_acted = true
+		var u_view: UnitView = unit_views[u]
+		u_view.sync_from_state()
+		await get_tree().create_timer(0.18).timeout
+
+	_turn_number += 1
+	for u in units:
+		if u.is_alive() and u.is_ally():
+			u.reset_turn()
+			var view: UnitView = unit_views[u]
+			view.sync_from_state()
+
+	_state = PhaseState.IDLE
+	hud.set_phase(_turn_number, true)
+	hud.set_log("第 %d 回合 — 我方行动！" % _turn_number)
+
+
+func _check_battle_end() -> bool:
+	var allies_alive: int = 0
+	var enemies_alive: int = 0
+	for u in units:
+		if u.is_alive():
+			if u.is_ally():
+				allies_alive += 1
+			else:
+				enemies_alive += 1
+
+	if enemies_alive == 0:
+		_state = PhaseState.BATTLE_OVER
+		hud.show_result(true, _turn_number)
+		return true
+	if allies_alive == 0:
+		_state = PhaseState.BATTLE_OVER
+		hud.show_result(false, _turn_number)
+		return true
+	return false
