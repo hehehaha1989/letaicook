@@ -6,6 +6,7 @@ signal wait_pressed
 signal cancel_pressed
 signal confirm_attack_pressed
 signal restart_pressed
+signal return_to_hub_pressed
 
 var _phase_label: Label
 var _end_turn_btn: Button
@@ -89,6 +90,11 @@ func _build_ui() -> void:
 	_restart_btn.text = "重新开局"
 	_restart_btn.pressed.connect(func() -> void: restart_pressed.emit())
 	top_hbox.add_child(_restart_btn)
+
+	var hub_btn := Button.new()
+	hub_btn.text = "返回基地"
+	hub_btn.pressed.connect(func() -> void: return_to_hub_pressed.emit())
+	top_hbox.add_child(hub_btn)
 
 	# Top-center combat log banner
 	_log_label = Label.new()
@@ -209,10 +215,21 @@ func _build_ui() -> void:
 	_result_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	res_vbox.add_child(_result_label)
 
+	var res_btns := HBoxContainer.new()
+	res_btns.add_theme_constant_override("separation", 12)
+	res_vbox.add_child(res_btns)
+
 	var again_btn := Button.new()
 	again_btn.text = "再来一局"
+	again_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	again_btn.pressed.connect(func() -> void: restart_pressed.emit())
-	res_vbox.add_child(again_btn)
+	res_btns.add_child(again_btn)
+
+	var res_hub_btn := Button.new()
+	res_hub_btn.text = "返回基地"
+	res_hub_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	res_hub_btn.pressed.connect(func() -> void: return_to_hub_pressed.emit())
+	res_btns.add_child(res_hub_btn)
 
 
 func set_phase(turn_num: int, is_player_phase: bool) -> void:
@@ -252,8 +269,10 @@ func show_unit(u: UnitState) -> void:
 	_unit_info_label.text = "\n".join(lines)
 
 
-func show_forecast(attacker: UnitState, defender: UnitState, fc: Dictionary) -> void:
+func show_forecast(attacker: UnitState, defender: UnitState, fc: Dictionary, interactive: bool = true) -> void:
 	_forecast_panel.visible = true
+	_confirm_attack_btn.visible = interactive
+	_cancel_attack_btn.visible = interactive
 	var atk_mult: String = " x2" if bool(fc["attacker_double"]) else ""
 	var atk_total: int = int(fc["attacker_damage"]) * (2 if bool(fc["attacker_double"]) else 1)
 	var def_hp_after: int = maxi(0, defender.hp - atk_total)
@@ -270,12 +289,13 @@ func show_forecast(attacker: UnitState, defender: UnitState, fc: Dictionary) -> 
 	var def_masteries: Array = fc["defender_masteries"]
 	var m_text: String = ""
 	if atk_masteries.size() > 0:
-		m_text += "\n我方生效特质: " + ", ".join(atk_masteries)
+		m_text += "\n攻方生效特质: " + ", ".join(atk_masteries)
 	if def_masteries.size() > 0:
-		m_text += "\n敌方生效特质: " + ", ".join(def_masteries)
+		m_text += "\n守方生效特质: " + ", ".join(def_masteries)
 
+	var header: String = "【战斗预测 (距离 %d)】\n" % int(fc["distance"]) if interactive else "【敌方攻击预测 (距离 %d)】\n" % int(fc["distance"])
 	_forecast_label.text = (
-		"【战斗预测 (距离 %d)】\n" % int(fc["distance"])
+		header
 		+ "%s (HP %d → %d)\n" % [attacker.data.unit_name, attacker.hp, atk_hp_after]
 		+ "攻击伤害: %d%s  命中: %d%%  暴击: %d%%\n\n" % [int(fc["attacker_damage"]), atk_mult, int(fc["attacker_hit"]), int(fc["attacker_crit"])]
 		+ "%s (HP %d → %d)\n" % [defender.data.unit_name, defender.hp, def_hp_after]
@@ -288,12 +308,12 @@ func hide_forecast() -> void:
 	_forecast_panel.visible = false
 
 
-func show_result(victory: bool, turn_num: int) -> void:
+func show_result(victory: bool, turn_num: int, reward_credits: int = 0) -> void:
 	_result_overlay.visible = true
 	if victory:
-		_result_label.text = "任务完成！\n\n耗时 %d 回合肃清全部敌人。\n获得战利品: +250 信用点\n（Phase 2 将接入局外资源管理主界面）" % turn_num
+		_result_label.text = "任务完成！\n\n耗时 %d 回合肃清全部敌人。\n获得战利品: +%d 信用点（已存入事务所账户）" % [turn_num, reward_credits]
 	else:
-		_result_label.text = "行动失败…\n\n全队于第 %d 回合阵亡。\n调整站位与掩体利用后再试一次！" % turn_num
+		_result_label.text = "行动失败…\n\n全队于第 %d 回合阵亡。\n可返回基地调整特质与强化后再战！" % turn_num
 
 
 func hide_result() -> void:

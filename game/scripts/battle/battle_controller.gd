@@ -36,6 +36,9 @@ var _pending_target: UnitState = null
 var _hover_tile: Vector2i = Vector2i(-1, -1)
 
 var _camera_zoom: float = 10.5
+var _current_mission_title: String = "街区清剿"
+var _current_mission_reward: int = 250
+var _reward_granted: bool = false
 
 
 func _ready() -> void:
@@ -58,6 +61,7 @@ func _connect_hud() -> void:
 	hud.cancel_pressed.connect(_on_cancel_pressed)
 	hud.confirm_attack_pressed.connect(_on_confirm_attack_pressed)
 	hud.restart_pressed.connect(_start_new_battle)
+	hud.return_to_hub_pressed.connect(_on_return_to_hub_pressed)
 
 
 func _build_cursor() -> void:
@@ -83,8 +87,27 @@ func _start_new_battle() -> void:
 		child.queue_free()
 	unit_views.clear()
 
-	grid_map = RosterFactory.create_demo_map()
-	units = RosterFactory.create_demo_units()
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null:
+		var m_data: Dictionary = MissionCatalog.build_mission(gs.current_mission_id)
+		grid_map = m_data["map"]
+		_current_mission_title = str(m_data["title"])
+		_current_mission_reward = int(m_data["reward_credits"])
+		units = []
+		var spawns: Array = m_data["ally_spawns"]
+		for i in range(gs.roster.size()):
+			var spawn_pos: Vector2i = spawns[i] if i < spawns.size() else Vector2i(0, i)
+			units.append(UnitState.new(gs.roster[i], spawn_pos))
+		var enemies: Array[UnitState] = m_data["enemies"]
+		for e in enemies:
+			units.append(e)
+	else:
+		grid_map = RosterFactory.create_demo_map()
+		units = RosterFactory.create_demo_units()
+		_current_mission_title = "街区清剿"
+		_current_mission_reward = 250
+
+	_reward_granted = false
 	_turn_number = 1
 	_selected_unit = null
 	_pending_target = null
@@ -102,7 +125,7 @@ func _start_new_battle() -> void:
 	hud.show_unit(null)
 	hud.set_action_buttons(false, false)
 	hud.set_phase(_turn_number, true)
-	hud.set_log("第 1 回合开始！点击我方蓝色光环单位开始行动。")
+	hud.set_log("【%s】第 1 回合开始！点击我方蓝色光环单位开始行动。" % _current_mission_title)
 
 
 func _build_board_meshes() -> void:
@@ -492,8 +515,12 @@ func _start_enemy_phase() -> void:
 			view.sync_from_state()
 
 		if target != null and target.is_alive():
+			var fc: Dictionary = CombatResolver.compute_forecast(u, target, grid_map)
+			hud.show_forecast(u, target, fc, false)
+			await get_tree().create_timer(0.85).timeout
 			var res: Dictionary = CombatResolver.resolve_combat(u, target, grid_map, rng)
 			await _play_combat_sequence(res, u)
+			hud.hide_forecast()
 			if _check_battle_end():
 				return
 
@@ -526,10 +553,19 @@ func _check_battle_end() -> bool:
 
 	if enemies_alive == 0:
 		_state = PhaseState.BATTLE_OVER
-		hud.show_result(true, _turn_number)
+		if not _reward_granted:
+			_reward_granted = true
+			var gs: Node = get_node_or_null("/root/GameState")
+			if gs != null:
+				gs.complete_current_mission(_current_mission_reward)
+		hud.show_result(true, _turn_number, _current_mission_reward)
 		return true
 	if allies_alive == 0:
 		_state = PhaseState.BATTLE_OVER
-		hud.show_result(false, _turn_number)
+		hud.show_result(false, _turn_number, 0)
 		return true
 	return false
+
+
+func _on_return_to_hub_pressed() -> void:
+	get_tree().change_scene_to_file("res://scenes/hub.tscn")
