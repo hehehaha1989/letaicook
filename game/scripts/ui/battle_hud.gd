@@ -258,8 +258,11 @@ func show_unit(u: UnitState) -> void:
 	var team_str: String = "我方" if u.is_ally() else "敌方"
 	var status_str: String = "已行动" if u.has_acted else "可行动"
 	var range_str: String = "%d" % u.data.min_attack_range if u.data.min_attack_range == u.data.max_attack_range else "%d-%d" % [u.data.min_attack_range, u.data.max_attack_range]
+	var lv_str: String = "Lv.%d" % u.data.level
+	if u.is_ally():
+		lv_str += " (EXP %d/100)" % u.data.exp
 	var lines: PackedStringArray = [
-		"%s (%s | %s | %s)" % [u.data.unit_name, u.data.job_name, team_str, status_str],
+		"%s (%s | %s | %s | %s)" % [u.data.unit_name, u.data.job_name, lv_str, team_str, status_str],
 		"HP: %d / %d   MOV: %d   RNG: %s" % [u.hp, u.data.max_hp, u.data.move_range, range_str],
 		"ATK: %d   DEF: %d   SPD: %d   SKL: %d" % [u.data.atk, u.data.def, u.data.spd, u.data.skl],
 		"特质 (Masteries):",
@@ -308,10 +311,11 @@ func hide_forecast() -> void:
 	_forecast_panel.visible = false
 
 
-func show_result(victory: bool, turn_num: int, reward_credits: int = 0) -> void:
+func show_result(victory: bool, turn_num: int, reward_credits: int = 0, reward_exp: int = 0, level_ups: Array[String] = []) -> void:
 	_result_overlay.visible = true
 	if victory:
-		_result_label.text = "任务完成！\n\n耗时 %d 回合肃清全部敌人。\n获得战利品: +%d 信用点（已存入事务所账户）" % [turn_num, reward_credits]
+		var lv_line: String = "\n升级: " + ", ".join(level_ups) if level_ups.size() > 0 else ""
+		_result_label.text = "任务完成！\n\n耗时 %d 回合肃清全部敌人。\n战利品: +%d 信用点 | 全员 +%d EXP%s" % [turn_num, reward_credits, reward_exp, lv_line]
 	else:
 		_result_label.text = "行动失败…\n\n全队于第 %d 回合阵亡。\n可返回基地调整特质与强化后再战！" % turn_num
 

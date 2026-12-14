@@ -9,6 +9,7 @@ static func get_all_missions() -> Array[Dictionary]:
 			"title": "街区清剿",
 			"difficulty": "★",
 			"reward_credits": 250,
+			"reward_exp": 60,
 			"description": "肃清侵入外围街区的 4 名帮派成员（含 1 名铁拳头目）。",
 		},
 		{
@@ -16,6 +17,7 @@ static func get_all_missions() -> Array[Dictionary]:
 			"title": "仓库伏击",
 			"difficulty": "★★",
 			"reward_credits": 380,
+			"reward_exp": 85,
 			"description": "密集掩体货场内的交火：5 名敌人，包含双远程枪手交叉火力。",
 		},
 		{
@@ -23,6 +25,7 @@ static func get_all_missions() -> Array[Dictionary]:
 			"title": "霓虹天台决战",
 			"difficulty": "★★★",
 			"reward_credits": 550,
+			"reward_exp": 110,
 			"description": "双通道高危天台：6 名敌人，包含 2 名铁拳精英头目。",
 		},
 	]
@@ -98,6 +101,7 @@ static func build_mission(mission_id: String) -> Dictionary:
 				"title": "仓库伏击",
 				"difficulty": "★★",
 				"reward_credits": 380,
+				"reward_exp": 85,
 				"description": "密集掩体货场内的交火：5 名敌人，包含双远程枪手交叉火力。",
 				"map": grid,
 				"enemies": enemies,
@@ -123,6 +127,7 @@ static func build_mission(mission_id: String) -> Dictionary:
 				"title": "霓虹天台决战",
 				"difficulty": "★★★",
 				"reward_credits": 550,
+				"reward_exp": 110,
 				"description": "双通道高危天台：6 名敌人，包含 2 名铁拳精英头目。",
 				"map": grid,
 				"enemies": enemies,
@@ -142,6 +147,7 @@ static func build_mission(mission_id: String) -> Dictionary:
 				"title": "街区清剿",
 				"difficulty": "★",
 				"reward_credits": 250,
+				"reward_exp": 60,
 				"description": "肃清侵入外围街区的 4 名帮派成员（含 1 名铁拳头目）。",
 				"map": grid,
 				"enemies": enemies,

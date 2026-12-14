@@ -55,11 +55,25 @@ func _init() -> void:
 
 	# 4. Unequip & Training after earning mission credits
 	ok = _assert(gs.unequip_mastery(vanguard_data, "heavy_caliber"), "Unequip should succeed") and ok
-	gs.complete_current_mission(250)
+	var outcome: Dictionary = gs.complete_current_mission(250, 60)
 	ok = _assert(gs.credits == 260, "Credits should be 260 after mission_01 reward") and ok
+	ok = _assert(int(outcome["exp_gained"]) == 60 and vanguard_data.exp == 60, "Vanguard should have 60 EXP after mission") and ok
+	ok = _assert(gs.time_slot == 1, "Time slot should advance to 1 (黄昏) after mission") and ok
+
 	var hp_before: int = vanguard_data.max_hp
 	ok = _assert(gs.train_unit(vanguard_data, "hp"), "Training HP should succeed") and ok
 	ok = _assert(vanguard_data.max_hp == hp_before + 3 and gs.credits == 160, "Vanguard HP should +3 and credits -100") and ok
+
+	# 5. Drill training (+60 EXP) -> levels Vanguard Lv.1 -> Lv.2
+	var lv_before: int = vanguard_data.level
+	ok = _assert(gs.train_unit(vanguard_data, "drill"), "Drill training should succeed") and ok
+	ok = _assert(vanguard_data.level == lv_before + 1 and vanguard_data.exp == 20, "Vanguard should level up to Lv.2 with 20 EXP") and ok
+
+	# 6. Part-time job -> +90 credits, +15 EXP, advances time_slot to day 2 / 0
+	var job_res: Dictionary = gs.do_part_time_job("convenience_store", vanguard_data)
+	ok = _assert(int(job_res["credits_gained"]) == 90 and gs.credits == 190, "Convenience store job should grant +90 credits") and ok
+	ok = _assert(vanguard_data.exp == 35, "Vanguard EXP should be 35 after +15 EXP") and ok
+	ok = _assert(gs.day == 2 and gs.time_slot == 0, "Day should advance to Day 2 morning after 3 time slots") and ok
 
 	gs.free()
 

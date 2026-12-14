@@ -38,6 +38,7 @@ var _hover_tile: Vector2i = Vector2i(-1, -1)
 var _camera_zoom: float = 10.5
 var _current_mission_title: String = "街区清剿"
 var _current_mission_reward: int = 250
+var _current_mission_exp: int = 60
 var _reward_granted: bool = false
 
 
@@ -93,6 +94,7 @@ func _start_new_battle() -> void:
 		grid_map = m_data["map"]
 		_current_mission_title = str(m_data["title"])
 		_current_mission_reward = int(m_data["reward_credits"])
+		_current_mission_exp = int(m_data.get("reward_exp", 60))
 		units = []
 		var spawns: Array = m_data["ally_spawns"]
 		for i in range(gs.roster.size()):
@@ -106,6 +108,7 @@ func _start_new_battle() -> void:
 		units = RosterFactory.create_demo_units()
 		_current_mission_title = "街区清剿"
 		_current_mission_reward = 250
+		_current_mission_exp = 60
 
 	_reward_granted = false
 	_turn_number = 1
@@ -553,16 +556,20 @@ func _check_battle_end() -> bool:
 
 	if enemies_alive == 0:
 		_state = PhaseState.BATTLE_OVER
+		var lv_ups: Array[String] = []
 		if not _reward_granted:
 			_reward_granted = true
 			var gs: Node = get_node_or_null("/root/GameState")
 			if gs != null:
-				gs.complete_current_mission(_current_mission_reward)
-		hud.show_result(true, _turn_number, _current_mission_reward)
+				var outcome: Dictionary = gs.complete_current_mission(_current_mission_reward, _current_mission_exp)
+				var raw_lvs: Array = outcome.get("level_ups", [])
+				for lv_str in raw_lvs:
+					lv_ups.append(str(lv_str))
+		hud.show_result(true, _turn_number, _current_mission_reward, _current_mission_exp, lv_ups)
 		return true
 	if allies_alive == 0:
 		_state = PhaseState.BATTLE_OVER
-		hud.show_result(false, _turn_number, 0)
+		hud.show_result(false, _turn_number, 0, 0, [])
 		return true
 	return false
 
