@@ -21,3 +21,14 @@ enum Trigger {
 @export var spd_bonus: int = 0
 @export var min_distance: int = 0
 @export var refresh_on_kill: bool = false
+@export var job_key: String = ""
+@export var unlock_job_lv: int = 1
+@export var dp_cost: int = 30
+@export var mp_regen_per_turn: int = 0
+@export var mp_on_attack: int = 0
+@export var mp_cost_reduction: int = 0
+@export var heal_bonus_pct: int = 0
+@export var lifesteal_pct: float = 0.0
+@export var low_hp_atk_bonus: int = 0
+@export var aoe_dmg_bonus: int = 0
+

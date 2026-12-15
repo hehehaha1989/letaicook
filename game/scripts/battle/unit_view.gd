@@ -88,7 +88,13 @@ func sync_from_state() -> void:
 		return
 
 	position = grid_to_world(unit_state.grid_pos)
-	_hp_label.text = "%s\n%d/%d" % [unit_state.data.unit_name, unit_state.hp, unit_state.data.max_hp]
+	var max_hp_v: int = unit_state.data.get_eff_max_hp()
+	var max_mp_v: int = unit_state.data.get_eff_max_mp()
+	var tags: String = unit_state.get_status_tags()
+	if tags != "":
+		_hp_label.text = "%s\nHP %d/%d | MP %d/%d\n[%s]" % [unit_state.data.unit_name, unit_state.hp, max_hp_v, unit_state.mp, max_mp_v, tags]
+	else:
+		_hp_label.text = "%s\nHP %d/%d | MP %d/%d" % [unit_state.data.unit_name, unit_state.hp, max_hp_v, unit_state.mp, max_mp_v]
 
 	if unit_state.is_ally():
 		_hp_label.modulate = Color(0.85, 0.94, 1.0)

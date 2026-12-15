@@ -1,18 +1,28 @@
 class_name GameStateData
 extends Node
 
-const MAX_MASTERY_SLOTS: int = 3
+const SAVE_VERSION: int = 2
 const SAVE_PATH: String = "user://project_vigil_save.json"
 const TIME_LABELS: Array[String] = ["白天", "黄昏", "夜晚"]
 
 var day: int = 1
 var time_slot: int = 0
-var credits: int = 150
+var credits: int = 200
+var bp: int = 40
+
 var roster: Array[UnitData] = []
+var consumables: Dictionary = {}
+var equipment_inventory: Array[String] = []
+var completed_dungeon_ids: Array[String] = []
+var discovered_event_choices: Array[String] = []
+var active_dungeon: Dictionary = {}
+
+# Kept for backward-compatibility with legacy helpers/tests
 var unlocked_mastery_ids: Array[String] = []
 var completed_mission_ids: Array[String] = []
 var current_mission_id: String = "mission_01"
-var last_notice: String = "欢迎来到城区行动地图。点击各地点进行整备、打工、特训或出击！"
+
+var last_notice: String = "欢迎来到城区行动地图！可先在【事务所】转职配技能、【道场】花 BP 强化属性，再进入迷宫连战！"
 
 
 func _ready() -> void:
@@ -38,82 +48,227 @@ func advance_time() -> void:
 func _build_default_unit(
 	p_id: String,
 	p_name: String,
-	p_job: String,
 	p_job_key: String,
 	p_portrait: String,
 	hp: int,
+	mp: int,
 	atk: int,
 	def: int,
 	spd: int,
 	skl: int,
-	mov: int,
-	min_r: int,
-	max_r: int,
 	vkey: String,
-	m_ids: Array[String]
+	init_skills: Array[String],
+	init_masteries: Array[String],
+	weapon_id: String,
+	armor_id: String
 ) -> UnitData:
+	var jd: JobData = JobCatalog.get_job(p_job_key)
 	var u := UnitData.new()
 	u.id = p_id
 	u.unit_name = p_name
-	u.job_name = p_job
 	u.job_key = p_job_key
+	u.job_name = jd.display_name if jd != null else p_job_key
 	u.portrait_path = p_portrait
 	u.level = 1
 	u.exp = 0
 	u.team = UnitData.Team.TEAM_ALLY
 	u.max_hp = hp
+	u.max_mp = mp
 	u.atk = atk
 	u.def = def
 	u.spd = spd
 	u.skl = skl
-	u.move_range = mov
-	u.min_attack_range = min_r
-	u.max_attack_range = max_r
+	u.move_range = jd.move_range if jd != null else 4
+	u.min_attack_range = jd.min_attack_range if jd != null else 1
+	u.max_attack_range = jd.max_attack_range if jd != null else 1
 	u.visual_key = vkey
+
+	u.dp = 35
+	u.visited_jobs = [p_job_key]
+	u.job_levels = {p_job_key: 1}
+	u.job_exps = {p_job_key: 0}
+	u.max_skill_slots = 3
+	u.max_mastery_slots = 3
+	u.learned_skill_ids = init_skills.duplicate()
+	u.equipped_skill_ids = init_skills.duplicate()
+	u.learned_mastery_ids = init_masteries.duplicate()
+
 	var ms: Array[MasteryData] = []
-	for mid in m_ids:
+	for mid in init_masteries:
 		var m: MasteryData = MasteryCatalog.get_mastery(mid)
 		if m != null:
 			ms.append(m)
 	u.masteries = ms
+
+	u.weapon_id = weapon_id
+	u.armor_id = armor_id
+	u.accessory_id = ""
+	u.bp_upgrades_count = 0
 	return u
 
 
 func reset_to_defaults(delete_save: bool = false) -> void:
 	day = 1
 	time_slot = 0
-	credits = 150
+	credits = 220
+	bp = 40
+	consumables = {
+		"energy_drink": 3,
+		"espresso_shot": 2,
+		"aed_patch": 1,
+	}
+	equipment_inventory = []
+	completed_dungeon_ids = []
+	discovered_event_choices = []
+	active_dungeon = {}
 	unlocked_mastery_ids = ["iron_guard", "momentum", "ambush_strike", "deadeye"]
 	completed_mission_ids = []
 	current_mission_id = "mission_01"
-	last_notice = "欢迎来到城区行动地图。点击各地点进行整备、打工、特训或出击！"
+	last_notice = "欢迎来到城区行动地图！可先在【事务所】转职配技能、【道场】花 BP 强化属性，再进入迷宫连战！"
+
 	roster = [
-		_build_default_unit("kyle_vanguard", "凯尔", "重装先锋", "vanguard", "res://assets/art/portrait_kyle.jpg", 28, 10, 7, 6, 7, 4, 1, 1, "unit_vanguard", ["iron_guard"]),
-		_build_default_unit("linche_striker", "林澈", "疾风剑士", "striker", "res://assets/art/portrait_linche.jpg", 22, 11, 4, 12, 11, 5, 1, 1, "unit_striker", ["momentum", "ambush_strike"]),
-		_build_default_unit("suwan_sniper", "苏晚", "异能狙击手", "sniper", "res://assets/art/portrait_suwan.jpg", 19, 12, 3, 9, 13, 4, 2, 3, "unit_sniper", ["deadeye"]),
+		_build_default_unit(
+			"kyle_vanguard", "凯尔", "riot_guard", "res://assets/art/portrait_kyle.jpg",
+			22, 12, 8, 4, 6, 7, "unit_vanguard",
+			["shield_bash"], ["iron_guard"], "baton_std", "kevlar_vest"
+		),
+		_build_default_unit(
+			"linche_striker", "林澈", "street_blade", "res://assets/art/portrait_linche.jpg",
+			20, 12, 8, 4, 9, 9, "unit_striker",
+			["twin_slash"], ["momentum", "ambush_strike"], "carbon_katana", ""
+		),
+		_build_default_unit(
+			"suwan_sniper", "苏晚", "tactical_sniper", "res://assets/art/portrait_suwan.jpg",
+			18, 12, 8, 3, 8, 9, "unit_sniper",
+			["piercing_shot"], ["deadeye"], "tactical_carbine", ""
+		),
 	]
+
 	if delete_save and FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(SAVE_PATH)
 
 
-func buy_mastery(mastery_id: String) -> bool:
-	if unlocked_mastery_ids.has(mastery_id):
+# ==============================================================================
+# Jobs, DP Learning, Cross-Job Skill/Mastery Equip & Slot Expansion
+# ==============================================================================
+
+func switch_unit_job(unit: UnitData, new_job_key: String) -> bool:
+	if unit == null or not JobCatalog.can_unit_use_job(unit.id, new_job_key):
 		return false
-	var cost: int = MasteryCatalog.get_cost(mastery_id)
-	if cost <= 0 or credits < cost:
+	if unit.job_key == new_job_key:
 		return false
-	credits -= cost
-	unlocked_mastery_ids.append(mastery_id)
+	var jd: JobData = JobCatalog.get_job(new_job_key)
+	if jd == null:
+		return false
+
+	# Return incompatible weapon cleanly to inventory
+	if unit.weapon_id != "":
+		var cur_w: ItemData = ItemCatalog.get_item(unit.weapon_id)
+		if cur_w != null and cur_w.weapon_category != jd.weapon_category:
+			equipment_inventory.append(unit.weapon_id)
+			unit.weapon_id = ""
+
+	unit.job_key = jd.id
+	unit.job_name = jd.display_name
+	unit.move_range = jd.move_range
+	unit.min_attack_range = jd.min_attack_range
+	unit.max_attack_range = jd.max_attack_range
+	if not unit.visited_jobs.has(jd.id):
+		unit.visited_jobs.append(jd.id)
+	if not unit.job_levels.has(jd.id):
+		unit.job_levels[jd.id] = 1
+	if not unit.job_exps.has(jd.id):
+		unit.job_exps[jd.id] = 0
+
+	last_notice = "%s 转职为【%s】！（已研习过的技能可跨职业继承）" % [unit.unit_name, jd.display_name]
+	save_to_disk()
+	return true
+
+
+func can_learn_skill(unit: UnitData, skill_id: String) -> bool:
+	if unit == null or unit.learned_skill_ids.has(skill_id):
+		return false
+	var s: SkillData = SkillCatalog.get_skill(skill_id)
+	if s == null or s.dp_cost <= 0:
+		return false
+	if not unit.visited_jobs.has(s.job_key):
+		return false
+	if unit.get_job_level(s.job_key) < s.unlock_job_lv:
+		return false
+	return unit.dp >= s.dp_cost
+
+
+func learn_skill_with_dp(unit: UnitData, skill_id: String) -> bool:
+	if not can_learn_skill(unit, skill_id):
+		return false
+	var s: SkillData = SkillCatalog.get_skill(skill_id)
+	unit.dp -= s.dp_cost
+	unit.learned_skill_ids.append(skill_id)
+	if unit.equipped_skill_ids.size() < unit.max_skill_slots:
+		unit.equipped_skill_ids.append(skill_id)
+	last_notice = "%s 消耗 %d DP 学会主动技【%s】！" % [unit.unit_name, s.dp_cost, s.display_name]
+	save_to_disk()
+	return true
+
+
+func equip_skill(unit: UnitData, skill_id: String) -> bool:
+	if unit == null or not unit.learned_skill_ids.has(skill_id):
+		return false
+	if unit.equipped_skill_ids.has(skill_id) or unit.equipped_skill_ids.size() >= unit.max_skill_slots:
+		return false
+	unit.equipped_skill_ids.append(skill_id)
+	var s: SkillData = SkillCatalog.get_skill(skill_id)
+	last_notice = "%s 装配了主动技【%s】" % [unit.unit_name, s.display_name if s != null else skill_id]
+	save_to_disk()
+	return true
+
+
+func unequip_skill(unit: UnitData, skill_id: String) -> bool:
+	if unit == null:
+		return false
+	var idx: int = unit.equipped_skill_ids.find(skill_id)
+	if idx == -1:
+		return false
+	unit.equipped_skill_ids.remove_at(idx)
+	var s: SkillData = SkillCatalog.get_skill(skill_id)
+	last_notice = "%s 卸下了主动技【%s】" % [unit.unit_name, s.display_name if s != null else skill_id]
+	save_to_disk()
+	return true
+
+
+func can_learn_mastery(unit: UnitData, mastery_id: String) -> bool:
+	if unit == null or unit.learned_mastery_ids.has(mastery_id):
+		return false
 	var m: MasteryData = MasteryCatalog.get_mastery(mastery_id)
-	last_notice = "黑市购入特质【%s】（-%d 信用点）" % [m.display_name if m != null else mastery_id, cost]
+	if m == null or m.job_key == "" or m.dp_cost <= 0:
+		return false
+	if not unit.visited_jobs.has(m.job_key):
+		return false
+	if unit.get_job_level(m.job_key) < m.unlock_job_lv:
+		return false
+	return unit.dp >= m.dp_cost
+
+
+func learn_mastery_with_dp(unit: UnitData, mastery_id: String) -> bool:
+	if not can_learn_mastery(unit, mastery_id):
+		return false
+	var m: MasteryData = MasteryCatalog.get_mastery(mastery_id)
+	unit.dp -= m.dp_cost
+	unit.learned_mastery_ids.append(mastery_id)
+	if unit.masteries.size() < unit.max_mastery_slots:
+		unit.masteries.append(m)
+	last_notice = "%s 消耗 %d DP 学会被动特质【%s】！" % [unit.unit_name, m.dp_cost, m.display_name]
 	save_to_disk()
 	return true
 
 
 func equip_mastery(unit: UnitData, mastery_id: String) -> bool:
-	if unit == null or not unlocked_mastery_ids.has(mastery_id):
+	if unit == null:
 		return false
-	if unit.masteries.size() >= MAX_MASTERY_SLOTS:
+	var can_use: bool = unit.learned_mastery_ids.has(mastery_id) or unlocked_mastery_ids.has(mastery_id)
+	if not can_use:
+		return false
+	if unit.masteries.size() >= unit.max_mastery_slots:
 		return false
 	for existing in unit.masteries:
 		if existing.id == mastery_id:
@@ -140,89 +295,220 @@ func unequip_mastery(unit: UnitData, mastery_id: String) -> bool:
 	return false
 
 
-func get_training_cost(stat_type: String) -> int:
-	match stat_type:
-		"hp":
-			return 100
-		"atk":
-			return 120
-		"def":
-			return 110
-		"spd":
-			return 120
-		"skl":
-			return 110
-		"drill":
-			return 60
-	return 999999
-
-
-func train_unit(unit: UnitData, stat_type: String) -> bool:
+func expand_unit_slots(unit: UnitData, is_skill_slot: bool) -> bool:
 	if unit == null:
 		return false
-	var cost: int = get_training_cost(stat_type)
-	if credits < cost:
+	var cost: int = unit.get_slot_expand_dp_cost(is_skill_slot)
+	if cost <= 0 or unit.dp < cost:
 		return false
-	match stat_type:
-		"hp":
-			credits -= cost
-			unit.max_hp += 3
-			last_notice = "%s 在特训道场完成体能强化：最大 HP +3" % unit.unit_name
-		"atk":
-			credits -= cost
-			unit.atk += 1
-			last_notice = "%s 在特训道场完成火力强化：ATK +1" % unit.unit_name
-		"def":
-			credits -= cost
-			unit.def += 1
-			last_notice = "%s 在特训道场完成抗击强化：DEF +1" % unit.unit_name
-		"spd":
-			credits -= cost
-			unit.spd += 1
-			last_notice = "%s 在特训道场完成机动强化：SPD +1" % unit.unit_name
-		"skl":
-			credits -= cost
-			unit.skl += 1
-			last_notice = "%s 在特训道场完成技巧强化：SKL +1" % unit.unit_name
-		"drill":
-			credits -= cost
-			var old_lv: int = unit.level
-			var gained_lv: int = unit.add_exp(60)
-			advance_time()
-			if gained_lv > 0:
-				last_notice = "%s 实战演练 +60 EXP，升级至 Lv.%d（属性提升）！" % [unit.unit_name, unit.level]
-			else:
-				last_notice = "%s 实战演练 +60 EXP（Lv.%d %d/100）" % [unit.unit_name, old_lv, unit.exp]
-		_:
-			return false
+	unit.dp -= cost
+	if is_skill_slot:
+		unit.max_skill_slots += 1
+		last_notice = "%s 消耗 %d DP 扩容【主动技能栏】至 %d 格！" % [unit.unit_name, cost, unit.max_skill_slots]
+	else:
+		unit.max_mastery_slots += 1
+		last_notice = "%s 消耗 %d DP 扩容【被动特质栏】至 %d 格！" % [unit.unit_name, cost, unit.max_mastery_slots]
 	save_to_disk()
 	return true
 
+
+# ==============================================================================
+# BP Rogue Meta-Progression Dojo + Credits Drill
+# ==============================================================================
+
+func get_bp_training_cost(unit: UnitData, _stat_type: String = "") -> int:
+	if unit == null:
+		return 999999
+	return 25 + unit.bp_upgrades_count * 5
+
+
+func train_unit_with_bp(unit: UnitData, stat_type: String) -> bool:
+	if unit == null:
+		return false
+	var cost: int = get_bp_training_cost(unit, stat_type)
+	if bp < cost:
+		return false
+	match stat_type:
+		"hp":
+			bp -= cost
+			unit.max_hp += 3
+			last_notice = "%s 消耗 %d BP 永久体魄强化：基础 HP +3" % [unit.unit_name, cost]
+		"mp":
+			bp -= cost
+			unit.max_mp += 3
+			last_notice = "%s 消耗 %d BP 永久灵能扩容：基础 MP +3" % [unit.unit_name, cost]
+		"atk":
+			bp -= cost
+			unit.atk += 1
+			last_notice = "%s 消耗 %d BP 永久火力强化：基础 ATK +1" % [unit.unit_name, cost]
+		"def":
+			bp -= cost
+			unit.def += 1
+			last_notice = "%s 消耗 %d BP 永久抗击强化：基础 DEF +1" % [unit.unit_name, cost]
+		"spd":
+			bp -= cost
+			unit.spd += 1
+			last_notice = "%s 消耗 %d BP 永久机动强化：基础 SPD +1" % [unit.unit_name, cost]
+		"skl":
+			bp -= cost
+			unit.skl += 1
+			last_notice = "%s 消耗 %d BP 永久技巧强化：基础 SKL +1" % [unit.unit_name, cost]
+		_:
+			return false
+	unit.bp_upgrades_count += 1
+	save_to_disk()
+	return true
+
+
+func drill_unit_with_credits(unit: UnitData) -> bool:
+	if unit == null or credits < 60:
+		return false
+	credits -= 60
+	var old_dp: int = unit.dp
+	var lv_g: int = unit.add_exp(60)
+	var jlv_g: int = unit.add_job_exp(50)
+	advance_time()
+	var dp_g: int = unit.dp - old_dp
+	last_notice = "%s 模拟演练完成：+60 EXP (+%d级), +50 职业EXP (+%d级), +%d DP" % [unit.unit_name, lv_g, jlv_g, dp_g]
+	save_to_disk()
+	return true
+
+
+# ==============================================================================
+# Credits Shop, Consumables & Non-Upgraded Equipment
+# ==============================================================================
+
+func get_consumable_count(item_id: String) -> int:
+	return int(consumables.get(item_id, 0))
+
+
+func add_consumable(item_id: String, qty: int = 1) -> void:
+	if qty <= 0:
+		return
+	consumables[item_id] = get_consumable_count(item_id) + qty
+
+
+func consume_item(item_id: String) -> bool:
+	var cur: int = get_consumable_count(item_id)
+	if cur <= 0:
+		return false
+	if cur == 1:
+		consumables.erase(item_id)
+	else:
+		consumables[item_id] = cur - 1
+	return true
+
+
+func buy_item(item_id: String) -> bool:
+	var it: ItemData = ItemCatalog.get_item(item_id)
+	if it == null or it.price <= 0 or credits < it.price:
+		return false
+	credits -= it.price
+	if it.item_type == ItemData.ItemType.CONSUMABLE:
+		add_consumable(item_id, 1)
+		last_notice = "购买补剂【%s】(-%d 信用点，现持有 %d)" % [it.display_name, it.price, get_consumable_count(item_id)]
+	else:
+		equipment_inventory.append(item_id)
+		last_notice = "购入装备【%s】(-%d 信用点，已存入装备库)" % [it.display_name, it.price]
+	save_to_disk()
+	return true
+
+
+func can_unit_equip_item(unit: UnitData, item_id: String) -> bool:
+	if unit == null:
+		return false
+	var it: ItemData = ItemCatalog.get_item(item_id)
+	if it == null or it.item_type == ItemData.ItemType.CONSUMABLE:
+		return false
+	if it.item_type == ItemData.ItemType.WEAPON:
+		var jd: JobData = JobCatalog.get_job(unit.job_key)
+		if jd != null and it.weapon_category != jd.weapon_category:
+			return false
+	return true
+
+
+func equip_item(unit: UnitData, item_id: String) -> bool:
+	if not can_unit_equip_item(unit, item_id):
+		return false
+	var idx: int = equipment_inventory.find(item_id)
+	if idx == -1:
+		return false
+	var it: ItemData = ItemCatalog.get_item(item_id)
+	equipment_inventory.remove_at(idx)
+
+	match it.item_type:
+		ItemData.ItemType.WEAPON:
+			if unit.weapon_id != "":
+				equipment_inventory.append(unit.weapon_id)
+			unit.weapon_id = item_id
+		ItemData.ItemType.ARMOR:
+			if unit.armor_id != "":
+				equipment_inventory.append(unit.armor_id)
+			unit.armor_id = item_id
+		ItemData.ItemType.ACCESSORY:
+			if unit.accessory_id != "":
+				equipment_inventory.append(unit.accessory_id)
+			unit.accessory_id = item_id
+
+	last_notice = "%s 装备了【%s】" % [unit.unit_name, it.display_name]
+	save_to_disk()
+	return true
+
+
+func unequip_item(unit: UnitData, item_type: int) -> bool:
+	if unit == null:
+		return false
+	var removed_id: String = ""
+	match item_type:
+		ItemData.ItemType.WEAPON:
+			removed_id = unit.weapon_id
+			unit.weapon_id = ""
+		ItemData.ItemType.ARMOR:
+			removed_id = unit.armor_id
+			unit.armor_id = ""
+		ItemData.ItemType.ACCESSORY:
+			removed_id = unit.accessory_id
+			unit.accessory_id = ""
+	if removed_id == "":
+		return false
+	equipment_inventory.append(removed_id)
+	var it: ItemData = ItemCatalog.get_item(removed_id)
+	last_notice = "%s 卸下了【%s】" % [unit.unit_name, it.display_name if it != null else removed_id]
+	save_to_disk()
+	return true
+
+
+# ==============================================================================
+# Part-Time Jobs (Credits + Char EXP + Job EXP + DP)
+# ==============================================================================
 
 func get_part_time_jobs() -> Array[Dictionary]:
 	return [
 		{
 			"id": "convenience_store",
 			"title": "24h 便利店轮班",
-			"desc": "稳定赚取外快，顺便积累一点实战经验。",
-			"credits": 90,
-			"exp": 15,
+			"desc": "稳定赚取信用点，同时积攒少量实战与职业经验。",
+			"credits": 100,
+			"exp": 20,
+			"job_exp": 20,
 			"hp_bonus": 0,
 		},
 		{
 			"id": "cargo_shift",
 			"title": "码头物流搬运",
-			"desc": "高报酬体力活，选中干员额外 +1 最大 HP。",
-			"credits": 110,
-			"exp": 10,
+			"desc": "高报酬体力活，带队干员额外获得 +1 基础最大 HP。",
+			"credits": 130,
+			"exp": 15,
+			"job_exp": 20,
 			"hp_bonus": 1,
 		},
 		{
 			"id": "intel_broker",
-			"title": "情报网数据整理",
-			"desc": "分析街区敌情录像，全队获得大量经验值。",
-			"credits": 80,
-			"exp": 30,
+			"title": "情报网实战模拟",
+			"desc": "整理城区敌情录像，全队获得大量角色 EXP 与职业 EXP（含 DP）。",
+			"credits": 85,
+			"exp": 35,
+			"job_exp": 35,
 			"hp_bonus": 0,
 		},
 	]
@@ -239,6 +525,7 @@ func do_part_time_job(job_id: String, focus_unit: UnitData = null) -> Dictionary
 
 	var c_gain: int = int(chosen["credits"])
 	var e_gain: int = int(chosen["exp"])
+	var je_gain: int = int(chosen.get("job_exp", e_gain))
 	var hp_gain: int = int(chosen["hp_bonus"])
 	credits += c_gain
 
@@ -248,43 +535,518 @@ func do_part_time_job(job_id: String, focus_unit: UnitData = null) -> Dictionary
 	var level_ups: Array[String] = []
 	for u in roster:
 		var old_lv: int = u.level
+		var old_jlv: int = u.get_job_level(u.job_key)
 		var g: int = u.add_exp(e_gain)
+		var jg: int = u.add_job_exp(je_gain)
 		if g > 0:
 			level_ups.append("%s Lv.%d→%d" % [u.unit_name, old_lv, u.level])
+		if jg > 0:
+			level_ups.append("%s(%s) JLv.%d→%d" % [u.unit_name, u.job_name, old_jlv, u.get_job_level(u.job_key)])
 
 	advance_time()
 	var lv_text: String = " | 升级: " + ", ".join(level_ups) if level_ups.size() > 0 else ""
-	last_notice = "完成打工【%s】：+%d 信用点，全员 +%d EXP%s" % [str(chosen["title"]), c_gain, e_gain, lv_text]
+	last_notice = "完成打工【%s】：+%d 信用点，全员 +%d EXP / +%d 职业EXP%s" % [str(chosen["title"]), c_gain, e_gain, je_gain, lv_text]
 	save_to_disk()
 	return {
 		"credits_gained": c_gain,
 		"exp_gained": e_gain,
+		"job_exp_gained": je_gain,
 		"level_ups": level_ups,
 	}
 
 
-func complete_current_mission(reward_credits: int, reward_exp: int = 60) -> Dictionary:
-	credits += reward_credits
-	if not completed_mission_ids.has(current_mission_id):
-		completed_mission_ids.append(current_mission_id)
+# ==============================================================================
+# Dungeon Lifecycle, Carryover, Checkpoints & Battle Settlement
+# ==============================================================================
 
-	var level_ups: Array[String] = []
+func is_in_dungeon() -> bool:
+	return not active_dungeon.is_empty() and str(active_dungeon.get("dungeon_id", "")) != ""
+
+
+func _build_full_party_state() -> Array[Dictionary]:
+	var arr: Array[Dictionary] = []
 	for u in roster:
-		var old_lv: int = u.level
-		var g: int = u.add_exp(reward_exp)
-		if g > 0:
-			level_ups.append("%s Lv.%d→%d" % [u.unit_name, old_lv, u.level])
+		arr.append({
+			"id": u.id,
+			"hp": u.get_eff_max_hp(),
+			"mp": u.get_eff_max_mp(),
+		})
+	return arr
 
-	advance_time()
-	var lv_text: String = " | 升级: " + ", ".join(level_ups) if level_ups.size() > 0 else ""
-	last_notice = "上次任务凯旋！+%d 信用点，全员 +%d EXP%s" % [reward_credits, reward_exp, lv_text]
+
+func start_dungeon(dungeon_id: String) -> bool:
+	var party_st: Array[Dictionary] = _build_full_party_state()
+	active_dungeon = DungeonCatalog.create_dungeon_run(dungeon_id, party_st)
+	var def: Dictionary = DungeonCatalog.get_dungeon_def(dungeon_id)
+	last_notice = "进入迷宫【%s】！" % str(def.get("title", dungeon_id))
+	save_to_disk()
+	return true
+
+
+func heal_dungeon_party_full() -> void:
+	if not is_in_dungeon():
+		return
+	active_dungeon["party_state"] = _build_full_party_state()
+	save_to_disk()
+
+
+func save_dungeon_checkpoint() -> void:
+	if not is_in_dungeon():
+		return
+	var p_arr: Array = active_dungeon.get("player_pos", [1, 1])
+	active_dungeon["checkpoint_pos"] = p_arr.duplicate()
+	active_dungeon["checkpoint_snapshot"] = {
+		"player_pos": p_arr.duplicate(),
+		"revealed_tiles": active_dungeon.get("revealed_tiles", []).duplicate(),
+		"cleared_encounters": active_dungeon.get("cleared_encounters", []).duplicate(),
+		"opened_chests": active_dungeon.get("opened_chests", []).duplicate(),
+		"used_springs": active_dungeon.get("used_springs", []).duplicate(),
+		"resolved_events": active_dungeon.get("resolved_events", []).duplicate(),
+		"used_terminals": active_dungeon.get("used_terminals", []).duplicate(),
+		"next_battle_buffs": active_dungeon.get("next_battle_buffs", []).duplicate(true),
+		"party_state": active_dungeon.get("party_state", []).duplicate(true),
+	}
+	save_to_disk()
+
+
+func restore_dungeon_checkpoint() -> bool:
+	if not is_in_dungeon():
+		return false
+	var snap: Dictionary = active_dungeon.get("checkpoint_snapshot", {})
+	if not snap.is_empty():
+		active_dungeon["player_pos"] = snap.get("player_pos", [1, 1]).duplicate()
+		active_dungeon["revealed_tiles"] = snap.get("revealed_tiles", []).duplicate()
+		active_dungeon["cleared_encounters"] = snap.get("cleared_encounters", []).duplicate()
+		active_dungeon["opened_chests"] = snap.get("opened_chests", []).duplicate()
+		active_dungeon["used_springs"] = snap.get("used_springs", []).duplicate()
+		active_dungeon["resolved_events"] = snap.get("resolved_events", []).duplicate()
+		active_dungeon["used_terminals"] = snap.get("used_terminals", []).duplicate()
+		active_dungeon["next_battle_buffs"] = snap.get("next_battle_buffs", []).duplicate(true)
+		active_dungeon["party_state"] = _build_full_party_state()
+	else:
+		var cp: Array = active_dungeon.get("checkpoint_pos", [1, 1])
+		active_dungeon["player_pos"] = cp.duplicate()
+		active_dungeon["party_state"] = _build_full_party_state()
+	active_dungeon["pending_encounter_id"] = ""
+	active_dungeon["pending_encounter_tile"] = ""
+	active_dungeon["pending_is_boss"] = false
+	save_to_disk()
+	return true
+
+
+func use_consumable_in_dungeon(item_id: String, target_unit_id: String) -> bool:
+	if not is_in_dungeon():
+		return false
+	var it: ItemData = ItemCatalog.get_item(item_id)
+	if it == null or it.item_type != ItemData.ItemType.CONSUMABLE:
+		return false
+	if not consume_item(item_id):
+		return false
+
+	var p_states: Array = active_dungeon.get("party_state", [])
+	for ps in p_states:
+		var uid: String = str(ps.get("id", ""))
+		if not it.aoe_allies and uid != target_unit_id:
+			continue
+		var u: UnitData = _find_unit_by_id(uid)
+		if u == null:
+			continue
+		var cur_hp: int = int(ps.get("hp", 0))
+		var cur_mp: int = int(ps.get("mp", 0))
+		if cur_hp <= 0 and not it.revive:
+			continue
+		if cur_hp <= 0 and it.revive:
+			cur_hp = mini(u.get_eff_max_hp(), maxi(1, it.heal_hp))
+		elif it.heal_hp > 0:
+			cur_hp = mini(u.get_eff_max_hp(), cur_hp + it.heal_hp)
+		if it.heal_mp > 0:
+			cur_mp = mini(u.get_eff_max_mp(), cur_mp + it.heal_mp)
+		ps["hp"] = cur_hp
+		ps["mp"] = cur_mp
+
+	active_dungeon["party_state"] = p_states
+	last_notice = "在迷宫中使用了补剂【%s】" % it.display_name
+	save_to_disk()
+	return true
+
+
+func has_discovered_event_choice(event_id: String, choice_id: String) -> bool:
+	return discovered_event_choices.has(DungeonEventCatalog.choice_key(event_id, choice_id))
+
+
+func mark_event_choice_discovered(event_id: String, choice_id: String) -> void:
+	var ck: String = DungeonEventCatalog.choice_key(event_id, choice_id)
+	if not discovered_event_choices.has(ck):
+		discovered_event_choices.append(ck)
+
+
+func use_dungeon_hot_spring(tile_key_str: String) -> Dictionary:
+	if not is_in_dungeon():
+		return {}
+	var used: Array = active_dungeon.get("used_springs", [])
+	if used.has(tile_key_str):
+		return {}
+	used.append(tile_key_str)
+	active_dungeon["used_springs"] = used
+
+	var p_states: Array = active_dungeon.get("party_state", [])
+	var revived_names: Array[String] = []
+	for ps in p_states:
+		var u: UnitData = _find_unit_by_id(str(ps.get("id", "")))
+		if u == null:
+			continue
+		var cur_hp: int = int(ps.get("hp", 0))
+		if cur_hp <= 0:
+			ps["hp"] = maxi(1, int(round(float(u.get_eff_max_hp()) * 0.5)))
+			ps["mp"] = maxi(1, int(round(float(u.get_eff_max_mp()) * 0.5)))
+			revived_names.append(u.unit_name)
+		else:
+			ps["hp"] = u.get_eff_max_hp()
+			ps["mp"] = u.get_eff_max_mp()
+	active_dungeon["party_state"] = p_states
+
+	var buffs: Array = active_dungeon.get("next_battle_buffs", [])
+	buffs.append({"label": "♨ 温泉暖身(防+2 盾+6)", "def_up": 2, "shield": 6, "turns": 3})
+	active_dungeon["next_battle_buffs"] = buffs
+
+	last_notice = "浸泡地下温泉！全队恢复满 HP/MP，并获得下场战斗【防+2 护盾+6】"
 	save_to_disk()
 	return {
-		"credits_gained": reward_credits,
-		"exp_gained": reward_exp,
-		"level_ups": level_ups,
+		"revived": revived_names,
+		"buff_label": "♨ 温泉暖身(防+2 盾+6)",
 	}
 
+
+func activate_dungeon_recon_terminal(tile_key_str: String) -> Dictionary:
+	if not is_in_dungeon():
+		return {}
+	var used: Array = active_dungeon.get("used_terminals", [])
+	if used.has(tile_key_str):
+		return {}
+	used.append(tile_key_str)
+	active_dungeon["used_terminals"] = used
+
+	var def: Dictionary = DungeonCatalog.get_dungeon_def(str(active_dungeon.get("dungeon_id", "")))
+	active_dungeon["revealed_tiles"] = DungeonCatalog.get_all_tile_keys(def)
+
+	var bp_gain: int = 10
+	bp += bp_gain
+	active_dungeon["earned_bp"] = int(active_dungeon.get("earned_bp", 0)) + bp_gain
+	var prog: Dictionary = _grant_party_rewards(0, 20)
+	last_notice = "骇入侦察终端！已点亮本层全部迷雾地图，获得 +%d BP 与全员 +20 职业EXP！" % bp_gain
+	save_to_disk()
+	return {
+		"bp_gained": bp_gain,
+		"job_exp_gained": 20,
+		"level_ups": prog.get("level_ups", []),
+	}
+
+
+func _heal_dungeon_party_pct(hp_pct: int, mp_pct: int, revive_pct: int) -> void:
+	var p_states: Array = active_dungeon.get("party_state", [])
+	for ps in p_states:
+		var u: UnitData = _find_unit_by_id(str(ps.get("id", "")))
+		if u == null:
+			continue
+		var max_hp_v: int = u.get_eff_max_hp()
+		var max_mp_v: int = u.get_eff_max_mp()
+		var cur_hp: int = int(ps.get("hp", 0))
+		var cur_mp: int = int(ps.get("mp", 0))
+		if cur_hp <= 0:
+			if revive_pct > 0:
+				ps["hp"] = mini(max_hp_v, maxi(1, int(round(float(max_hp_v) * float(revive_pct) / 100.0))))
+				ps["mp"] = mini(max_mp_v, cur_mp + int(round(float(max_mp_v) * float(mp_pct) / 100.0)))
+			continue
+		if hp_pct > 0:
+			ps["hp"] = mini(max_hp_v, cur_hp + maxi(1, int(round(float(max_hp_v) * float(hp_pct) / 100.0))))
+		if mp_pct > 0:
+			ps["mp"] = mini(max_mp_v, cur_mp + maxi(1, int(round(float(max_mp_v) * float(mp_pct) / 100.0))))
+	active_dungeon["party_state"] = p_states
+
+
+func apply_dungeon_event_choice(tile_key_str: String, event_id: String, choice_id: String) -> Dictionary:
+	if not is_in_dungeon():
+		return {}
+	var resolved: Array = active_dungeon.get("resolved_events", [])
+	if resolved.has(tile_key_str):
+		return {}
+	var choice: Dictionary = DungeonEventCatalog.get_choice(event_id, choice_id)
+	if choice.is_empty():
+		return {}
+
+	mark_event_choice_discovered(event_id, choice_id)
+	resolved.append(tile_key_str)
+	active_dungeon["resolved_events"] = resolved
+
+	var effects: Dictionary = choice.get("effects", {})
+	var details: Array[String] = []
+
+	var c_gain: int = int(effects.get("credits", 0))
+	if c_gain > 0:
+		credits += c_gain
+		active_dungeon["earned_credits"] = int(active_dungeon.get("earned_credits", 0)) + c_gain
+		details.append("+%d 信用点" % c_gain)
+
+	var bp_gain: int = int(effects.get("bp", 0))
+	if bp_gain > 0:
+		bp += bp_gain
+		active_dungeon["earned_bp"] = int(active_dungeon.get("earned_bp", 0)) + bp_gain
+		details.append("+%d BP" % bp_gain)
+
+	var dp_gain: int = int(effects.get("dp", 0))
+	if dp_gain > 0:
+		for u in roster:
+			u.dp += dp_gain
+		details.append("全员 +%d DP" % dp_gain)
+
+	var exp_g: int = int(effects.get("exp", 0))
+	var jexp_g: int = int(effects.get("job_exp", 0))
+	if exp_g > 0 or jexp_g > 0:
+		_grant_party_rewards(exp_g, jexp_g)
+		if exp_g > 0:
+			details.append("全员 +%d EXP" % exp_g)
+		if jexp_g > 0:
+			details.append("全员 +%d 职业EXP" % jexp_g)
+
+	var hp_pct: int = int(effects.get("heal_hp_pct", 0))
+	var mp_pct: int = int(effects.get("heal_mp_pct", 0))
+	var rev_pct: int = int(effects.get("revive_pct", 0))
+	if hp_pct > 0 or mp_pct > 0 or rev_pct > 0:
+		_heal_dungeon_party_pct(hp_pct, mp_pct, rev_pct)
+		details.append("队伍状态恢复")
+
+	var item_list: Array = effects.get("items", [])
+	for iid in item_list:
+		var item_id: String = str(iid)
+		add_consumable(item_id, 1)
+		var it: ItemData = ItemCatalog.get_item(item_id)
+		if it != null:
+			details.append("获得【%s】" % it.display_name)
+
+	if bool(effects.get("random_rare_equip", false)):
+		var rare_pool: Array[String] = ["carbon_katana", "heavy_tonfa", "longshot_rifle", "trauma_kit_pro", "stealth_jacket", "sprint_boots"]
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		var picked_id: String = rare_pool[rng.randi_range(0, rare_pool.size() - 1)]
+		equipment_inventory.append(picked_id)
+		var eq: ItemData = ItemCatalog.get_item(picked_id)
+		if eq != null:
+			details.append("获得精良装备【%s】" % eq.display_name)
+
+	var rev_rad: int = int(effects.get("reveal_radius", 0))
+	if rev_rad > 0:
+		var def: Dictionary = DungeonCatalog.get_dungeon_def(str(active_dungeon.get("dungeon_id", "")))
+		var p_arr: Array = active_dungeon.get("player_pos", [1, 1])
+		var center := Vector2i(int(p_arr[0]), int(p_arr[1]))
+		var revealed: Array = active_dungeon.get("revealed_tiles", [])
+		for tk in DungeonCatalog.get_revealed_around(def, center, rev_rad):
+			if not revealed.has(tk):
+				revealed.append(tk)
+		active_dungeon["revealed_tiles"] = revealed
+		details.append("周边视野扩大")
+
+	var buff: Variant = effects.get("next_battle_buff", {})
+	if typeof(buff) == TYPE_DICTIONARY and not buff.is_empty():
+		var buffs: Array = active_dungeon.get("next_battle_buffs", [])
+		buffs.append(buff)
+		active_dungeon["next_battle_buffs"] = buffs
+		details.append("下战增益【%s】" % str(buff.get("label", "强化")))
+
+	var summary: String = str(choice.get("effect_summary", ", ".join(details)))
+	last_notice = "奇遇抉择【%s】→ %s" % [str(choice.get("label", "")), summary]
+	save_to_disk()
+	return {
+		"choice_label": str(choice.get("label", "")),
+		"effect_summary": summary,
+		"details": details,
+	}
+
+
+func buy_from_dungeon_merchant(tile_key_str: String, stock_index: int) -> bool:
+	if not is_in_dungeon():
+		return false
+	var stocks: Dictionary = active_dungeon.get("merchant_stocks", {})
+	if not stocks.has(tile_key_str):
+		return false
+	var list: Array = stocks[tile_key_str]
+	if stock_index < 0 or stock_index >= list.size():
+		return false
+	var entry: Dictionary = list[stock_index]
+	var item_id: String = str(entry.get("item_id", ""))
+	var price: int = int(entry.get("price", 0))
+	var it: ItemData = ItemCatalog.get_item(item_id)
+	if it == null or price <= 0 or credits < price:
+		return false
+	if it.item_type != ItemData.ItemType.CONSUMABLE and bool(entry.get("bought", false)):
+		return false
+
+	credits -= price
+	if it.item_type == ItemData.ItemType.CONSUMABLE:
+		add_consumable(item_id, 1)
+	else:
+		equipment_inventory.append(item_id)
+		entry["bought"] = true
+		list[stock_index] = entry
+		stocks[tile_key_str] = list
+		active_dungeon["merchant_stocks"] = stocks
+
+	last_notice = "向地下游商特价购入【%s】(-%d 信用点)" % [it.display_name, price]
+	save_to_disk()
+	return true
+
+
+func consume_dungeon_next_battle_buffs() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not is_in_dungeon():
+		return out
+	for b in active_dungeon.get("next_battle_buffs", []):
+		if typeof(b) == TYPE_DICTIONARY:
+			out.append(b)
+	active_dungeon["next_battle_buffs"] = []
+	save_to_disk()
+	return out
+
+
+func _find_unit_by_id(uid: String) -> UnitData:
+	for u in roster:
+		if u.id == uid:
+			return u
+	return null
+
+
+func exit_dungeon(advance_clock: bool = true) -> void:
+	var earned_c: int = int(active_dungeon.get("earned_credits", 0))
+	var earned_bp: int = int(active_dungeon.get("earned_bp", 0))
+	var d_id: String = str(active_dungeon.get("dungeon_id", ""))
+	active_dungeon = {}
+	if advance_clock:
+		advance_time()
+	if d_id != "":
+		last_notice = "已从迷宫返回城区！本次累计战利品：+%d 信用点, +%d BP" % [earned_c, earned_bp]
+	save_to_disk()
+
+
+func _grant_party_rewards(exp_gain: int, job_exp_gain: int) -> Dictionary:
+	var level_ups: Array[String] = []
+	var dp_gained: int = 0
+	for u in roster:
+		var old_dp: int = u.dp
+		var old_lv: int = u.level
+		var old_jlv: int = u.get_job_level(u.job_key)
+		var g: int = u.add_exp(exp_gain)
+		var jg: int = u.add_job_exp(job_exp_gain)
+		dp_gained = u.dp - old_dp
+		if g > 0:
+			level_ups.append("%s Lv.%d→%d" % [u.unit_name, old_lv, u.level])
+		if jg > 0:
+			level_ups.append("%s(%s) JLv.%d→%d" % [u.unit_name, u.job_name, old_jlv, u.get_job_level(u.job_key)])
+	return {
+		"level_ups": level_ups,
+		"dp_gained_sample": dp_gained,
+	}
+
+
+func record_dungeon_battle_victory(battle_units: Array[UnitState], encounter: Dictionary) -> Dictionary:
+	var c_gain: int = int(encounter.get("reward_credits", 120))
+	var exp_gain: int = int(encounter.get("reward_exp", 50))
+	var jexp_gain: int = int(encounter.get("reward_job_exp", 45))
+	var bp_gain: int = int(encounter.get("victory_bp", 20))
+	var is_boss: bool = bool(encounter.get("is_boss", false))
+	var drop_ids: Array = encounter.get("boss_drop_ids", [])
+
+	credits += c_gain
+	bp += bp_gain
+	var prog: Dictionary = _grant_party_rewards(exp_gain, jexp_gain)
+
+	var dropped_names: Array[String] = []
+	for did in drop_ids:
+		var item_id: String = str(did)
+		equipment_inventory.append(item_id)
+		var it: ItemData = ItemCatalog.get_item(item_id)
+		if it != null:
+			dropped_names.append(it.display_name)
+
+	if is_in_dungeon():
+		# Persist surviving HP/MP back into dungeon party_state
+		var new_party_st: Array[Dictionary] = []
+		for u in roster:
+			var matched: UnitState = null
+			for bu in battle_units:
+				if bu.is_ally() and bu.data.id == u.id:
+					matched = bu
+					break
+			var saved_hp: int = matched.hp if matched != null else u.get_eff_max_hp()
+			var saved_mp: int = matched.mp if matched != null else u.get_eff_max_mp()
+			new_party_st.append({
+				"id": u.id,
+				"hp": clampi(saved_hp, 0, u.get_eff_max_hp()),
+				"mp": clampi(saved_mp, 0, u.get_eff_max_mp()),
+			})
+		active_dungeon["party_state"] = new_party_st
+
+		var enc_tile: String = str(active_dungeon.get("pending_encounter_tile", ""))
+		var cleared: Array = active_dungeon.get("cleared_encounters", [])
+		if enc_tile != "" and not cleared.has(enc_tile):
+			cleared.append(enc_tile)
+		active_dungeon["cleared_encounters"] = cleared
+		active_dungeon["earned_credits"] = int(active_dungeon.get("earned_credits", 0)) + c_gain
+		active_dungeon["earned_bp"] = int(active_dungeon.get("earned_bp", 0)) + bp_gain
+		active_dungeon["pending_encounter_id"] = ""
+		active_dungeon["pending_encounter_tile"] = ""
+		active_dungeon["pending_is_boss"] = false
+
+		if is_boss:
+			var did: String = str(active_dungeon.get("dungeon_id", ""))
+			if did != "" and not completed_dungeon_ids.has(did):
+				completed_dungeon_ids.append(did)
+
+	var drop_str: String = " | 唯一掉落: " + ", ".join(dropped_names) if dropped_names.size() > 0 else ""
+	last_notice = "战斗胜利！+%d 信用点, +%d BP, +%d EXP, +%d 职业EXP%s" % [c_gain, bp_gain, exp_gain, jexp_gain, drop_str]
+	save_to_disk()
+	return {
+		"credits_gained": c_gain,
+		"bp_gained": bp_gain,
+		"exp_gained": exp_gain,
+		"job_exp_gained": jexp_gain,
+		"dp_gained": int(prog["dp_gained_sample"]),
+		"level_ups": prog["level_ups"],
+		"dropped_names": dropped_names,
+		"is_boss": is_boss,
+	}
+
+
+func record_battle_defeat(encounter: Dictionary) -> Dictionary:
+	var bp_gain: int = int(encounter.get("defeat_bp", 12))
+	var exp_gain: int = maxi(15, int(int(encounter.get("reward_exp", 40)) / 3))
+	var jexp_gain: int = maxi(15, int(int(encounter.get("reward_job_exp", 40)) / 3))
+	bp += bp_gain
+	var prog: Dictionary = _grant_party_rewards(exp_gain, jexp_gain)
+	last_notice = "虽败犹荣！获得保底 +%d BP, +%d EXP, +%d 职业EXP（可用于道场永久强化！）" % [bp_gain, exp_gain, jexp_gain]
+	save_to_disk()
+	return {
+		"bp_gained": bp_gain,
+		"exp_gained": exp_gain,
+		"job_exp_gained": jexp_gain,
+		"dp_gained": int(prog["dp_gained_sample"]),
+		"level_ups": prog["level_ups"],
+	}
+
+
+# Legacy compatibility wrapper
+func complete_current_mission(reward_credits: int, reward_exp: int = 60) -> Dictionary:
+	return record_dungeon_battle_victory([], {
+		"reward_credits": reward_credits,
+		"reward_exp": reward_exp,
+		"reward_job_exp": reward_exp,
+		"victory_bp": 20,
+		"is_boss": false,
+		"boss_drop_ids": [],
+	})
+
+
+# ==============================================================================
+# JSON Persistence (Save Version 2)
+# ==============================================================================
 
 func save_to_disk() -> void:
 	var roster_arr: Array = []
@@ -294,20 +1056,42 @@ func save_to_disk() -> void:
 			m_ids.append(m.id)
 		roster_arr.append({
 			"id": u.id,
+			"job_key": u.job_key,
 			"level": u.level,
 			"exp": u.exp,
+			"dp": u.dp,
 			"max_hp": u.max_hp,
+			"max_mp": u.max_mp,
 			"atk": u.atk,
 			"def": u.def,
 			"spd": u.spd,
 			"skl": u.skl,
+			"job_levels": u.job_levels,
+			"job_exps": u.job_exps,
+			"visited_jobs": u.visited_jobs,
+			"learned_skill_ids": u.learned_skill_ids,
+			"equipped_skill_ids": u.equipped_skill_ids,
+			"learned_mastery_ids": u.learned_mastery_ids,
 			"masteries": m_ids,
+			"max_skill_slots": u.max_skill_slots,
+			"max_mastery_slots": u.max_mastery_slots,
+			"weapon_id": u.weapon_id,
+			"armor_id": u.armor_id,
+			"accessory_id": u.accessory_id,
+			"bp_upgrades_count": u.bp_upgrades_count,
 		})
 
 	var payload: Dictionary = {
+		"save_version": SAVE_VERSION,
 		"day": day,
 		"time_slot": time_slot,
 		"credits": credits,
+		"bp": bp,
+		"consumables": consumables,
+		"equipment_inventory": equipment_inventory,
+		"completed_dungeon_ids": completed_dungeon_ids,
+		"discovered_event_choices": discovered_event_choices,
+		"active_dungeon": active_dungeon,
 		"unlocked_mastery_ids": unlocked_mastery_ids,
 		"completed_mission_ids": completed_mission_ids,
 		"current_mission_id": current_mission_id,
@@ -328,12 +1112,39 @@ func load_from_disk() -> bool:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return false
 	var data: Dictionary = parsed
+	if int(data.get("save_version", 1)) != SAVE_VERSION:
+		return false
 
 	reset_to_defaults(false)
 	day = int(data.get("day", day))
 	time_slot = int(data.get("time_slot", time_slot))
 	credits = int(data.get("credits", credits))
+	bp = int(data.get("bp", bp))
 	current_mission_id = str(data.get("current_mission_id", current_mission_id))
+
+	var saved_cons: Variant = data.get("consumables", {})
+	if typeof(saved_cons) == TYPE_DICTIONARY:
+		consumables.clear()
+		for k in saved_cons.keys():
+			consumables[str(k)] = int(saved_cons[k])
+
+	equipment_inventory.clear()
+	for eq in data.get("equipment_inventory", []):
+		equipment_inventory.append(str(eq))
+
+	completed_dungeon_ids.clear()
+	for did in data.get("completed_dungeon_ids", []):
+		completed_dungeon_ids.append(str(did))
+
+	discovered_event_choices.clear()
+	for ck in data.get("discovered_event_choices", []):
+		discovered_event_choices.append(str(ck))
+
+	var saved_dng: Variant = data.get("active_dungeon", {})
+	if typeof(saved_dng) == TYPE_DICTIONARY:
+		active_dungeon = saved_dng
+	else:
+		active_dungeon = {}
 
 	unlocked_mastery_ids.clear()
 	for mid in data.get("unlocked_mastery_ids", []):
@@ -351,13 +1162,57 @@ func load_from_disk() -> bool:
 		var uid: String = str(ed.get("id", ""))
 		for u in roster:
 			if u.id == uid:
+				u.job_key = str(ed.get("job_key", u.job_key))
+				var jd: JobData = JobCatalog.get_job(u.job_key)
+				if jd != null:
+					u.job_name = jd.display_name
+					u.move_range = jd.move_range
+					u.min_attack_range = jd.min_attack_range
+					u.max_attack_range = jd.max_attack_range
 				u.level = int(ed.get("level", u.level))
 				u.exp = int(ed.get("exp", u.exp))
+				u.dp = int(ed.get("dp", u.dp))
 				u.max_hp = int(ed.get("max_hp", u.max_hp))
+				u.max_mp = int(ed.get("max_mp", u.max_mp))
 				u.atk = int(ed.get("atk", u.atk))
 				u.def = int(ed.get("def", u.def))
 				u.spd = int(ed.get("spd", u.spd))
 				u.skl = int(ed.get("skl", u.skl))
+				u.max_skill_slots = int(ed.get("max_skill_slots", u.max_skill_slots))
+				u.max_mastery_slots = int(ed.get("max_mastery_slots", u.max_mastery_slots))
+				u.weapon_id = str(ed.get("weapon_id", u.weapon_id))
+				u.armor_id = str(ed.get("armor_id", u.armor_id))
+				u.accessory_id = str(ed.get("accessory_id", u.accessory_id))
+				u.bp_upgrades_count = int(ed.get("bp_upgrades_count", u.bp_upgrades_count))
+
+				var jl: Variant = ed.get("job_levels", {})
+				if typeof(jl) == TYPE_DICTIONARY:
+					u.job_levels.clear()
+					for jk in jl.keys():
+						u.job_levels[str(jk)] = int(jl[jk])
+
+				var je: Variant = ed.get("job_exps", {})
+				if typeof(je) == TYPE_DICTIONARY:
+					u.job_exps.clear()
+					for jk in je.keys():
+						u.job_exps[str(jk)] = int(je[jk])
+
+				u.visited_jobs.clear()
+				for vj in ed.get("visited_jobs", []):
+					u.visited_jobs.append(str(vj))
+
+				u.learned_skill_ids.clear()
+				for ls in ed.get("learned_skill_ids", []):
+					u.learned_skill_ids.append(str(ls))
+
+				u.equipped_skill_ids.clear()
+				for es in ed.get("equipped_skill_ids", []):
+					u.equipped_skill_ids.append(str(es))
+
+				u.learned_mastery_ids.clear()
+				for lm in ed.get("learned_mastery_ids", []):
+					u.learned_mastery_ids.append(str(lm))
+
 				u.masteries.clear()
 				for mid in ed.get("masteries", []):
 					var m: MasteryData = MasteryCatalog.get_mastery(str(mid))

@@ -80,7 +80,7 @@ func get_reachable_tiles(unit: UnitState, units: Array[UnitState]) -> Dictionary
 	# Allies can be passed through, but you cannot end movement on an occupied tile (except your own).
 	var best_rem: Dictionary = {}
 	var queue: Array[Vector2i] = [unit.grid_pos]
-	best_rem[unit.grid_pos] = unit.data.move_range
+	best_rem[unit.grid_pos] = unit.data.get_eff_move_range()
 
 	var head: int = 0
 	while head < queue.size():
@@ -122,6 +122,7 @@ func get_shortest_path(from_pos: Vector2i, to_pos: Vector2i, unit: UnitState, un
 	var dist_map: Dictionary = {}
 	var queue: Array[Vector2i] = [from_pos]
 	dist_map[from_pos] = 0
+	var max_move: int = unit.data.get_eff_move_range()
 
 	var head: int = 0
 	var found: bool = false
@@ -132,7 +133,7 @@ func get_shortest_path(from_pos: Vector2i, to_pos: Vector2i, unit: UnitState, un
 			found = true
 			break
 		var cur_dist: int = dist_map[cur]
-		if cur_dist >= unit.data.move_range:
+		if cur_dist >= max_move:
 			continue
 
 		for d in DIRS:
@@ -167,8 +168,8 @@ func get_shortest_path(from_pos: Vector2i, to_pos: Vector2i, unit: UnitState, un
 
 func get_attackable_tiles_from(pos: Vector2i, unit: UnitState) -> Array[Vector2i]:
 	var tiles: Array[Vector2i] = []
-	var min_r: int = unit.data.min_attack_range
-	var max_r: int = unit.data.max_attack_range
+	var min_r: int = unit.data.get_eff_min_range()
+	var max_r: int = unit.data.get_eff_max_range()
 	for y in range(height):
 		for x in range(width):
 			var p := Vector2i(x, y)
@@ -180,8 +181,8 @@ func get_attackable_tiles_from(pos: Vector2i, unit: UnitState) -> Array[Vector2i
 
 func get_attackable_enemies_from(pos: Vector2i, unit: UnitState, units: Array[UnitState]) -> Array[UnitState]:
 	var targets: Array[UnitState] = []
-	var min_r: int = unit.data.min_attack_range
-	var max_r: int = unit.data.max_attack_range
+	var min_r: int = unit.data.get_eff_min_range()
+	var max_r: int = unit.data.get_eff_max_range()
 	for other in units:
 		if not other.is_alive():
 			continue
