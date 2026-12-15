@@ -1,0 +1,3 @@
+{
+  "install": "bash tools/setup_linux_env.sh"
+}

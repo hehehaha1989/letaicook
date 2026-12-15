@@ -28,8 +28,12 @@
 
 ## 环境与工具链状态
 
-- **Blender 4.4.3**：`E:\Program Files\Blender Foundation\Blender 4.4\blender.exe`
-- **Godot 4.8**：`E:\Godot_v4.8-stable_win64\Godot_v4.8-stable_win64_console.exe`
+- **Blender 4.4.3**：
+  - Windows：`E:\Program Files\Blender Foundation\Blender 4.4\blender.exe`
+  - Linux 云端环境：`~/.local/bin/blender`（由 `.agents/environment.json` → `tools/setup_linux_env.sh` 自动安装）
+- **Godot 4.8**：
+  - Windows：`E:\Godot_v4.8-stable_win64\Godot_v4.8-stable_win64_console.exe`
+  - Linux 云端环境：`~/.local/bin/godot`（由 `.agents/environment.json` → `tools/setup_linux_env.sh` 自动安装）
 
 ## 下一位 Agent 接力指引
 
