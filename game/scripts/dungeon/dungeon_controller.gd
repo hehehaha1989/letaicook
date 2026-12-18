@@ -189,23 +189,10 @@ func _ready() -> void:
 		_log_label.text = banner
 
 
-func _make_panel_style(bg_col: Color, border_col: Color) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg_col
-	sb.border_color = border_col
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
-	return sb
-
-
 func _build_ui() -> void:
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.05, 0.07, 0.11, 1.0)
+	bg.color = Color(0.95, 0.965, 0.985, 1.0)
 	add_child(bg)
 
 	var main_vbox := VBoxContainer.new()
@@ -219,36 +206,38 @@ func _build_ui() -> void:
 
 	# Top bar
 	var top_bar := PanelContainer.new()
-	top_bar.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.11, 0.16, 0.96), Color(0.30, 0.65, 0.95)))
+	top_bar.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_DEEP, UITheme.BORDER_SOFT, 12, 1, 4, 14, 8))
 	main_vbox.add_child(top_bar)
 
 	var top_hbox := HBoxContainer.new()
-	top_hbox.add_theme_constant_override("separation", 16)
+	top_hbox.add_theme_constant_override("separation", 12)
 	top_bar.add_child(top_hbox)
 
-	_header_label = Label.new()
+	_header_label = UITheme.make_label("", 15, UITheme.TEXT_PRIMARY)
 	_header_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_hbox.add_child(_header_label)
 
-	_stats_label = Label.new()
-	_stats_label.modulate = Color(1.0, 0.88, 0.42)
+	_stats_label = UITheme.make_label("", 13, UITheme.GOLD.darkened(0.18))
 	top_hbox.add_child(_stats_label)
 
 	var item_btn := Button.new()
-	item_btn.text = "使用补剂"
+	item_btn.text = "🎒 使用补给"
+	UITheme.style_button(item_btn, UITheme.EMERALD, false, 13, 12, 6)
 	item_btn.pressed.connect(func() -> void: _open_modal(DungeonModal.ITEM_USE))
 	top_hbox.add_child(item_btn)
 
 	_extract_btn = Button.new()
-	_extract_btn.text = "撤离回城"
+	_extract_btn.text = "↩ 返回街区"
+	UITheme.style_button(_extract_btn, UITheme.GOLD, false, 13, 12, 6)
 	_extract_btn.pressed.connect(_on_extract_pressed)
 	top_hbox.add_child(_extract_btn)
 
 	# Log strip
-	_log_label = Label.new()
-	_log_label.modulate = Color(0.75, 0.95, 0.82)
-	_log_label.text = "WASD / 方向键或点击格子移动。图例: [出]入口 [战]战斗 [箱]宝箱 [安]安全屋 [汤]温泉 [奇]奇遇 [商]游商 [讯]侦察 [王]Boss"
-	main_vbox.add_child(_log_label)
+	var log_panel := PanelContainer.new()
+	log_panel.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_CARD, UITheme.BORDER_SOFT, 10, 1, 3, 12, 5))
+	main_vbox.add_child(log_panel)
+	_log_label = UITheme.make_label("WASD / 方向键或点击格子移动。图例: [出]入口 [战]对抗 [箱]补给箱 [安]休息站 [汤]钱汤 [奇]奇遇 [商]流动摊 [讯]导览屏 [王]头目", 12, UITheme.TEXT_SECONDARY)
+	log_panel.add_child(_log_label)
 
 	# Middle split
 	var mid_hbox := HBoxContainer.new()
@@ -259,7 +248,7 @@ func _build_ui() -> void:
 	var map_panel := PanelContainer.new()
 	map_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_panel.size_flags_stretch_ratio = 2.1
-	map_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.04, 0.05, 0.08, 0.98), Color(0.24, 0.48, 0.72)))
+	map_panel.add_theme_stylebox_override("panel", UITheme.make_panel(Color(0.92, 0.94, 0.97, 1.0), UITheme.BORDER_SOFT, 12, 1, 0, 10, 10))
 	mid_hbox.add_child(map_panel)
 
 	_map_view = DungeonMapView.new()
@@ -271,16 +260,14 @@ func _build_ui() -> void:
 	var right_panel := PanelContainer.new()
 	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_panel.custom_minimum_size = Vector2(360, 0)
-	right_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.10, 0.15, 0.95), Color(0.28, 0.56, 0.86)))
+	right_panel.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_PANEL, UITheme.BORDER_SOFT, 12, 1, 0, 12, 10))
 	mid_hbox.add_child(right_panel)
 
 	var right_vbox := VBoxContainer.new()
 	right_vbox.add_theme_constant_override("separation", 10)
 	right_panel.add_child(right_vbox)
 
-	var squad_title := Label.new()
-	squad_title.text = "探索小队状态（连战保留 HP / MP）"
-	squad_title.modulate = Color(0.65, 0.90, 1.0)
+	var squad_title := UITheme.make_label("探索小队状态（连战保留 HP / MP）", 14, UITheme.CYAN.darkened(0.20))
 	right_vbox.add_child(squad_title)
 
 	_party_box = VBoxContainer.new()
@@ -288,22 +275,17 @@ func _build_ui() -> void:
 	_party_box.add_theme_constant_override("separation", 8)
 	right_vbox.add_child(_party_box)
 
-	_buff_banner_label = Label.new()
-	_buff_banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_buff_banner_label.modulate = Color(0.45, 0.96, 0.78)
+	_buff_banner_label = UITheme.make_label("", 12, UITheme.EMERALD.darkened(0.18), true)
 	_buff_banner_label.visible = false
 	right_vbox.add_child(_buff_banner_label)
 
-	var legend_lbl := Label.new()
-	legend_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	legend_lbl.modulate = Color(0.75, 0.80, 0.88)
-	legend_lbl.text = "图例: [出]撤离 [战]遭遇 [箱]宝箱 [安]安全屋 [汤]温泉 [奇]奇遇 [商]游商 [讯]侦察终端 [王]Boss\n操作: WASD/方向键或点击移动 | E/空格再次交互当前格"
+	var legend_lbl := UITheme.make_label("图例: [出]返回 [战]对抗 [箱]补给箱 [安]休息站 [汤]钱汤 [奇]奇遇 [商]流动摊 [讯]导览屏 [王]头目\n操作: WASD/方向键或点击移动 | E/空格再次交互当前格", 12, UITheme.TEXT_SECONDARY, true)
 	right_vbox.add_child(legend_lbl)
 
 	# Modal overlay
 	_modal_backdrop = ColorRect.new()
 	_modal_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_modal_backdrop.color = Color(0.02, 0.03, 0.05, 0.74)
+	_modal_backdrop.color = Color(0.14, 0.20, 0.30, 0.45)
 	_modal_backdrop.visible = false
 	add_child(_modal_backdrop)
 
@@ -312,8 +294,8 @@ func _build_ui() -> void:
 	_modal_backdrop.add_child(center)
 
 	var modal_panel := PanelContainer.new()
-	modal_panel.custom_minimum_size = Vector2(700, 440)
-	modal_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.09, 0.11, 0.16, 0.98), Color(0.32, 0.70, 0.98)))
+	modal_panel.custom_minimum_size = Vector2(720, 440)
+	modal_panel.add_theme_stylebox_override("panel", UITheme.make_panel(Color(0.996, 0.994, 0.988, 1.0), UITheme.CYAN, 14, 2, 0, 18, 16))
 	center.add_child(modal_panel)
 
 	var m_vbox := VBoxContainer.new()
@@ -323,13 +305,13 @@ func _build_ui() -> void:
 	var m_head := HBoxContainer.new()
 	m_vbox.add_child(m_head)
 
-	_modal_title = Label.new()
+	_modal_title = UITheme.make_label("", 18, UITheme.TEXT_PRIMARY)
 	_modal_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_modal_title.modulate = Color(0.75, 0.92, 1.0)
 	m_head.add_child(_modal_title)
 
 	var close_btn := Button.new()
-	close_btn.text = "关闭 (ESC)"
+	close_btn.text = "✕ 关闭 (ESC)"
+	UITheme.style_button(close_btn, UITheme.CRIMSON, false, 13, 12, 6)
 	close_btn.pressed.connect(_close_modal)
 	m_head.add_child(close_btn)
 
@@ -550,7 +532,7 @@ func _handle_tile_entry(pos: Vector2i, explicit: bool = false) -> bool:
 		run_state["pending_encounter_tile"] = tk
 		run_state["pending_is_boss"] = false
 		gs.save_to_disk()
-		get_tree().change_scene_to_file("res://scenes/battle.tscn")
+		gs.change_scene_fast("res://scenes/battle.tscn")
 		return true
 
 	if ch == "B" and not cleared.has(tk):
@@ -576,9 +558,11 @@ func _refresh_ui() -> void:
 	var total_events: int = run_state.get("tile_events", {}).size()
 	var resolved_cnt: int = run_state.get("resolved_events", []).size()
 
-	_header_label.text = "迷宫 · %s (%s) | 战斗 %d/%d | 宝箱 %d/%d | 奇遇 %d/%d" % [
+	var rec_lv: int = int(dungeon_def.get("recommended_level", 1))
+	_header_label.text = "⚔ %s (%s · 推荐 Lv.%d)  |  战斗 %d/%d  ·  宝箱 %d/%d  ·  奇遇 %d/%d" % [
 		str(dungeon_def.get("title", "")),
 		str(dungeon_def.get("difficulty", "")),
+		rec_lv,
 		cleared_cnt,
 		total_enc,
 		opened_cnt,
@@ -586,9 +570,8 @@ func _refresh_ui() -> void:
 		resolved_cnt,
 		total_events,
 	]
-	_stats_label.text = "信用点: %d | BP: %d | 战利品: +%d信用点 / +%d BP" % [
+	_stats_label.text = "经费 %d  |  本次战利品: +%d经费 / 全员各+%dBP" % [
 		gs.credits,
-		gs.bp,
 		int(run_state.get("earned_credits", 0)),
 		int(run_state.get("earned_bp", 0)),
 	]
@@ -608,32 +591,41 @@ func _refresh_ui() -> void:
 		var cur_mp: int = int(st.get("mp", u.get_eff_max_mp()))
 		var max_hp: int = u.get_eff_max_hp()
 		var max_mp: int = u.get_eff_max_mp()
+		var prof: Dictionary = JobCatalog.get_character_profile(u.id)
+		var accent: Color = prof.get("accent_color", UITheme.CYAN)
+		var alive: bool = cur_hp > 0
 
 		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.11, 0.14, 0.21, 0.95), Color(0.26, 0.50, 0.78)))
+		card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_CARD, accent if alive else UITheme.CRIMSON, 8, 1, 4, 10, 8))
 		_party_box.add_child(card)
 
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		card.add_child(row)
 
-		var portrait := TextureRect.new()
-		portrait.custom_minimum_size = Vector2(52, 52)
-		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		if u.portrait_path != "" and ResourceLoader.exists(u.portrait_path):
-			portrait.texture = load(u.portrait_path) as Texture2D
-		row.add_child(portrait)
+		row.add_child(UITheme.make_framed_icon(u.portrait_path, Vector2(56, 56), accent if alive else UITheme.CRIMSON, 7))
 
-		var info := Label.new()
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var job_lv: int = u.get_job_level(u.job_key)
-		info.text = "%s (%s JLv.%d | Lv.%d)\nHP: %d/%d   MP: %d/%d   DP: %d" % [
-			u.unit_name, u.job_name, job_lv, u.level, cur_hp, max_hp, cur_mp, max_mp, u.dp
-		]
-		if cur_hp <= 0:
-			info.modulate = Color(1.0, 0.50, 0.50)
-		row.add_child(info)
+		var info_v := VBoxContainer.new()
+		info_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_v.add_theme_constant_override("separation", 4)
+		row.add_child(info_v)
+
+		var head_r := HBoxContainer.new()
+		head_r.add_theme_constant_override("separation", 5)
+		info_v.add_child(head_r)
+		head_r.add_child(UITheme.make_label(u.unit_name, 14, UITheme.TEXT_PRIMARY if alive else UITheme.CRIMSON))
+		head_r.add_child(UITheme.make_badge("Lv.%d" % u.level, UITheme.GOLD, 10))
+		head_r.add_child(UITheme.make_badge("%s J%d" % [u.job_name, u.get_job_level(u.job_key)], accent, 10))
+
+		var hp_col: Color = UITheme.EMERALD if float(cur_hp) / maxf(1.0, float(max_hp)) > 0.35 else UITheme.CRIMSON
+		info_v.add_child(UITheme.make_stat_row("HP", "%d/%d" % [cur_hp, max_hp], float(cur_hp) / maxf(1.0, float(max_hp)), hp_col, "", hp_col, 26))
+		info_v.add_child(UITheme.make_stat_row("MP", "%d/%d" % [cur_mp, max_mp], float(cur_mp) / maxf(1.0, float(max_mp)), UITheme.CYAN, "", UITheme.CYAN, 26))
+
+		var res_r := HBoxContainer.new()
+		res_r.add_theme_constant_override("separation", 6)
+		info_v.add_child(res_r)
+		res_r.add_child(UITheme.make_badge("BP %d" % u.bp, UITheme.EMERALD, 10))
+		res_r.add_child(UITheme.make_badge("DP %d" % u.dp, UITheme.CYAN, 10))
 
 	var buffs: Array = run_state.get("next_battle_buffs", [])
 	if buffs.is_empty():
@@ -670,42 +662,55 @@ func _rebuild_modal_body() -> void:
 
 	match _modal_mode:
 		DungeonModal.SAFEROOM:
-			_modal_title.text = "💾 安全屋存档点 — 休整与补给"
-			var desc := Label.new()
-			desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			desc.text = "安全屋已激活！全队 HP 与 MP 已恢复至 100%%，并已保存当前迷宫存档点。\n你可以调整队伍装备/技能、或安全撤离保留所有已获得的战利品、经验与 BP。"
-			_modal_body.add_child(desc)
+			_modal_title.text = "💾 街区休息站 — 休整与补给"
+			var desc_card := PanelContainer.new()
+			desc_card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.soft_tint(UITheme.CYAN, 0.90), UITheme.CYAN.lightened(0.35), 10, 1, 4, 14, 12))
+			_modal_body.add_child(desc_card)
+			var desc := UITheme.make_label(
+				"休息站已激活！全队 HP 与 MP 已恢复至 100%，并已保存当前进度。\n你可以调整队伍装备/职业、或先返回街区保留全部战利品、经验与 BP。",
+				14, UITheme.TEXT_PRIMARY, true
+			)
+			desc_card.add_child(desc)
 
 			var prep_btn := Button.new()
 			prep_btn.text = "队员整备（换装 / 切换职业 / 装配技能）"
+			prep_btn.custom_minimum_size = Vector2(0, 44)
+			UITheme.style_button(prep_btn, UITheme.CYAN, true, 14, 16, 10)
 			prep_btn.pressed.connect(func() -> void: _open_modal(DungeonModal.PREP_MODAL))
 			_modal_body.add_child(prep_btn)
 
 			var extract_btn := Button.new()
-			extract_btn.text = "安全撤离回城（带走全部战利品并推进 1 时段）"
+			extract_btn.text = "安全返回街区（带走全部战利品并推进 1 时段）"
+			extract_btn.custom_minimum_size = Vector2(0, 42)
+			UITheme.style_button(extract_btn, UITheme.GOLD, false, 14, 16, 10)
 			extract_btn.pressed.connect(_on_extract_pressed)
 			_modal_body.add_child(extract_btn)
 
 			var cont_btn := Button.new()
-			cont_btn.text = "继续深入迷宫"
+			cont_btn.text = "继续探索本街区"
+			cont_btn.custom_minimum_size = Vector2(0, 40)
+			UITheme.style_button(cont_btn, UITheme.EMERALD, false, 14, 16, 8)
 			cont_btn.pressed.connect(_close_modal)
 			_modal_body.add_child(cont_btn)
 
 		DungeonModal.HOT_SPRING:
-			_modal_title.text = "♨ 地下秘汤 · 霓虹钱汤（恢复泉点）"
-			var hs_desc := Label.new()
-			hs_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			hs_desc.text = (
-				"迷宫深处竟然藏着一处仍在循环供热的隐秘温泉浴池！\n\n"
-				+ "效果：全队立即恢复 100%% HP 与 MP（阵亡队友复苏并恢复 50%%），\n"
-				+ "且下场战斗获得【♨ 温泉暖身：DEF +2、护盾 +6（持续3回合）】！\n"
-				+ "（注：每处温泉仅可使用 1 次）"
+			_modal_title.text = "♨ 社区钱汤 · 暖水歇脚点"
+			var hs_card := PanelContainer.new()
+			hs_card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.soft_tint(UITheme.EMERALD, 0.90), UITheme.EMERALD.lightened(0.35), 10, 1, 4, 14, 12))
+			_modal_body.add_child(hs_card)
+			var hs_desc := UITheme.make_label(
+				"街区角落藏着一间口碑很好的老式社区钱汤！\n\n"
+				+ "效果：全队立即恢复 100% HP 与 MP（倒地队友复苏并恢复 50%），\n"
+				+ "且下场对抗获得【♨ 温泉暖身：DEF +2、护盾 +6（持续3回合）】！\n"
+				+ "（注：每处钱汤每次探索仅可使用 1 次）",
+				14, UITheme.TEXT_PRIMARY, true
 			)
-			_modal_body.add_child(hs_desc)
+			hs_card.add_child(hs_desc)
 
 			var soak_btn := Button.new()
 			soak_btn.text = "♨ 全员泡汤休整并领取增益"
-			soak_btn.custom_minimum_size = Vector2(0, 44)
+			soak_btn.custom_minimum_size = Vector2(0, 46)
+			UITheme.style_button(soak_btn, UITheme.EMERALD, true, 14, 16, 10)
 			soak_btn.pressed.connect(func() -> void:
 				gs.use_dungeon_hot_spring(_pending_poi_tile_key)
 				_log_label.text = gs.last_notice
@@ -716,17 +721,27 @@ func _rebuild_modal_body() -> void:
 
 			var skip_btn := Button.new()
 			skip_btn.text = "先留着，稍后再来泡"
+			UITheme.style_button(skip_btn, UITheme.CYAN, false, 13, 14, 8)
 			skip_btn.pressed.connect(_close_modal)
 			_modal_body.add_child(skip_btn)
 
 		DungeonModal.RANDOM_EVENT:
 			var ev: Dictionary = DungeonEventCatalog.get_event(_pending_event_id)
-			_modal_title.text = "🎲 随机奇遇 — %s" % str(ev.get("title", "未知事件"))
+			_modal_title.text = "✨ 街区奇遇 — %s" % str(ev.get("title", "未知事件"))
 
-			var ev_desc := Label.new()
-			ev_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			ev_desc.text = str(ev.get("description", "")) + "\n\n（所有选项均为正面收益；过去曾选择过的选项会自动标明已知效果！）"
-			_modal_body.add_child(ev_desc)
+			var story_card := PanelContainer.new()
+			story_card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.soft_tint(UITheme.VIOLET, 0.92), UITheme.VIOLET.lightened(0.30), 10, 1, 4, 16, 14))
+			_modal_body.add_child(story_card)
+
+			var story_v := VBoxContainer.new()
+			story_v.add_theme_constant_override("separation", 6)
+			story_card.add_child(story_v)
+
+			var ev_desc := UITheme.make_label(str(ev.get("description", "")), 15, UITheme.TEXT_PRIMARY, true)
+			story_v.add_child(ev_desc)
+
+			var ev_hint := UITheme.make_label("提示：所有选项均为正面收益；曾选择过的选项会自动高亮标明已知效果。", 12, UITheme.TEXT_SECONDARY, true)
+			story_v.add_child(ev_hint)
 
 			for ch_dict in ev.get("choices", []):
 				var ch_id: String = str(ch_dict.get("id", ""))
@@ -734,13 +749,17 @@ func _rebuild_modal_body() -> void:
 				var known: bool = gs.has_discovered_event_choice(_pending_event_id, ch_id)
 				var btn := Button.new()
 				btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-				btn.custom_minimum_size = Vector2(0, 54)
+				btn.custom_minimum_size = Vector2(0, 62)
 				if known:
 					btn.text = "✓ %s\n【已知效果】%s" % [ch_label, str(ch_dict.get("effect_summary", ""))]
-					btn.add_theme_stylebox_override("normal", _make_panel_style(Color(0.10, 0.22, 0.28, 0.96), Color(0.35, 0.88, 0.96)))
+					UITheme.style_button(btn, UITheme.CYAN, false, 14, 16, 10)
+					var sb_known := UITheme.make_panel(UITheme.soft_tint(UITheme.CYAN, 0.90), UITheme.CYAN, 10, 1, 4, 16, 10)
+					btn.add_theme_stylebox_override("normal", sb_known)
 				else:
 					btn.text = "? %s\n【未知效果 · 首次抉择】" % ch_label
-					btn.add_theme_stylebox_override("normal", _make_panel_style(Color(0.14, 0.12, 0.22, 0.96), Color(0.70, 0.50, 0.95)))
+					UITheme.style_button(btn, UITheme.VIOLET, false, 14, 16, 10)
+					var sb_unk := UITheme.make_panel(UITheme.soft_tint(UITheme.VIOLET, 0.92), UITheme.VIOLET.lightened(0.15), 10, 1, 4, 16, 10)
+					btn.add_theme_stylebox_override("normal", sb_unk)
 				var cap_ev: String = _pending_event_id
 				var cap_ch: String = ch_id
 				btn.pressed.connect(func() -> void:
@@ -753,27 +772,31 @@ func _rebuild_modal_body() -> void:
 
 		DungeonModal.EVENT_RESULT:
 			_modal_title.text = "✨ 奇遇收获"
-			var res_lbl := Label.new()
-			res_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			var res_card := PanelContainer.new()
+			res_card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.soft_tint(UITheme.EMERALD, 0.90), UITheme.EMERALD, 10, 1, 4, 16, 14))
+			_modal_body.add_child(res_card)
+
+			var res_v := VBoxContainer.new()
+			res_v.add_theme_constant_override("separation", 8)
+			res_card.add_child(res_v)
+
+			res_v.add_child(UITheme.make_label("你选择了：【%s】" % str(_last_event_result.get("choice_label", "")), 15, UITheme.TEXT_PRIMARY, true))
+			res_v.add_child(UITheme.make_label("实际效果：%s" % str(_last_event_result.get("effect_summary", "")), 14, UITheme.EMERALD.darkened(0.24), true))
 			var details: Array = _last_event_result.get("details", [])
-			res_lbl.text = (
-				"你选择了：【%s】\n\n" % str(_last_event_result.get("choice_label", ""))
-				+ "实际效果：%s\n\n" % str(_last_event_result.get("effect_summary", ""))
-				+ ("明细：" + "、".join(details) + "\n\n" if not details.is_empty() else "")
-				+ "系统已记住此选项的效果，下次在其他迷宫遇到同一事件时将直接为你高亮标出！"
-			)
-			_modal_body.add_child(res_lbl)
+			if not details.is_empty():
+				res_v.add_child(UITheme.make_label("明细：" + "、".join(details), 13, UITheme.TEXT_PRIMARY, true))
+			res_v.add_child(UITheme.make_label("系统已记住此选项的效果，下次再遇到同一事件时会直接为你高亮标出！", 12, UITheme.TEXT_SECONDARY, true))
 
 			var ok_btn := Button.new()
 			ok_btn.text = "继续探索"
+			ok_btn.custom_minimum_size = Vector2(0, 44)
+			UITheme.style_button(ok_btn, UITheme.EMERALD, true, 14, 16, 10)
 			ok_btn.pressed.connect(_close_modal)
 			_modal_body.add_child(ok_btn)
 
 		DungeonModal.MERCHANT:
-			_modal_title.text = "🛒 地下游商 — 8折黑市急需补给（当前信用点: %d）" % gs.credits
-			var m_tip := Label.new()
-			m_tip.modulate = Color(0.65, 0.95, 0.72)
-			m_tip.text = "游商直接深入迷宫一线做生意，全商品均按城内 8 折出售（支持现场补充补剂与稀缺装备）。"
+			_modal_title.text = "🛒 流动小摊 — 8折应急补给（当前经费: %d）" % gs.credits
+			var m_tip := UITheme.make_label("流动摊主就在街区转角摆摊，全商品均按商店街 8 折出售（支持现场补充饮品与稀缺装备）。", 13, UITheme.EMERALD.darkened(0.22), true)
 			_modal_body.add_child(m_tip)
 
 			var stocks: Dictionary = run_state.get("merchant_stocks", {})
@@ -786,13 +809,19 @@ func _rebuild_modal_body() -> void:
 				var it: ItemData = ItemCatalog.get_item(iid)
 				if it == null:
 					continue
+				var item_card := PanelContainer.new()
+				item_card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_CARD, UITheme.BORDER_SOFT, 8, 1, 0, 12, 8))
+				_modal_body.add_child(item_card)
+
 				var row := HBoxContainer.new()
+				row.add_theme_constant_override("separation", 10)
+				item_card.add_child(row)
+
 				var owned_txt: String = ""
 				if it.item_type == ItemData.ItemType.CONSUMABLE:
 					owned_txt = " [持有:%d]" % gs.get_consumable_count(iid)
-				var lbl := Label.new()
+				var lbl := UITheme.make_label("[8折|%s] %s%s — %s" % [ItemCatalog.get_rarity_tag(it.rarity), it.display_name, owned_txt, it.description], 13, UITheme.TEXT_PRIMARY, true)
 				lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				lbl.text = "[8折|%s] %s%s — %s" % [ItemCatalog.get_rarity_tag(it.rarity), it.display_name, owned_txt, it.description]
 				row.add_child(lbl)
 
 				var b := Button.new()
@@ -800,8 +829,9 @@ func _rebuild_modal_body() -> void:
 					b.text = "已售罄"
 					b.disabled = true
 				else:
-					b.text = "购买 (%d 信用点)" % price
+					b.text = "购买 (%d 经费)" % price
 					b.disabled = gs.credits < price
+				UITheme.style_button(b, UITheme.GOLD, not b.disabled, 13, 12, 6)
 				var cap_idx: int = idx
 				b.pressed.connect(func() -> void:
 					gs.buy_from_dungeon_merchant(_pending_poi_tile_key, cap_idx)
@@ -809,28 +839,32 @@ func _rebuild_modal_body() -> void:
 					_refresh_ui()
 				)
 				row.add_child(b)
-				_modal_body.add_child(row)
 
 			var leave_btn := Button.new()
-			leave_btn.text = "离开游商，继续探索"
+			leave_btn.text = "离开小摊，继续探索"
+			UITheme.style_button(leave_btn, UITheme.CYAN, false, 13, 14, 8)
 			leave_btn.pressed.connect(_close_modal)
 			_modal_body.add_child(leave_btn)
 
 		DungeonModal.TERMINAL_RESULT:
-			_modal_title.text = "📡 城区侦察终端 — 全图迷雾已破除！"
-			var t_lbl := Label.new()
-			t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			t_lbl.text = (
-				"成功骇入该区监控终端！本层所有墙壁、通道、宝箱、温泉与 Boss 位置已全部标亮（可直接点击任意已探明道路自动寻路）。\n\n"
-				+ "额外收获：+%d BP  |  全员 +%d 职业EXP & DP" % [
-					int(_last_terminal_result.get("bp_gained", 10)),
+			_modal_title.text = "📡 街区导览屏 — 全图迷雾已破除！"
+			var t_card := PanelContainer.new()
+			t_card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.soft_tint(UITheme.CYAN, 0.90), UITheme.CYAN, 10, 1, 4, 16, 14))
+			_modal_body.add_child(t_card)
+			var t_lbl := UITheme.make_label(
+				"已读取街区导览屏信息！本区所有路线、补给箱、钱汤与头目位置已全部标亮（可直接点击任意已探明道路自动寻路）。\n\n"
+				+ "额外收获：全员各 +%d BP  |  全员 +%d 职业EXP & DP" % [
+					int(_last_terminal_result.get("bp_gained", 25)),
 					int(_last_terminal_result.get("job_exp_gained", 20)),
-				]
+				],
+				14, UITheme.TEXT_PRIMARY, true
 			)
-			_modal_body.add_child(t_lbl)
+			t_card.add_child(t_lbl)
 
 			var ok_btn := Button.new()
 			ok_btn.text = "太爽了，继续探索"
+			ok_btn.custom_minimum_size = Vector2(0, 44)
+			UITheme.style_button(ok_btn, UITheme.CYAN, true, 14, 16, 8)
 			ok_btn.pressed.connect(_close_modal)
 			_modal_body.add_child(ok_btn)
 
@@ -841,18 +875,32 @@ func _rebuild_modal_body() -> void:
 				var it: ItemData = ItemCatalog.get_item(str(did))
 				if it != null:
 					drop_names.append(it.display_name)
-			_modal_title.text = "💀 Boss 区域警告 — %s" % str(dungeon_def.get("boss_name", "Boss"))
-			var warn := Label.new()
-			warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			warn.text = (
-				"前方检测到高危首领反应：%s！\n\n" % str(dungeon_def.get("boss_name", "Boss"))
-				+ "击败 Boss 必掉唯一装备: %s\n" % ", ".join(drop_names)
-				+ "提示: 即使挑战失败，也可获得中等保底 BP 并回到安全屋调整战术。"
+			var tk_b: String = DungeonCatalog.tile_key(_pending_boss_tile)
+			var b_enc_id: String = str(dungeon_def.get("encounters", {}).get(tk_b, "sub_boss"))
+			var b_enc: Dictionary = DungeonCatalog.build_encounter(b_enc_id)
+			var b_rec_lv: int = int(b_enc.get("recommended_level", int(dungeon_def.get("recommended_level", 1)) + 2))
+			var b_danger: Dictionary = DungeonCatalog.get_level_danger_info(b_rec_lv, gs.get_squad_avg_level())
+
+			_modal_title.text = "⚠ 头目区域提示 — %s (推荐 Lv.%d · %s)" % [
+				str(dungeon_def.get("boss_name", "头目")), b_rec_lv, str(b_danger["label"])
+			]
+			var warn_card := PanelContainer.new()
+			warn_card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.soft_tint(UITheme.CRIMSON, 0.92), UITheme.CRIMSON, 10, 1, 4, 16, 14))
+			_modal_body.add_child(warn_card)
+			var warn := UITheme.make_label(
+				"前方发现强敌：%s（推荐 Lv.%d，当前小队均级 Lv.%.1f）！\n\n" % [str(dungeon_def.get("boss_name", "头目")), b_rec_lv, gs.get_squad_avg_level()]
+				+ "击败头目必掉限定装备：%s\n" % ", ".join(drop_names)
+				+ "战利品预览：胜利全员各 +%d BP / 战败保底全员各 +%d BP（可回到休息站调整战术）。" % [
+					int(b_enc.get("victory_bp", 90)), int(b_enc.get("defeat_bp", 45))
+				],
+				14, UITheme.TEXT_PRIMARY, true
 			)
-			_modal_body.add_child(warn)
+			warn_card.add_child(warn)
 
 			var go_btn := Button.new()
-			go_btn.text = "迎战 Boss！"
+			go_btn.text = "⚔ 迎战头目！"
+			go_btn.custom_minimum_size = Vector2(0, 46)
+			UITheme.style_button(go_btn, UITheme.CRIMSON, true, 15, 18, 10)
 			go_btn.pressed.connect(func() -> void:
 				var tk: String = DungeonCatalog.tile_key(_pending_boss_tile)
 				var encounters: Dictionary = dungeon_def.get("encounters", {})
@@ -860,24 +908,27 @@ func _rebuild_modal_body() -> void:
 				run_state["pending_encounter_tile"] = tk
 				run_state["pending_is_boss"] = true
 				gs.save_to_disk()
-				get_tree().change_scene_to_file("res://scenes/battle.tscn")
+				gs.change_scene_fast("res://scenes/battle.tscn")
 			)
 			_modal_body.add_child(go_btn)
 
 			var back_btn := Button.new()
 			back_btn.text = "暂不进入，先准备一下"
+			UITheme.style_button(back_btn, UITheme.CYAN, false, 13, 14, 8)
 			back_btn.pressed.connect(_close_modal)
 			_modal_body.add_child(back_btn)
 
 		DungeonModal.ITEM_USE:
-			_modal_title.text = "🎒 迷宫补剂使用"
+			_modal_title.text = "🎒 随身补给使用"
 			var tabs := HBoxContainer.new()
+			tabs.add_theme_constant_override("separation", 8)
 			_modal_body.add_child(tabs)
 			for i in range(gs.roster.size()):
 				var u: UnitData = gs.roster[i]
 				var b := Button.new()
 				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				b.text = ("▶ " if i == _prep_unit_idx else "") + u.unit_name
+				UITheme.style_button(b, UITheme.CYAN, i == _prep_unit_idx, 13, 12, 7)
 				var idx: int = i
 				b.pressed.connect(func() -> void:
 					_prep_unit_idx = idx
@@ -893,34 +944,39 @@ func _rebuild_modal_body() -> void:
 					continue
 				any_item = true
 				var it: ItemData = ItemCatalog.get_item(iid)
+				var card := PanelContainer.new()
+				card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_CARD, UITheme.BORDER_SOFT, 8, 1, 0, 12, 8))
+				_modal_body.add_child(card)
 				var row := HBoxContainer.new()
-				var lbl := Label.new()
+				row.add_theme_constant_override("separation", 10)
+				card.add_child(row)
+				var lbl := UITheme.make_label("%s (x%d) — %s" % [it.display_name, qty, it.description], 13, UITheme.TEXT_PRIMARY, true)
 				lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				lbl.text = "%s (x%d) — %s" % [it.display_name, qty, it.description]
 				row.add_child(lbl)
 				var use_btn := Button.new()
 				use_btn.text = "对 %s 使用" % target_u.unit_name if not it.aoe_allies else "全队使用"
+				UITheme.style_button(use_btn, UITheme.EMERALD, true, 13, 12, 6)
 				var cap_id: String = iid
 				use_btn.pressed.connect(func() -> void:
 					gs.use_consumable_in_dungeon(cap_id, target_u.id)
 					_refresh_ui()
 				)
 				row.add_child(use_btn)
-				_modal_body.add_child(row)
 			if not any_item:
-				var empty_lbl := Label.new()
-				empty_lbl.text = "当前背包无消耗品补剂。可在城内【军火与补给商行】或迷宫游商处购买！"
+				var empty_lbl := UITheme.make_label("当前背包无消耗品补给。可在商店街【便利店与户外装备店】或流动小摊购买！", 13, UITheme.TEXT_SECONDARY, true)
 				_modal_body.add_child(empty_lbl)
 
 		DungeonModal.PREP_MODAL:
-			_modal_title.text = "🔧 安全屋整备 — 切换职业 / 装备 / 技能"
+			_modal_title.text = "🔧 休息站整备 — 切换职业 / 装备"
 			var tabs := HBoxContainer.new()
+			tabs.add_theme_constant_override("separation", 8)
 			_modal_body.add_child(tabs)
 			for i in range(gs.roster.size()):
 				var u: UnitData = gs.roster[i]
 				var b := Button.new()
 				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				b.text = ("▶ " if i == _prep_unit_idx else "") + "%s (%s)" % [u.unit_name, u.job_name]
+				UITheme.style_button(b, UITheme.CYAN, i == _prep_unit_idx, 13, 10, 7)
 				var idx: int = i
 				b.pressed.connect(func() -> void:
 					_prep_unit_idx = idx
@@ -929,18 +985,20 @@ func _rebuild_modal_body() -> void:
 				tabs.add_child(b)
 
 			var u: UnitData = gs.roster[_prep_unit_idx]
-			var job_lbl := Label.new()
-			job_lbl.text = "切换职业（当前: %s JLv.%d）:" % [u.job_name, u.get_job_level(u.job_key)]
-			job_lbl.modulate = Color(0.65, 0.90, 1.0)
+			var job_lbl := UITheme.make_label("切换职业（当前: %s JLv.%d）:" % [u.job_name, u.get_job_level(u.job_key)], 14, UITheme.CYAN.darkened(0.22))
 			_modal_body.add_child(job_lbl)
 
 			var j_grid := GridContainer.new()
 			j_grid.columns = 4
+			j_grid.add_theme_constant_override("h_separation", 8)
+			j_grid.add_theme_constant_override("v_separation", 8)
 			_modal_body.add_child(j_grid)
 			for jd in JobCatalog.get_available_jobs_for_unit(u.id):
 				var jb := Button.new()
 				jb.text = "%s (JLv.%d)" % [jd.display_name, u.get_job_level(jd.id)]
-				jb.disabled = (u.job_key == jd.id)
+				var is_cur: bool = (u.job_key == jd.id)
+				jb.disabled = is_cur
+				UITheme.style_button(jb, UITheme.CYAN, is_cur, 13, 10, 7)
 				var jid: String = jd.id
 				jb.pressed.connect(func() -> void:
 					gs.switch_unit_job(u, jid)
@@ -948,33 +1006,36 @@ func _rebuild_modal_body() -> void:
 				)
 				j_grid.add_child(jb)
 
-			var gear_lbl := Label.new()
-			gear_lbl.text = "当前装备与背包更换:"
-			gear_lbl.modulate = Color(1.0, 0.88, 0.45)
+			var gear_lbl := UITheme.make_label("当前背包装备更换:", 14, UITheme.GOLD.darkened(0.22))
 			_modal_body.add_child(gear_lbl)
 
 			for eq_id in gs.equipment_inventory:
 				var it: ItemData = ItemCatalog.get_item(eq_id)
 				if it == null:
 					continue
+				var eq_card := PanelContainer.new()
+				eq_card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_CARD, UITheme.BORDER_SOFT, 8, 1, 0, 12, 8))
+				_modal_body.add_child(eq_card)
 				var row := HBoxContainer.new()
-				var lbl := Label.new()
+				row.add_theme_constant_override("separation", 10)
+				eq_card.add_child(row)
+				var lbl := UITheme.make_label("%s — %s" % [it.display_name, it.description], 13, UITheme.TEXT_PRIMARY, true)
 				lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				lbl.text = "%s — %s" % [it.display_name, it.description]
 				row.add_child(lbl)
 				var eq_btn := Button.new()
 				eq_btn.text = "装备"
 				eq_btn.disabled = not gs.can_unit_equip_item(u, eq_id)
+				UITheme.style_button(eq_btn, UITheme.GOLD, not eq_btn.disabled, 13, 12, 6)
 				var cap_eq: String = eq_id
 				eq_btn.pressed.connect(func() -> void:
 					gs.equip_item(u, cap_eq)
 					_refresh_ui()
 				)
 				row.add_child(eq_btn)
-				_modal_body.add_child(row)
 
 			var back_btn := Button.new()
-			back_btn.text = "返回安全屋菜单"
+			back_btn.text = "返回休息站菜单"
+			UITheme.style_button(back_btn, UITheme.CYAN, false, 13, 14, 8)
 			back_btn.pressed.connect(func() -> void: _open_modal(DungeonModal.SAFEROOM))
 			_modal_body.add_child(back_btn)
 
@@ -983,4 +1044,6 @@ func _on_extract_pressed() -> void:
 	var gs: Node = get_node_or_null("/root/GameState")
 	if gs != null:
 		gs.exit_dungeon(true)
-	get_tree().change_scene_to_file("res://scenes/hub.tscn")
+		gs.change_scene_fast("res://scenes/hub.tscn")
+	else:
+		get_tree().change_scene_to_file("res://scenes/hub.tscn")

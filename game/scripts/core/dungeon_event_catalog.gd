@@ -22,24 +22,24 @@ static func get_event(event_id: String) -> Dictionary:
 		"vending_machine":
 			return {
 				"id": "vending_machine",
-				"title": "故障的霓虹自动贩卖机",
-				"description": "幽暗走廊尽头立着一台仍在闪灯的老式饮料贩卖机，出货口似乎卡着几罐东西。",
+				"title": "街角老式自动贩卖机",
+				"description": "走廊尽头立着一台复古饮料贩卖机，出货口旁边贴着一张老板手写的「拍一拍有惊喜」便签。",
 				"choices": [
 					{
 						"id": "kick",
-						"label": "用力拍两下出货口",
-						"effect_summary": "获得 活力能量饮 x2 + 浓缩黑咖啡 x1",
+						"label": "轻轻拍两下出货口",
+						"effect_summary": "获得 冰镇运动饮料 x2 + 冰美式特浓咖啡 x1",
 						"effects": {"items": ["energy_drink", "energy_drink", "espresso_shot"]},
 					},
 					{
 						"id": "coins",
-						"label": "撬开零钱回收槽",
-						"effect_summary": "获得 +130 信用点",
+						"label": "帮老板整理卡住的零钱槽",
+						"effect_summary": "获得 +130 经费",
 						"effects": {"credits": 130},
 					},
 					{
 						"id": "scan",
-						"label": "接入机器内部终端",
+						"label": "研究机身上的怀旧设计图",
 						"effect_summary": "全员 +20 DP & +25 职业EXP",
 						"effects": {"dp": 20, "job_exp": 25},
 					},
@@ -67,8 +67,8 @@ static func get_event(event_id: String) -> Dictionary:
 					{
 						"id": "intel",
 						"label": "请教附近帮派的布防规律",
-						"effect_summary": "获得 +22 BP 并扩大周边视野",
-						"effects": {"bp": 22, "reveal_radius": 4},
+						"effect_summary": "全员各获得 +30 BP 并扩大周边视野",
+						"effects": {"bp": 30, "reveal_radius": 4},
 					},
 				],
 			}
@@ -94,8 +94,8 @@ static func get_event(event_id: String) -> Dictionary:
 					{
 						"id": "replay",
 						"label": "复盘榜首大佬的格斗录像",
-						"effect_summary": "获得 +26 BP",
-						"effects": {"bp": 26},
+						"effect_summary": "全员各获得 +35 BP",
+						"effects": {"bp": 35},
 					},
 				],
 			}
@@ -103,25 +103,25 @@ static func get_event(event_id: String) -> Dictionary:
 		"midnight_ramen":
 			return {
 				"id": "midnight_ramen",
-				"title": "深夜拉面摊的神秘老板",
-				"description": "蒸汽缭绕的巷口竟然摆着一架热气腾腾的拉面推车，老板正悠闲地熬着高汤。",
+				"title": "人气拉面摊的热心大叔",
+				"description": "香气扑鼻的巷口摆着一架热气腾腾的拉面推车，大叔正笑眯眯地招呼着路过的街坊。",
 				"choices": [
 					{
 						"id": "ramen",
-						"label": "全员来一碗特浓豚骨拉面",
-						"effect_summary": "全队回复 75% HP/MP 并复苏阵亡队友",
+						"label": "全员来一碗招牌豚骨拉面",
+						"effect_summary": "全队回复 75% HP/MP 并唤醒倒地同伴",
 						"effects": {"heal_hp_pct": 75, "heal_mp_pct": 75, "revive_pct": 50},
 					},
 					{
 						"id": "bento",
-						"label": "打包豪华野战便当",
-						"effect_summary": "获得 野战联合补给 x1 + 军用急救包 x1",
+						"label": "打包商店街豪华便当",
+						"effect_summary": "获得 商店街豪华便当盒 x1 + 便携家用医药箱 x1",
 						"effects": {"items": ["party_ration", "medkit_pro"]},
 					},
 					{
 						"id": "gossip",
-						"label": "与老板聊城区的黑市风声",
-						"effect_summary": "获得 +110 信用点 & 全员 +15 DP",
+						"label": "帮大叔发传单顺便聊街区近况",
+						"effect_summary": "获得 +110 经费 & 全员 +15 DP",
 						"effects": {"credits": 110, "dp": 15},
 					},
 				],
@@ -130,26 +130,26 @@ static func get_event(event_id: String) -> Dictionary:
 		"encrypted_usb":
 			return {
 				"id": "encrypted_usb",
-				"title": "掉落的加密军用 U 盘",
-				"description": "一只印着企业安保徽记的战术 U 盘静静躺在工具箱旁，指示灯还在微微闪烁。",
+				"title": "失物招领处的记事本与U盘",
+				"description": "长椅旁落着一只贴满便利贴的职场手账和配套 U 盘，里面记满了不少实用的职场技巧。",
 				"choices": [
 					{
 						"id": "decrypt",
-						"label": "直接用战术终端破译算法",
+						"label": "整理手账里的职业心得笔记",
 						"effect_summary": "全员 +25 DP & +35 职业EXP",
 						"effects": {"dp": 25, "job_exp": 35},
 					},
 					{
 						"id": "sell",
-						"label": "转手卖给城区情报贩子",
-						"effect_summary": "获得 +165 信用点",
+						"label": "物归原主收下失主的答谢礼",
+						"effect_summary": "获得 +165 经费",
 						"effects": {"credits": 165},
 					},
 					{
 						"id": "exploit",
-						"label": "提取防务漏洞做战前部署",
-						"effect_summary": "下场战斗全员获得 护盾+8 & SPD+2",
-						"effects": {"next_battle_buff": {"label": "弱点预载(盾+8 速+2)", "shield": 8, "spd_up": 2, "turns": 3}},
+						"label": "参考里面的街区路线做好准备",
+						"effect_summary": "下场对抗全员获得 护盾+8 & SPD+2",
+						"effects": {"next_battle_buff": {"label": "提前踩点(盾+8 速+2)", "shield": 8, "spd_up": 2, "turns": 3}},
 					},
 				],
 			}
@@ -157,25 +157,25 @@ static func get_event(event_id: String) -> Dictionary:
 		"emergency_cabinet":
 			return {
 				"id": "emergency_cabinet",
-				"title": "未上锁的消防急救柜",
-				"description": "墙角红白相间的应急物资柜门虚掩着，里面的医疗器械几乎完好无损。",
+				"title": "社区便民急救箱站",
+				"description": "墙角红白相间的社区便民医药柜干干净净，里面整齐摆放着常用包扎用品与补给。",
 				"choices": [
 					{
 						"id": "loot",
-						"label": "带走全套军规急救耗材",
-						"effect_summary": "获得 军用急救包 x1 + 应急除颤贴片 x1",
+						"label": "领取一份便携应急补给包",
+						"effect_summary": "获得 便携家用医药箱 x1 + 迷你急救唤醒包 x1",
 						"effects": {"items": ["medkit_pro", "aed_patch"]},
 					},
 					{
 						"id": "bandage",
-						"label": "当场为小队进行深度包扎",
+						"label": "当场为小队细心冰敷包扎",
 						"effect_summary": "全队恢复 100% HP",
 						"effects": {"heal_hp_pct": 100},
 					},
 					{
 						"id": "battery",
-						"label": "用备用锂电池给装备充能",
-						"effect_summary": "全队恢复 100% MP + 神经稳定剂 x1",
+						"label": "在旁边的便民充电座充好电并泡杯咖啡",
+						"effect_summary": "全队恢复 100% MP + 精品手冲挂耳包 x1",
 						"effects": {"heal_mp_pct": 100, "items": ["neural_tonic"]},
 					},
 				],
@@ -184,25 +184,25 @@ static func get_event(event_id: String) -> Dictionary:
 		"underground_gym":
 			return {
 				"id": "underground_gym",
-				"title": "废弃地下拳馆的旧器械",
-				"description": "积灰的沙袋、哑铃与战术木人桩整齐排开，空气里还留着松香粉的味道。",
+				"title": "社区免费体能健身角",
+				"description": "阳光洒在干净的塑胶健身区，沙袋、哑铃与拉伸器械一应俱全。",
 				"choices": [
 					{
 						"id": "warmup",
-						"label": "全员做一轮高强度热身",
-						"effect_summary": "获得 +28 BP",
-						"effects": {"bp": 28},
+						"label": "全员做一轮活力拉伸热身",
+						"effect_summary": "全员各获得 +40 BP",
+						"effects": {"bp": 40},
 					},
 					{
 						"id": "spar",
-						"label": "互相拆招打一场实战演练",
+						"label": "互相配合切磋一轮步法",
 						"effect_summary": "全员 +30 EXP & +25 职业EXP",
 						"effects": {"exp": 30, "job_exp": 25},
 					},
 					{
 						"id": "locker",
-						"label": "搜寻旧储物柜里的补给",
-						"effect_summary": "获得 +95 信用点 + 活力能量饮 x2",
+						"label": "参加门口运动品牌的试饮活动",
+						"effect_summary": "获得 +95 经费 + 冰镇运动饮料 x2",
 						"effects": {"credits": 95, "items": ["energy_drink", "energy_drink"]},
 					},
 				],
@@ -211,24 +211,24 @@ static func get_event(event_id: String) -> Dictionary:
 		"neon_fortune":
 			return {
 				"id": "neon_fortune",
-				"title": "闪烁的赛博自动求签机",
-				"description": "一台装饰着招财猫全息投影的霓虹求签机突然自动开机，提示免费赠送一签。",
+				"title": "商店街招财猫御神签亭",
+				"description": "街口神社分社的小木亭前摆着可爱的招财猫签筒，写着「今日免费赠一签」。",
 				"choices": [
 					{
 						"id": "martial",
-						"label": "抽取『武运昌隆』签",
-						"effect_summary": "下场战斗全员 ATK+3 & 护盾+6",
-						"effects": {"next_battle_buff": {"label": "武运签(攻+3 盾+6)", "atk_up": 3, "shield": 6, "turns": 3}},
+						"label": "抽到『元气大吉』签",
+						"effect_summary": "下场对抗全员 ATK+3 & 护盾+6",
+						"effects": {"next_battle_buff": {"label": "元气大吉(攻+3 盾+6)", "atk_up": 3, "shield": 6, "turns": 3}},
 					},
 					{
 						"id": "wealth",
-						"label": "抽取『财源滚滚』签",
-						"effect_summary": "获得 +150 信用点 & +15 BP",
-						"effects": {"credits": 150, "bp": 15},
+						"label": "抽到『财运亨通』签",
+						"effect_summary": "获得 +150 经费 & 全员各 +25 BP",
+						"effects": {"credits": 150, "bp": 25},
 					},
 					{
 						"id": "insight",
-						"label": "抽取『灵光顿悟』签",
+						"label": "抽到『学业有成』签",
 						"effect_summary": "全员 +30 DP",
 						"effects": {"dp": 30},
 					},

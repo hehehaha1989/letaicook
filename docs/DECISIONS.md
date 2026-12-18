@@ -67,4 +67,37 @@
   - **城区侦察终端 (`T`)**：破除本层全部战争迷雾（全图点亮，可直接点击任意地板寻路），并奖励 BP 与全员职业 EXP。
 - **影响**：新增 `DungeonEventCatalog`，扩展 `DungeonCatalog`、`GameStateData`、`DungeonController`、`BattleController` 与 `HubController`。
 
+---
+
+## ADR-006：Phase 5 掌机级界面美术升级、独立角色/转职殿堂页、个人 BP 独立通胀与火纹式直观战棋血条预览
+
+- **日期**：2026-12-18
+- **状态**：已采纳
+- **背景**：Phase 4/4.5 跑通了玩法闭环，但 Hub 全部功能挤在单一弹窗、纯文字战斗预测分散玩家视线、共用 BP 池产出偏低且跨角色连带通胀、通用职业在不同角色上缺乏个性差异，整体体感偏向廉价网页小游戏。
+- **决策**：
+  1. **掌机级统一 UI 主题与定制美术资源**：建立 `UITheme`（`game/scripts/ui/ui_theme.gd`）统一深海蓝黑玻璃卡片、高亮徽章、属性进度条与交互按钮样式；生成 4 张场景背景图（`bg_roster`/`bg_class_hall`/`bg_dojo`/`bg_armory`）与 8 枚职业徽章（`game/assets/art/jobs/job_*.jpg`）。
+  2. **独立【干员档案页】与【职业殿堂页】**：
+     - `scenes/character_page.tscn`：展示大立绘、双轨经验条、综合属性条、角色天赋、升级成长率、跨职业技能/特质装配与装备整备。
+     - `scenes/class_hall.tscn`：展示 8 职业详细介绍、角色适配特化预览、转职属性/成长率对比条、以及 `JLv.1 → JLv.2 → JLv.3 → JLv.4 精通印记` 四阶段可视化职业技能路线图（支持路线图内一键 DP 研习与装配）。
+  3. **角色属性成长率与通用职业角色特化**：为 3 名干员设定差异化个人成长率，并建立 3×5 = 15 组通用职业角色特化矩阵（`JobCatalog.get_character_job_affinity`），使同一通用职业在不同角色身上拥有不同子称号、属性/命中/暴击/回避修正与成长倾向；升级采用确定性固定成长累加器（`growth_accum`），JLv.4 自动解锁永久精通印记加成。
+  4. **分角色 BP 经济与独立通胀机制**：BP 从全队共用改为每名干员独立钱包（初始 50 BP，战斗胜利每名干员获 40~160 BP、战败保底 20~80 BP），且强化通胀公式 `15 + bp_upgrades_count * 3 + stat_lv * 3` 严格按单角色独立计算（A 强化多次后 B/C 通胀度仍为 0）。存档版本升级为 `SAVE_VERSION = 3` 并兼容迁移 v2 存档。
+  5. **推荐等级与火纹式直观战棋预览**：全部迷宫与遭遇战补充 `recommended_level` 及相对小队均级的危险度评级；战棋战场升级为 2D 世界投影血条（`BattleHUD.OnGridOverlayLayer`），悬停/选敌或瞄准单体/AOE 技能时直接在目标与反击方的战场血条上以高对比度金琥珀脉冲段显示预计扣血比例与 `☠必杀` 提示，配套底部技能快捷栏（悬停预览全射程与 AOE 溅射区）、蓝移动+红攻击外圈、移动路径预览及 `[R]` 敌方危险区开关。
+- **影响**：新增 `UITheme`、`character_page.tscn/.gd`、`class_hall.tscn/.gd` 与 12 张美术资产；升级 `JobData`、`JobCatalog`、`UnitData`、`GameStateData`（v3）、`DungeonCatalog`、`CombatResolver`、`HubController`、`DungeonController`、`UnitView`、`BattleHUD`、`BattleController`。
+
+---
+
+## ADR-007：基底画风转向明亮日系 Galgame 视觉小说风，全职业/技能/商品/迷宫现代都市日常化重命名
+
+- **日期**：2026-12-18
+- **状态**：已采纳
+- **背景**：暗黑赛博霓虹风格与硬核军事/科幻命名（如“爆破技师”“防暴外骨骼”“脉冲手套”）带有较重古早 Flash/AI 味，用户希望趁工程初期将整体基底转向参考《高考恋爱一百天》《甜蜜女友》的明亮清爽现代都市 Galgame 视觉小说画风，并将职业、技能与商品全面替换为贴近日常现代都市生活的称谓。
+- **决策**：
+  1. **明亮晴空 Galgame UI 基底**：重构 `UITheme` 为暖白毛玻璃卡片（`#FFFDF9`）、天蓝/樱粉/蜜杏/薄荷柔和点缀色与深炭蓝正文字体；3D 战场天空切换为晴朗日间蓝天；新增可复现脚本 `tools/generate_galgame_art.py` 生成晴空小镇地图与 4 张日间室内背景（`city_map.svg`、`bg_roster.svg`、`bg_class_hall.svg`、`bg_dojo.svg`、`bg_armory.svg`）及柔和奶油徽章职业图标（`job_*.svg` + `job_netrunner.png`），并替换凯尔立绘为日系 Galgame 日间街景风（林澈/苏晚立绘待图像生成额度重置后同步替换）。
+  2. **现代都市日常化命名体系（保留全部内部 ID 兼容）**：
+     - 8 大职业：`社区安保队长`、`剑道社主将`、`射箭馆教练`（专属）+ `急诊护士`、`全栈程序员`、`舞台特效师`、`拳击健身教练`、`咖啡馆主理人`（通用），配套 15 组日常化角色特化称号（如骨科男护、机房运维老哥、重型搭台技师、温柔特护护士长等）。
+     - 同步重命名全部 28 个主动技能、25 个被动特质、26 件补给/器材/服饰/配饰/限定纪念品、3 座街区探索场景及全部对手/头目称谓。
+- **影响**：新增 `tools/generate_galgame_art.py` 与原生 Godot SVG 资产，更新 `UITheme`、全部 5 个 UI/战斗场景与核心 Catalog 文件。
+
+
+
 

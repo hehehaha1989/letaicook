@@ -4,10 +4,10 @@
 [ext_resource type="Script" path="res://scripts/ui/battle_hud.gd" id="2_hud"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
-sky_top_color = Color(0.10, 0.14, 0.22, 1)
-sky_horizon_color = Color(0.22, 0.27, 0.36, 1)
-ground_bottom_color = Color(0.08, 0.09, 0.12, 1)
-ground_horizon_color = Color(0.18, 0.20, 0.25, 1)
+sky_top_color = Color(0.38, 0.68, 0.94, 1)
+sky_horizon_color = Color(0.84, 0.92, 0.98, 1)
+ground_bottom_color = Color(0.76, 0.80, 0.84, 1)
+ground_horizon_color = Color(0.86, 0.90, 0.94, 1)
 
 [sub_resource type="Sky" id="Sky_main"]
 sky_material = SubResource("ProceduralSkyMaterial_sky")
@@ -16,8 +16,9 @@ sky_material = SubResource("ProceduralSkyMaterial_sky")
 background_mode = 2
 sky = SubResource("Sky_main")
 ambient_light_source = 3
-ambient_light_energy = 0.55
-tonemap_mode = 2
+ambient_light_energy = 0.88
+tonemap_mode = 3
+glow_enabled = false
 
 [node name="BattleScene" type="Node3D"]
 script = ExtResource("1_ctrl")

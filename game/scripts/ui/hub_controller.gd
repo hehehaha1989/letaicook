@@ -2,17 +2,10 @@ extends Control
 
 enum ModalMode {
 	NONE,
-	SQUAD_HQ,
 	TRAINING_GYM,
 	PART_TIME,
 	SUPPLY_SHOP,
 	DUNGEON_BRIEF,
-}
-
-enum HqTab {
-	JOBS = 0,
-	DP_LEARN = 1,
-	EQUIPMENT = 2,
 }
 
 enum ShopTab {
@@ -23,14 +16,13 @@ enum ShopTab {
 
 var _selected_unit_idx: int = 0
 var _modal_mode: int = ModalMode.NONE
-var _hq_tab: int = HqTab.JOBS
 var _shop_tab: int = ShopTab.CONSUMABLES
 var _selected_dungeon_id: String = "dungeon_subway"
 
-var _time_label: Label
-var _credits_label: Label
-var _bp_label: Label
-var _progress_label: Label
+var _time_badge: PanelContainer
+var _credits_badge: PanelContainer
+var _progress_badge: PanelContainer
+var _top_pills_box: HBoxContainer
 var _resume_dng_btn: Button
 var _notice_label: Label
 
@@ -39,139 +31,149 @@ var _squad_strip: HBoxContainer
 
 var _modal_backdrop: ColorRect
 var _modal_title: Label
+var _modal_banner: TextureRect
 var _modal_body: VBoxContainer
 
 
 func _ready() -> void:
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null and not gs.roster.is_empty():
+		_selected_unit_idx = clampi(int(gs.selected_hub_unit_idx), 0, gs.roster.size() - 1)
 	_build_ui()
 	_refresh_all()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _modal_mode != ModalMode.NONE and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		_close_modal()
+	if event is InputEventKey and event.pressed and not event.echo:
+		if _modal_mode != ModalMode.NONE and event.keycode == KEY_ESCAPE:
+			_close_modal()
+		elif _modal_mode == ModalMode.NONE:
+			match event.keycode:
+				KEY_1:
+					_open_character_page(_selected_unit_idx)
+				KEY_2:
+					_open_class_hall(_selected_unit_idx)
+				KEY_3:
+					_open_modal(ModalMode.TRAINING_GYM)
+				KEY_4:
+					_open_modal(ModalMode.SUPPLY_SHOP)
+				KEY_5:
+					_open_modal(ModalMode.PART_TIME)
 
 
-func _make_panel_style(bg_color: Color, border_color: Color, border_w: int = 2) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg_color
-	sb.border_color = border_color
-	sb.set_border_width_all(border_w)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
-	return sb
+func _open_character_page(unit_idx: int = -1) -> void:
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null:
+		if unit_idx >= 0:
+			gs.selected_hub_unit_idx = unit_idx
+		gs.change_scene_fast("res://scenes/character_page.tscn")
+	else:
+		get_tree().change_scene_to_file("res://scenes/character_page.tscn")
 
 
-func _make_pin_style(bg_color: Color, border_color: Color) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg_color
-	sb.border_color = border_color
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	return sb
+func _open_class_hall(unit_idx: int = -1) -> void:
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null:
+		if unit_idx >= 0:
+			gs.selected_hub_unit_idx = unit_idx
+		gs.change_scene_fast("res://scenes/class_hall.tscn")
+	else:
+		get_tree().change_scene_to_file("res://scenes/class_hall.tscn")
 
 
 func _build_ui() -> void:
-	var map_bg := TextureRect.new()
-	map_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	map_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	map_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	if ResourceLoader.exists("res://assets/art/city_map.jpg"):
-		map_bg.texture = load("res://assets/art/city_map.jpg") as Texture2D
-	else:
-		var fallback := ColorRect.new()
-		fallback.color = Color(0.07, 0.10, 0.16, 1.0)
-		fallback.set_anchors_preset(Control.PRESET_FULL_RECT)
-		add_child(fallback)
-	add_child(map_bg)
-
-	var tint := ColorRect.new()
-	tint.set_anchors_preset(Control.PRESET_FULL_RECT)
-	tint.color = Color(0.03, 0.05, 0.09, 0.28)
-	tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(tint)
+	UITheme.add_backdrop(self, "res://assets/art/city_map.svg", 0.04)
 
 	_pin_layer = Control.new()
 	_pin_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_pin_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_pin_layer)
 
-	# Top HUD Bar
+	# Top HUD Bar (Airy Sunlit Galgame Ribbon)
 	var top_bar := PanelContainer.new()
-	top_bar.add_theme_stylebox_override("panel", _make_panel_style(Color(0.06, 0.08, 0.13, 0.92), Color(0.28, 0.62, 0.92, 0.92)))
+	top_bar.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_DEEP, UITheme.BORDER_SOFT, 12, 1, 4, 14, 8))
 	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	top_bar.offset_left = 16
 	top_bar.offset_right = -16
 	top_bar.offset_top = 12
-	top_bar.offset_bottom = 60
+	top_bar.offset_bottom = 62
 	add_child(top_bar)
 
 	var top_hbox := HBoxContainer.new()
-	top_hbox.add_theme_constant_override("separation", 14)
+	top_hbox.add_theme_constant_override("separation", 10)
 	top_bar.add_child(top_hbox)
 
-	_time_label = Label.new()
-	_time_label.modulate = Color(0.55, 0.90, 1.0)
-	top_hbox.add_child(_time_label)
-
-	var title_lbl := Label.new()
-	title_lbl.text = "PROJECT VIGIL · 都市行动地图"
-	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var title_lbl := UITheme.make_label("晴空物语 · 都市行动地图", 17, UITheme.TEXT_PRIMARY)
 	top_hbox.add_child(title_lbl)
 
-	_credits_label = Label.new()
-	_credits_label.modulate = Color(1.0, 0.86, 0.34)
-	top_hbox.add_child(_credits_label)
+	_top_pills_box = HBoxContainer.new()
+	_top_pills_box.add_theme_constant_override("separation", 8)
+	_top_pills_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_hbox.add_child(_top_pills_box)
 
-	_bp_label = Label.new()
-	_bp_label.modulate = Color(0.45, 0.95, 0.72)
-	top_hbox.add_child(_bp_label)
+	var nav_char := Button.new()
+	nav_char.text = "同伴档案 [1]"
+	UITheme.style_button(nav_char, UITheme.CYAN, false, 13, 10, 6)
+	nav_char.pressed.connect(func() -> void: _open_character_page(_selected_unit_idx))
+	top_hbox.add_child(nav_char)
 
-	_progress_label = Label.new()
-	_progress_label.modulate = Color(0.75, 0.88, 1.0)
-	top_hbox.add_child(_progress_label)
+	var nav_class := Button.new()
+	nav_class.text = "✦ 职业沙龙 [2]"
+	UITheme.style_button(nav_class, UITheme.CRIMSON, true, 13, 12, 6)
+	nav_class.pressed.connect(func() -> void: _open_class_hall(_selected_unit_idx))
+	top_hbox.add_child(nav_class)
+
+	var nav_dojo := Button.new()
+	nav_dojo.text = "健身道馆 [3]"
+	UITheme.style_button(nav_dojo, UITheme.EMERALD, false, 13, 10, 6)
+	nav_dojo.pressed.connect(func() -> void: _open_modal(ModalMode.TRAINING_GYM))
+	top_hbox.add_child(nav_dojo)
+
+	var nav_shop := Button.new()
+	nav_shop.text = "商店街百货 [4]"
+	UITheme.style_button(nav_shop, UITheme.VIOLET, false, 13, 10, 6)
+	nav_shop.pressed.connect(func() -> void: _open_modal(ModalMode.SUPPLY_SHOP))
+	top_hbox.add_child(nav_shop)
 
 	_resume_dng_btn = Button.new()
-	_resume_dng_btn.text = "继续迷宫"
+	_resume_dng_btn.text = "▶ 继续探索"
 	_resume_dng_btn.visible = false
+	UITheme.style_button(_resume_dng_btn, UITheme.CRIMSON, true, 13, 12, 6)
 	_resume_dng_btn.pressed.connect(func() -> void:
-		get_tree().change_scene_to_file("res://scenes/dungeon.tscn")
+		var gs: Node = get_node_or_null("/root/GameState")
+		if gs != null:
+			gs.change_scene_fast("res://scenes/dungeon.tscn")
+		else:
+			get_tree().change_scene_to_file("res://scenes/dungeon.tscn")
 	)
 	top_hbox.add_child(_resume_dng_btn)
 
 	var reset_btn := Button.new()
-	reset_btn.text = "重置存档"
+	reset_btn.text = "重置"
+	UITheme.style_button(reset_btn, Color(0.55, 0.62, 0.72), false, 12, 9, 5)
 	reset_btn.pressed.connect(_on_reset_pressed)
 	top_hbox.add_child(reset_btn)
 
-	# Notice strip
+	# Sleek Galgame Notice Strip
 	var notice_panel := PanelContainer.new()
-	notice_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.06, 0.08, 0.13, 0.80), Color(0.24, 0.44, 0.68, 0.65), 1))
+	notice_panel.add_theme_stylebox_override("panel", UITheme.make_panel(Color(1.0, 0.996, 0.985, 0.90), UITheme.BORDER_SOFT, 10, 1, 4, 12, 5))
 	notice_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	notice_panel.offset_left = 16
 	notice_panel.offset_right = -16
-	notice_panel.offset_top = 66
-	notice_panel.offset_bottom = 102
+	notice_panel.offset_top = 68
+	notice_panel.offset_bottom = 98
 	add_child(notice_panel)
 
-	_notice_label = Label.new()
-	_notice_label.modulate = Color(0.86, 0.94, 0.82)
+	_notice_label = UITheme.make_label("", 12, UITheme.TEXT_SECONDARY)
 	notice_panel.add_child(_notice_label)
 
 	# Bottom Squad Strip
 	var bottom_panel := PanelContainer.new()
-	bottom_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.06, 0.08, 0.13, 0.92), Color(0.28, 0.62, 0.92, 0.90)))
+	bottom_panel.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_DEEP, UITheme.BORDER_SOFT, 14, 1, 0, 12, 10))
 	bottom_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom_panel.offset_left = 16
 	bottom_panel.offset_right = -16
-	bottom_panel.offset_top = -108
+	bottom_panel.offset_top = -124
 	bottom_panel.offset_bottom = -12
 	add_child(bottom_panel)
 
@@ -179,10 +181,10 @@ func _build_ui() -> void:
 	_squad_strip.add_theme_constant_override("separation", 12)
 	bottom_panel.add_child(_squad_strip)
 
-	# Modal Overlay
+	# Modal Overlay (Soft Warm Translucent Dim)
 	_modal_backdrop = ColorRect.new()
 	_modal_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_modal_backdrop.color = Color(0.02, 0.03, 0.06, 0.75)
+	_modal_backdrop.color = Color(0.14, 0.20, 0.30, 0.45)
 	_modal_backdrop.visible = false
 	add_child(_modal_backdrop)
 
@@ -191,8 +193,8 @@ func _build_ui() -> void:
 	_modal_backdrop.add_child(center)
 
 	var modal_panel := PanelContainer.new()
-	modal_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.09, 0.11, 0.16, 0.98), Color(0.32, 0.68, 0.95, 0.95), 2))
-	modal_panel.custom_minimum_size = Vector2(840, 520)
+	modal_panel.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_DEEP, UITheme.CYAN, 14, 2, 0, 18, 16))
+	modal_panel.custom_minimum_size = Vector2(920, 560)
 	center.add_child(modal_panel)
 
 	var modal_outer := VBoxContainer.new()
@@ -200,17 +202,26 @@ func _build_ui() -> void:
 	modal_panel.add_child(modal_outer)
 
 	var header_hbox := HBoxContainer.new()
+	header_hbox.add_theme_constant_override("separation", 10)
 	modal_outer.add_child(header_hbox)
 
-	_modal_title = Label.new()
+	_modal_title = UITheme.make_label("", 19, UITheme.TEXT_PRIMARY)
 	_modal_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_modal_title.modulate = Color(0.75, 0.92, 1.0)
 	header_hbox.add_child(_modal_title)
 
 	var close_btn := Button.new()
-	close_btn.text = "关闭 (ESC)"
+	close_btn.text = "✕ 关闭 (ESC)"
+	UITheme.style_button(close_btn, UITheme.CRIMSON, false, 13, 12, 6)
 	close_btn.pressed.connect(_close_modal)
 	header_hbox.add_child(close_btn)
+
+	# Atmospheric Banner Strip inside Modal (Dojo / Armory art!)
+	_modal_banner = TextureRect.new()
+	_modal_banner.custom_minimum_size = Vector2(0, 104)
+	_modal_banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_modal_banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_modal_banner.visible = false
+	modal_outer.add_child(_modal_banner)
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -218,7 +229,7 @@ func _build_ui() -> void:
 
 	_modal_body = VBoxContainer.new()
 	_modal_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_modal_body.add_theme_constant_override("separation", 8)
+	_modal_body.add_theme_constant_override("separation", 10)
 	scroll.add_child(_modal_body)
 
 
@@ -232,12 +243,14 @@ func _refresh_all() -> void:
 	if gs == null:
 		return
 
-	_time_label.text = gs.get_time_string()
-	_credits_label.text = "信用点: %d" % gs.credits
-	_bp_label.text = "BP (战历点): %d" % gs.bp
-	_progress_label.text = "已攻克迷宫: %d / 3" % gs.completed_dungeon_ids.size()
+	_clear_children(_top_pills_box)
+	_top_pills_box.add_child(UITheme.make_badge(gs.get_time_string(), UITheme.CYAN, 12))
+	_top_pills_box.add_child(UITheme.make_badge("活动经费 %d" % gs.credits, UITheme.GOLD, 12))
+	_top_pills_box.add_child(UITheme.make_badge("小队均级 Lv.%.1f" % gs.get_squad_avg_level(), UITheme.EMERALD, 12))
+	_top_pills_box.add_child(UITheme.make_badge("区域探索 %d/3" % gs.completed_dungeon_ids.size(), UITheme.VIOLET, 12))
+
 	_resume_dng_btn.visible = gs.is_in_dungeon()
-	_notice_label.text = "终端提示: " + gs.last_notice
+	_notice_label.text = "▸ " + gs.last_notice
 
 	_rebuild_map_pins(gs)
 	_rebuild_squad_strip(gs)
@@ -245,22 +258,51 @@ func _refresh_all() -> void:
 		_rebuild_modal_content(gs)
 
 
-func _add_map_pin(text: String, anchor_pos: Vector2, bg_color: Color, border_color: Color, callback: Callable) -> void:
+func _add_map_pin(title: String, subtitle: String, tag_text: String, tag_col: Color, anchor_pos: Vector2, accent: Color, callback: Callable) -> void:
 	var btn := Button.new()
-	btn.text = text
 	btn.anchor_left = anchor_pos.x
 	btn.anchor_top = anchor_pos.y
 	btn.anchor_right = anchor_pos.x
 	btn.anchor_bottom = anchor_pos.y
 	btn.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	btn.grow_vertical = Control.GROW_DIRECTION_BOTH
+	btn.custom_minimum_size = Vector2(228, 66)
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
-	var normal_sb := _make_pin_style(bg_color, border_color)
-	var hover_sb := _make_pin_style(bg_color.lightened(0.14), border_color.lightened(0.18))
-	btn.add_theme_stylebox_override("normal", normal_sb)
-	btn.add_theme_stylebox_override("hover", hover_sb)
-	btn.add_theme_stylebox_override("pressed", hover_sb)
+	var bg_n := Color(1.0, 0.996, 0.988, 0.93)
+	var bg_h := UITheme.soft_tint(accent, 0.88)
+	btn.add_theme_stylebox_override("normal", UITheme.make_panel(bg_n, Color(accent.r, accent.g, accent.b, 0.72), 12, 1, 5, 12, 8))
+	btn.add_theme_stylebox_override("hover", UITheme.make_panel(bg_h, accent, 12, 2, 6, 12, 8))
+	btn.add_theme_stylebox_override("pressed", UITheme.make_panel(bg_n, accent, 12, 2, 6, 12, 8))
 	btn.pressed.connect(callback)
+
+	var vbox := VBoxContainer.new()
+	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vbox.offset_left = 14
+	vbox.offset_right = -10
+	vbox.offset_top = 7
+	vbox.offset_bottom = -7
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_theme_constant_override("separation", 3)
+	btn.add_child(vbox)
+
+	var top_r := HBoxContainer.new()
+	top_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_r.add_theme_constant_override("separation", 6)
+	vbox.add_child(top_r)
+
+	var t_lbl := UITheme.make_label(title, 14, UITheme.TEXT_PRIMARY)
+	t_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_r.add_child(t_lbl)
+
+	if tag_text != "":
+		top_r.add_child(UITheme.make_badge(tag_text, tag_col, 10))
+
+	var s_lbl := UITheme.make_label(subtitle, 11, UITheme.TEXT_SECONDARY)
+	s_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_child(s_lbl)
+
 	_pin_layer.add_child(btn)
 
 
@@ -268,58 +310,64 @@ func _rebuild_map_pins(gs: Node) -> void:
 	_clear_children(_pin_layer)
 
 	_add_map_pin(
-		"🏢 事务所总部\n（转职 / DP学技能扩栏 / 装备）",
-		Vector2(0.18, 0.30),
-		Color(0.08, 0.16, 0.28, 0.92),
-		Color(0.32, 0.72, 1.0, 0.95),
-		func() -> void: _open_modal(ModalMode.SQUAD_HQ)
+		"🏠 社团活动室",
+		"同伴档案 · 成长率 · 装备与跨职技能",
+		"专属页", UITheme.CYAN,
+		Vector2(0.17, 0.28), UITheme.CYAN,
+		func() -> void: _open_character_page(_selected_unit_idx)
 	)
 	_add_map_pin(
-		"🏋 特训道场\n（BP永久属性成长 / 演练）",
-		Vector2(0.22, 0.56),
-		Color(0.08, 0.22, 0.22, 0.92),
-		Color(0.24, 0.88, 0.78, 0.95),
+		"✦ 市民职业沙龙",
+		"8大都市职业 · 角色特化 · 技能路线图",
+		"转职页", UITheme.CRIMSON,
+		Vector2(0.43, 0.25), UITheme.CRIMSON,
+		func() -> void: _open_class_hall(_selected_unit_idx)
+	)
+	_add_map_pin(
+		"🥋 综合健身道馆",
+		"个人 BP 永久强化 · 独立通胀 · 演练",
+		"成长", UITheme.EMERALD,
+		Vector2(0.18, 0.54), UITheme.EMERALD,
 		func() -> void: _open_modal(ModalMode.TRAINING_GYM)
 	)
 	_add_map_pin(
-		"💼 商业街广场\n（打工赚信用点 & 职业EXP）",
-		Vector2(0.45, 0.63),
-		Color(0.24, 0.18, 0.08, 0.92),
-		Color(0.96, 0.72, 0.24, 0.95),
-		func() -> void: _open_modal(ModalMode.PART_TIME)
+		"🛍 商店街百货与药房",
+		"运动饮料 · 专业器材 · 时尚服饰配饰",
+		"商店", UITheme.VIOLET,
+		Vector2(0.45, 0.45), UITheme.VIOLET,
+		func() -> void: _open_modal(ModalMode.SUPPLY_SHOP)
 	)
 	_add_map_pin(
-		"🛒 军火与补给商行\n（信用点买补剂 & 武器防具饰品）",
-		Vector2(0.46, 0.33),
-		Color(0.18, 0.11, 0.26, 0.92),
-		Color(0.76, 0.45, 0.98, 0.95),
-		func() -> void: _open_modal(ModalMode.SUPPLY_SHOP)
+		"☕ 中心商业广场",
+		"兼职打工 · 赚取经费与双轨经验",
+		"打工", UITheme.GOLD,
+		Vector2(0.44, 0.66), UITheme.GOLD,
+		func() -> void: _open_modal(ModalMode.PART_TIME)
 	)
 
 	var dungeon_pins: Dictionary = {
-		"dungeon_subway": Vector2(0.73, 0.25),
-		"dungeon_warehouse": Vector2(0.79, 0.48),
-		"dungeon_tower": Vector2(0.71, 0.69),
+		"dungeon_subway": Vector2(0.77, 0.26),
+		"dungeon_warehouse": Vector2(0.81, 0.47),
+		"dungeon_tower": Vector2(0.76, 0.67),
 	}
+	var avg_lv: float = gs.get_squad_avg_level()
 	for d_info in DungeonCatalog.get_all_dungeons():
 		var did: String = str(d_info["id"])
-		var pos: Vector2 = dungeon_pins.get(did, Vector2(0.75, 0.50))
+		var pos: Vector2 = dungeon_pins.get(did, Vector2(0.78, 0.48))
 		var is_done: bool = gs.completed_dungeon_ids.has(did)
-		var done_tag: String = " [已首通]" if is_done else ""
+		var rec_lv: int = int(d_info.get("recommended_level", 1))
+		var danger: Dictionary = DungeonCatalog.get_level_danger_info(rec_lv, avg_lv)
 		var enc_cnt: int = d_info.get("encounters", {}).size()
-		var label_txt: String = "⚔ 迷宫 · %s %s%s\n%d场连战 | Boss胜+%dBP / 败+%dBP" % [
-			str(d_info["title"]),
-			str(d_info["difficulty"]),
-			done_tag,
-			enc_cnt,
-			int(d_info["victory_bp_preview"]),
-			int(d_info["defeat_bp_preview"]),
-		]
+		var done_str: String = " [已首通]" if is_done else ""
+		var title_txt: String = "⚔ %s %s%s" % [str(d_info["title"]), str(d_info["difficulty"]), done_str]
+		var sub_txt: String = "%d场连战 · 全员Boss胜+%dBP · %s" % [enc_cnt, int(d_info["victory_bp_preview"]), str(danger["label"])]
 		_add_map_pin(
-			label_txt,
+			title_txt,
+			sub_txt,
+			"推荐 Lv.%d" % rec_lv,
+			danger["color"],
 			pos,
-			Color(0.34, 0.07, 0.10, 0.94),
-			Color(1.0, 0.30, 0.32, 0.98),
+			UITheme.CRIMSON,
 			func() -> void:
 				_selected_dungeon_id = did
 				_open_modal(ModalMode.DUNGEON_BRIEF)
@@ -330,48 +378,61 @@ func _rebuild_squad_strip(gs: Node) -> void:
 	_clear_children(_squad_strip)
 	for i in range(gs.roster.size()):
 		var u: UnitData = gs.roster[i]
-		var card_btn := Button.new()
-		card_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var is_sel: bool = (i == _selected_unit_idx)
-		card_btn.add_theme_stylebox_override(
-			"normal",
-			_make_panel_style(
-				Color(0.12, 0.16, 0.24, 0.95) if is_sel else Color(0.08, 0.11, 0.17, 0.90),
-				Color(0.36, 0.78, 1.0, 0.98) if is_sel else Color(0.25, 0.42, 0.65, 0.75),
-				2 if is_sel else 1
-			)
-		)
-		var idx: int = i
-		card_btn.pressed.connect(func() -> void:
-			_selected_unit_idx = idx
-			_open_modal(ModalMode.SQUAD_HQ)
-		)
+		var prof: Dictionary = JobCatalog.get_character_profile(u.id)
+		var accent: Color = prof.get("accent_color", UITheme.CYAN)
+		var jd: JobData = JobCatalog.get_job(u.job_key)
 
-		var hbox := HBoxContainer.new()
-		hbox.set_anchors_preset(Control.PRESET_FULL_RECT)
-		hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hbox.add_theme_constant_override("separation", 10)
-		card_btn.add_child(hbox)
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_CARD, accent.darkened(0.1), 8, 1, 4, 10, 8))
+		_squad_strip.add_child(card)
 
-		var portrait := TextureRect.new()
-		portrait.custom_minimum_size = Vector2(58, 58)
-		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if u.portrait_path != "" and ResourceLoader.exists(u.portrait_path):
-			portrait.texture = load(u.portrait_path) as Texture2D
-		hbox.add_child(portrait)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		card.add_child(row)
 
-		var info := Label.new()
-		info.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		info.text = "%s (%s JLv.%d)  Lv.%d\nHP %d | MP %d | ATK %d | DP %d\n主动技 %d/%d | 特质 %d/%d" % [
-			u.unit_name, u.job_name, u.get_job_level(u.job_key), u.level,
-			u.get_eff_max_hp(), u.get_eff_max_mp(), u.get_eff_atk(), u.dp,
-			u.equipped_skill_ids.size(), u.max_skill_slots, u.masteries.size(), u.max_mastery_slots
-		]
-		hbox.add_child(info)
+		row.add_child(UITheme.make_framed_icon(u.portrait_path, Vector2(74, 74), accent, 8))
 
-		_squad_strip.add_child(card_btn)
+		var mid := VBoxContainer.new()
+		mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mid.add_theme_constant_override("separation", 3)
+		row.add_child(mid)
+
+		var top_r := HBoxContainer.new()
+		top_r.add_theme_constant_override("separation", 6)
+		mid.add_child(top_r)
+		top_r.add_child(UITheme.make_label(u.unit_name, 16, UITheme.TEXT_PRIMARY))
+		top_r.add_child(UITheme.make_badge("Lv.%d" % u.level, UITheme.GOLD, 11))
+		top_r.add_child(UITheme.make_badge("%s JLv.%d" % [jd.display_name if jd != null else u.job_name, u.get_job_level(u.job_key)], jd.accent_color if jd != null else UITheme.CYAN, 11))
+
+		mid.add_child(UITheme.make_label("HP %d  ·  MP %d  ·  ATK %d  ·  DEF %d  ·  SPD %d" % [
+			u.get_eff_max_hp(), u.get_eff_max_mp(), u.get_eff_atk(), u.get_eff_def(), u.get_eff_spd()
+		], 12, UITheme.TEXT_SECONDARY))
+
+		var res_r := HBoxContainer.new()
+		res_r.add_theme_constant_override("separation", 6)
+		mid.add_child(res_r)
+		res_r.add_child(UITheme.make_badge("个人BP %d" % u.bp, UITheme.EMERALD, 11))
+		res_r.add_child(UITheme.make_badge("DP %d" % u.dp, UITheme.CYAN, 11))
+		res_r.add_child(UITheme.make_badge("技 %d/%d" % [u.equipped_skill_ids.size(), u.max_skill_slots], UITheme.VIOLET, 11))
+
+		var btns_v := VBoxContainer.new()
+		btns_v.add_theme_constant_override("separation", 5)
+		btns_v.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_child(btns_v)
+
+		var cap_i: int = i
+		var b_char := Button.new()
+		b_char.text = "档案"
+		UITheme.style_button(b_char, UITheme.CYAN, false, 12, 10, 4)
+		b_char.pressed.connect(func() -> void: _open_character_page(cap_i))
+		btns_v.add_child(b_char)
+
+		var b_cls := Button.new()
+		b_cls.text = "转职"
+		UITheme.style_button(b_cls, UITheme.GOLD, false, 12, 10, 4)
+		b_cls.pressed.connect(func() -> void: _open_class_hall(cap_i))
+		btns_v.add_child(b_cls)
 
 
 func _open_modal(mode: int) -> void:
@@ -387,23 +448,37 @@ func _close_modal() -> void:
 	_modal_backdrop.visible = false
 
 
+func _set_modal_banner(img_path: String) -> void:
+	var tex: Texture2D = UITheme.get_texture(img_path)
+	if tex != null:
+		_modal_banner.texture = tex
+		_modal_banner.visible = true
+	else:
+		_modal_banner.visible = false
+
+
 func _add_agent_selector(gs: Node) -> UnitData:
 	if _selected_unit_idx >= gs.roster.size():
 		_selected_unit_idx = 0
 	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 8)
+	tabs.add_theme_constant_override("separation", 10)
 	_modal_body.add_child(tabs)
 
 	for i in range(gs.roster.size()):
 		var u: UnitData = gs.roster[i]
+		var is_sel: bool = (i == _selected_unit_idx)
+		var prof: Dictionary = JobCatalog.get_character_profile(u.id)
+		var accent: Color = prof.get("accent_color", UITheme.CYAN)
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.text = "%s (%s JLv.%d | DP:%d)" % [u.unit_name, u.job_name, u.get_job_level(u.job_key), u.dp]
-		if i == _selected_unit_idx:
-			btn.text = "▶ " + btn.text
+		btn.text = "%s%s (Lv.%d · 个人BP: %d · 强化%d次)" % [
+			"▸ " if is_sel else "", u.unit_name, u.level, u.bp, u.bp_upgrades_count
+		]
+		UITheme.style_button(btn, accent, is_sel, 13, 12, 8)
 		var idx: int = i
 		btn.pressed.connect(func() -> void:
 			_selected_unit_idx = idx
+			gs.selected_hub_unit_idx = idx
 			_refresh_all()
 		)
 		tabs.add_child(btn)
@@ -411,121 +486,89 @@ func _add_agent_selector(gs: Node) -> UnitData:
 	return gs.roster[_selected_unit_idx]
 
 
-func _add_agent_header(u: UnitData) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	_modal_body.add_child(row)
-
-	var portrait := TextureRect.new()
-	portrait.custom_minimum_size = Vector2(88, 88)
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	if u.portrait_path != "" and ResourceLoader.exists(u.portrait_path):
-		portrait.texture = load(u.portrait_path) as Texture2D
-	row.add_child(portrait)
-
-	var min_r: int = u.get_eff_min_range()
-	var max_r: int = u.get_eff_max_range()
-	var rng_str: String = "%d" % min_r if min_r == max_r else "%d-%d" % [min_r, max_r]
-	var w_item: ItemData = ItemCatalog.get_item(u.weapon_id) if u.weapon_id != "" else null
-	var a_item: ItemData = ItemCatalog.get_item(u.armor_id) if u.armor_id != "" else null
-	var acc_item: ItemData = ItemCatalog.get_item(u.accessory_id) if u.accessory_id != "" else null
-
-	var lbl := Label.new()
-	lbl.text = (
-		"%s — %s [Lv.%d (%d/100) | 职业Lv.%d (%d/%d) | 个人DP: %d]\n" % [
-			u.unit_name, u.job_name, u.level, u.exp, u.get_job_level(u.job_key), u.get_job_exp(u.job_key), UnitData.JOB_EXP_PER_LEVEL, u.dp
-		]
-		+ "HP: %d  MP: %d  ATK: %d  DEF: %d  SPD: %d  SKL: %d  MOV: %d  RNG: %s\n" % [
-			u.get_eff_max_hp(), u.get_eff_max_mp(), u.get_eff_atk(), u.get_eff_def(), u.get_eff_spd(), u.get_eff_skl(), u.get_eff_move_range(), rng_str
-		]
-		+ "武器: %s  |  防具: %s  |  饰品: %s" % [
-			w_item.display_name if w_item != null else "空手",
-			a_item.display_name if a_item != null else "无",
-			acc_item.display_name if acc_item != null else "无",
-		]
-	)
-	row.add_child(lbl)
-
-
 func _rebuild_modal_content(gs: Node) -> void:
 	_clear_children(_modal_body)
 
 	match _modal_mode:
-		ModalMode.SQUAD_HQ:
-			_modal_title.text = "🏢 事务所总部 — 转职 / DP技能研习与栏位 / 装备整备"
-			var u: UnitData = _add_agent_selector(gs)
-			_add_agent_header(u)
-
-			var sub_tabs := HBoxContainer.new()
-			sub_tabs.add_theme_constant_override("separation", 8)
-			_modal_body.add_child(sub_tabs)
-			var tab_defs: Array[Dictionary] = [
-				{"t": HqTab.JOBS, "lbl": "职业转职（专属+通用）"},
-				{"t": HqTab.DP_LEARN, "lbl": "DP研习技能/特质与扩栏 (DP:%d)" % u.dp},
-				{"t": HqTab.EQUIPMENT, "lbl": "武器/防具/饰品整备"},
-			]
-			for td in tab_defs:
-				var tb := Button.new()
-				tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				tb.text = ("● " if _hq_tab == int(td["t"]) else "") + str(td["lbl"])
-				var t_val: int = int(td["t"])
-				tb.pressed.connect(func() -> void:
-					_hq_tab = t_val
-					_refresh_all()
-				)
-				sub_tabs.add_child(tb)
-
-			match _hq_tab:
-				HqTab.JOBS:
-					_build_hq_jobs_tab(gs, u)
-				HqTab.DP_LEARN:
-					_build_hq_dp_tab(gs, u)
-				HqTab.EQUIPMENT:
-					_build_hq_equip_tab(gs, u)
-
 		ModalMode.TRAINING_GYM:
-			_modal_title.text = "🏋 特训道场 — BP局外永久属性强化 (当前 BP: %d)" % gs.bp
+			_set_modal_banner("res://assets/art/bg_dojo.svg")
 			var u: UnitData = _add_agent_selector(gs)
-			_add_agent_header(u)
+			_modal_title.text = "🥋 综合健身道馆 — 个人 BP 永久属性突破（独立通胀）"
 
-			var bp_cost: int = gs.get_bp_training_cost(u, "hp")
-			var info_lbl := Label.new()
-			info_lbl.modulate = Color(0.55, 0.95, 0.78)
-			info_lbl.text = "%s 当前强化次数: %d 次 | 本次永久属性特训消耗: %d BP（战斗胜利多给、战败也给保底 BP）" % [
-				u.unit_name, u.bp_upgrades_count, bp_cost
-			]
-			_modal_body.add_child(info_lbl)
+			# Personal BP Status Banner
+			var bp_card := PanelContainer.new()
+			bp_card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_CARD, UITheme.EMERALD, 10, 1, 4, 14, 10))
+			_modal_body.add_child(bp_card)
+			var bp_row := HBoxContainer.new()
+			bp_row.add_theme_constant_override("separation", 12)
+			bp_card.add_child(bp_row)
+			bp_row.add_child(UITheme.make_framed_icon(u.portrait_path, Vector2(60, 60), UITheme.EMERALD, 10))
+			var bp_info := VBoxContainer.new()
+			bp_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bp_info.add_theme_constant_override("separation", 4)
+			bp_row.add_child(bp_info)
+			var b_head := HBoxContainer.new()
+			b_head.add_theme_constant_override("separation", 8)
+			bp_info.add_child(b_head)
+			b_head.add_child(UITheme.make_label("%s · %s" % [u.unit_name, u.get_job_display_title()], 16, UITheme.TEXT_PRIMARY))
+			b_head.add_child(UITheme.make_badge("可用个人 BP: %d" % u.bp, UITheme.EMERALD, 13))
+			b_head.add_child(UITheme.make_badge("当前通胀度: %d 次" % u.bp_upgrades_count, UITheme.GOLD, 12))
+			bp_info.add_child(UITheme.make_label("每位伙伴拥有独立 BP 钱包与独立通胀计数：强化 %s 绝不会抬高其他同伴的强化消耗！" % u.unit_name, 12, UITheme.TEXT_SECONDARY, true))
 
 			var grid := GridContainer.new()
 			grid.columns = 2
-			grid.add_theme_constant_override("h_separation", 10)
+			grid.add_theme_constant_override("h_separation", 12)
 			grid.add_theme_constant_override("v_separation", 10)
 			_modal_body.add_child(grid)
 
 			var bp_opts: Array[Dictionary] = [
-				{"key": "hp", "label": "体能特训: 基础 HP +3 (%d BP)" % bp_cost},
-				{"key": "mp", "label": "灵能特训: 基础 MP +3 (%d BP)" % bp_cost},
-				{"key": "atk", "label": "火力特训: 基础 ATK +1 (%d BP)" % bp_cost},
-				{"key": "def", "label": "抗击特训: 基础 DEF +1 (%d BP)" % bp_cost},
-				{"key": "spd", "label": "机动特训: 基础 SPD +1 (%d BP)" % bp_cost},
-				{"key": "skl", "label": "技巧特训: 基础 SKL +1 (%d BP)" % bp_cost},
+				{"key": "hp", "title": "有氧体能", "gain": "基础 HP +3", "cur": u.get_eff_max_hp(), "max": 65.0, "col": UITheme.EMERALD},
+				{"key": "mp", "title": "专注冥想", "gain": "基础 MP +3", "cur": u.get_eff_max_mp(), "max": 45.0, "col": UITheme.CYAN},
+				{"key": "atk", "title": "力量器械", "gain": "基础 ATK +1", "cur": u.get_eff_atk(), "max": 30.0, "col": UITheme.CRIMSON},
+				{"key": "def", "title": "核心抗击", "gain": "基础 DEF +1", "cur": u.get_eff_def(), "max": 22.0, "col": Color(0.24, 0.56, 0.88)},
+				{"key": "spd", "title": "敏捷折返", "gain": "基础 SPD +1", "cur": u.get_eff_spd(), "max": 26.0, "col": UITheme.GOLD},
+				{"key": "skl", "title": "精准反应", "gain": "基础 SKL +1", "cur": u.get_eff_skl(), "max": 28.0, "col": UITheme.VIOLET},
 			]
 			for opt in bp_opts:
 				var k: String = str(opt["key"])
+				var cost: int = gs.get_bp_training_cost(u, k)
+				var slv: int = u.get_bp_stat_level(k)
+				var col: Color = opt["col"]
+				var can_buy: bool = u.bp >= cost
+
+				var sc := PanelContainer.new()
+				sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				sc.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_CARD, col if can_buy else UITheme.BORDER_SOFT, 10, 1, 4, 12, 8))
+				grid.add_child(sc)
+
+				var sv := VBoxContainer.new()
+				sv.add_theme_constant_override("separation", 6)
+				sc.add_child(sv)
+
+				var sr := HBoxContainer.new()
+				sr.add_theme_constant_override("separation", 6)
+				sv.add_child(sr)
+				var tl := UITheme.make_label("%s (%s)" % [str(opt["title"]), str(opt["gain"])], 14, UITheme.TEXT_PRIMARY)
+				tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				sr.add_child(tl)
+				sr.add_child(UITheme.make_badge("已练 +%d" % slv, col, 11))
+
+				sv.add_child(UITheme.make_stat_row("当前值", "%d" % int(opt["cur"]), clampf(float(opt["cur"]) / float(opt["max"]), 0.06, 1.0), col, "", col, 46))
+
 				var b := Button.new()
-				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				b.text = str(opt["label"])
-				b.disabled = gs.bp < bp_cost
+				b.text = "✦ 消耗 %d BP 永久强化" % cost
+				b.disabled = not can_buy
+				UITheme.style_button(b, col, can_buy, 13, 10, 6)
 				b.pressed.connect(func() -> void:
 					gs.train_unit_with_bp(u, k)
 					_refresh_all()
 				)
-				grid.add_child(b)
+				sv.add_child(b)
 
 			var drill_btn := Button.new()
-			drill_btn.text = "战术模拟演练: +60 EXP, +50 职业EXP & DP [推进1时段] (60 信用点 | 当前 %d)" % gs.credits
+			drill_btn.text = "🎯 社团模拟切磋（+60 EXP / +50 职业EXP & DP · 推进1时段）— 60 经费 (当前 %d)" % gs.credits
 			drill_btn.disabled = gs.credits < 60
+			UITheme.style_button(drill_btn, UITheme.CYAN, false, 13, 14, 9)
 			drill_btn.pressed.connect(func() -> void:
 				gs.drill_unit_with_credits(u)
 				_refresh_all()
@@ -533,47 +576,58 @@ func _rebuild_modal_content(gs: Node) -> void:
 			_modal_body.add_child(drill_btn)
 
 		ModalMode.PART_TIME:
-			_modal_title.text = "💼 商业街广场 — 兼职打工（赚取信用点 + 角色/职业经验与 DP）"
+			_set_modal_banner("")
+			_modal_title.text = "☕ 中心商业广场 — 兼职打工（赚取经费 · 双轨 EXP · DP）"
 			var u: UnitData = _add_agent_selector(gs)
-			var tip := Label.new()
-			tip.text = "当前带队干员: %s（打工推进 1 时段，全员获得 EXP、当前职业 EXP 与 DP）" % u.unit_name
-			tip.modulate = Color(0.95, 0.85, 0.50)
-			_modal_body.add_child(tip)
+			_modal_body.add_child(UITheme.make_label("当前带队伙伴：%s（每次打工推进 1 时段，全员同步获取 EXP、当前职业 EXP 与 DP）" % u.unit_name, 13, UITheme.GOLD.darkened(0.15)))
 
 			for job in gs.get_part_time_jobs():
 				var jid: String = str(job["id"])
+				var card := PanelContainer.new()
+				card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_CARD, UITheme.GOLD, 10, 1, 4, 14, 10))
+				_modal_body.add_child(card)
 				var row := HBoxContainer.new()
 				row.add_theme_constant_override("separation", 12)
-				var lbl := Label.new()
-				lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				lbl.text = "%s  (+%d 信用点 | 全员 +%d EXP / +%d 职业EXP)\n%s" % [
-					str(job["title"]), int(job["credits"]), int(job["exp"]), int(job["job_exp"]), str(job["desc"])
-				]
-				row.add_child(lbl)
+				card.add_child(row)
+
+				var lv := VBoxContainer.new()
+				lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				lv.add_theme_constant_override("separation", 4)
+				row.add_child(lv)
+
+				var hr := HBoxContainer.new()
+				hr.add_theme_constant_override("separation", 6)
+				lv.add_child(hr)
+				hr.add_child(UITheme.make_label(str(job["title"]), 15, UITheme.TEXT_PRIMARY))
+				hr.add_child(UITheme.make_badge("+%d 经费" % int(job["credits"]), UITheme.GOLD, 11))
+				hr.add_child(UITheme.make_badge("+%d EXP / +%d 职EXP" % [int(job["exp"]), int(job["job_exp"])], UITheme.CYAN, 11))
+				lv.add_child(UITheme.make_label(str(job["desc"]), 12, UITheme.TEXT_SECONDARY, true))
+
 				var btn := Button.new()
 				btn.text = "开始打工"
+				UITheme.style_button(btn, UITheme.GOLD, true, 13, 16, 8)
 				btn.pressed.connect(func() -> void:
 					gs.do_part_time_job(jid, u)
 					_refresh_all()
 				)
 				row.add_child(btn)
-				_modal_body.add_child(row)
 
 		ModalMode.SUPPLY_SHOP:
-			_modal_title.text = "🛒 军火与补给商行（当前信用点: %d | 装备无强化等级）" % gs.credits
+			_set_modal_banner("res://assets/art/bg_armory.svg")
+			_modal_title.text = "🛍 商店街百货与药房（活动经费：%d）" % gs.credits
 			var shop_tabs := HBoxContainer.new()
 			shop_tabs.add_theme_constant_override("separation", 8)
 			_modal_body.add_child(shop_tabs)
 			for st_def in [
-				{"t": ShopTab.CONSUMABLES, "lbl": "恢复补剂道具"},
-				{"t": ShopTab.WEAPONS, "lbl": "各类职业武器"},
-				{"t": ShopTab.ARMOR_ACC, "lbl": "通用防具与饰品"},
+				{"t": ShopTab.CONSUMABLES, "lbl": "便利店饮品与医药补给", "c": UITheme.EMERALD},
+				{"t": ShopTab.WEAPONS, "lbl": "专业运动与职场器材", "c": UITheme.CYAN},
+				{"t": ShopTab.ARMOR_ACC, "lbl": "日常服饰与随身配饰", "c": UITheme.VIOLET},
 			]:
+				var cap_t: int = int(st_def["t"])
 				var sb := Button.new()
 				sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				sb.text = ("● " if _shop_tab == int(st_def["t"]) else "") + str(st_def["lbl"])
-				var cap_t: int = int(st_def["t"])
+				sb.text = ("▸ " if _shop_tab == cap_t else "") + str(st_def["lbl"])
+				UITheme.style_button(sb, st_def["c"], _shop_tab == cap_t, 13, 12, 8)
 				sb.pressed.connect(func() -> void:
 					_shop_tab = cap_t
 					_refresh_all()
@@ -589,336 +643,113 @@ func _rebuild_modal_content(gs: Node) -> void:
 				items = ItemCatalog.get_shop_armor_and_accessories()
 
 			for it in items:
+				var rcol: Color = UITheme.GOLD if it.rarity == ItemData.Rarity.UNIQUE else (UITheme.CYAN if it.rarity == ItemData.Rarity.RARE else Color(0.50, 0.62, 0.78))
+				var card := PanelContainer.new()
+				card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_CARD, rcol, 10, 1, 4, 12, 8))
+				_modal_body.add_child(card)
+
 				var row := HBoxContainer.new()
 				row.add_theme_constant_override("separation", 10)
-				var owned_str: String = ""
+				card.add_child(row)
+
+				var lv := VBoxContainer.new()
+				lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				lv.add_theme_constant_override("separation", 3)
+				row.add_child(lv)
+
+				var hr := HBoxContainer.new()
+				hr.add_theme_constant_override("separation", 6)
+				lv.add_child(hr)
+				hr.add_child(UITheme.make_badge(ItemCatalog.get_rarity_tag(it.rarity), rcol, 11))
+				if it.item_type == ItemData.ItemType.WEAPON:
+					hr.add_child(UITheme.make_badge(JobData.category_label(it.weapon_category), UITheme.CYAN, 11))
+				hr.add_child(UITheme.make_label(it.display_name, 14, UITheme.TEXT_PRIMARY))
 				if it.item_type == ItemData.ItemType.CONSUMABLE:
-					owned_str = " [持有: %d]" % gs.get_consumable_count(it.id)
+					hr.add_child(UITheme.make_badge("持有 %d" % gs.get_consumable_count(it.id), UITheme.EMERALD, 11))
 				else:
 					var cnt: int = gs.equipment_inventory.count(it.id)
 					if cnt > 0:
-						owned_str = " [仓库: %d]" % cnt
-				var lbl := Label.new()
-				lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				lbl.text = "[%s] %s%s — %s" % [ItemCatalog.get_rarity_tag(it.rarity), it.display_name, owned_str, it.description]
-				row.add_child(lbl)
+						hr.add_child(UITheme.make_badge("储物柜 %d" % cnt, UITheme.GOLD, 11))
+				lv.add_child(UITheme.make_label(it.description, 12, UITheme.TEXT_SECONDARY, true))
 
 				var buy_btn := Button.new()
-				buy_btn.text = "购买 (%d 信用点)" % it.price
+				buy_btn.text = "购买 · %d 经费" % it.price
 				buy_btn.disabled = gs.credits < it.price
+				UITheme.style_button(buy_btn, UITheme.GOLD, gs.credits >= it.price, 13, 12, 7)
 				var cap_iid: String = it.id
 				buy_btn.pressed.connect(func() -> void:
 					gs.buy_item(cap_iid)
 					_refresh_all()
 				)
 				row.add_child(buy_btn)
-				_modal_body.add_child(row)
 
 		ModalMode.DUNGEON_BRIEF:
+			_set_modal_banner("")
 			var d_def: Dictionary = DungeonCatalog.get_dungeon_def(_selected_dungeon_id)
 			var is_done: bool = gs.completed_dungeon_ids.has(_selected_dungeon_id)
-			var drops: Array = d_def.get("boss_drop_ids", [])
-			var drop_labels: PackedStringArray = []
-			for did in drops:
-				var dit: ItemData = ItemCatalog.get_item(str(did))
-				if dit != null:
-					drop_labels.append("%s (%s)" % [dit.display_name, dit.description])
-
+			var rec_lv: int = int(d_def.get("recommended_level", 1))
+			var avg_lv: float = gs.get_squad_avg_level()
+			var danger: Dictionary = DungeonCatalog.get_level_danger_info(rec_lv, avg_lv)
 			var poi: Dictionary = DungeonCatalog.count_poi_tiles(d_def)
-			_modal_title.text = "⚔ 迷宫作战简报 — %s (%s)" % [str(d_def["title"]), str(d_def["difficulty"])]
-			var brief := Label.new()
-			brief.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			brief.text = (
-				"攻克状态: %s\n\n" % ("已击败 Boss（可重复刷取 BP / 信用点 / DP）" if is_done else "未攻克区域")
-				+ "迷宫结构: %s\n\n" % str(d_def["description"])
-				+ "战斗: %d 场（含 Boss【%s】）  |  宝箱: %d 个  |  安全屋: %d 处\n" % [
-					d_def.get("encounters", {}).size(), str(d_def.get("boss_name", "")), d_def.get("chests", {}).size(), int(poi.get("R", 0))
-				]
-				+ "特色地点: 温泉 %d 处  |  随机奇遇 %d 处  |  8折游商 %d 位  |  侦察终端 %d 台\n" % [
-					int(poi.get("H", 0)), int(poi.get("?", 0)), int(poi.get("M", 0)), int(poi.get("T", 0))
-				]
-				+ "BP 结算: Boss 胜 +%d BP / 战败保底 +%d BP（各遭遇战另计 BP）\n\n" % [
-					int(d_def["victory_bp_preview"]), int(d_def["defeat_bp_preview"])
-				]
-				+ "Boss 唯一装备掉落:\n• " + "\n• ".join(drop_labels)
-			)
-			_modal_body.add_child(brief)
+
+			_modal_title.text = "🗺 街区探索简报 — %s (%s)" % [str(d_def["title"]), str(d_def["difficulty"])]
+
+			# Recommended Level + Status Strip
+			var badge_row := HBoxContainer.new()
+			badge_row.add_theme_constant_override("separation", 8)
+			_modal_body.add_child(badge_row)
+			badge_row.add_child(UITheme.make_badge("推荐等级 Lv.%d" % rec_lv, danger["color"], 13))
+			badge_row.add_child(UITheme.make_badge("当前小队均级 Lv.%.1f · %s" % [avg_lv, str(danger["label"])], danger["color"], 13))
+			badge_row.add_child(UITheme.make_badge("已首通 · 可重复逛街刷BP" if is_done else "待探索街区", UITheme.EMERALD if is_done else UITheme.CRIMSON, 12))
+
+			var desc_card := PanelContainer.new()
+			desc_card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_CARD, UITheme.BORDER_SOFT, 10, 1, 4, 14, 12))
+			_modal_body.add_child(desc_card)
+			var dv := VBoxContainer.new()
+			dv.add_theme_constant_override("separation", 8)
+			desc_card.add_child(dv)
+			dv.add_child(UITheme.make_label(str(d_def["description"]), 14, UITheme.TEXT_PRIMARY, true))
+			dv.add_child(UITheme.make_label("街头对抗：%d 场（压轴头目：%s）  |  补给箱：%d  |  休息站：%d" % [
+				d_def.get("encounters", {}).size(), str(d_def.get("boss_name", "")), d_def.get("chests", {}).size(), int(poi.get("R", 0))
+			], 13, UITheme.CYAN.darkened(0.15)))
+			dv.add_child(UITheme.make_label("沿途地点：社区钱汤 %d 处  |  街区奇遇 %d 处  |  8折流动摊 %d 位  |  导览屏 %d 台" % [
+				int(poi.get("H", 0)), int(poi.get("?", 0)), int(poi.get("M", 0)), int(poi.get("T", 0))
+			], 13, UITheme.TEXT_SECONDARY))
+			dv.add_child(UITheme.make_label("个人 BP 产出：头目胜利全员各 +%d BP / 落败保底全员各 +%d BP（普通遭遇战另计全员各 +40~108 BP！）" % [
+				int(d_def["victory_bp_preview"]), int(d_def["defeat_bp_preview"])
+			], 13, UITheme.EMERALD.darkened(0.15), true))
+
+			# Boss Drops Showcase
+			_modal_body.add_child(UITheme.make_section_header("压轴头目必掉限定纪念装备", UITheme.GOLD))
+			for did in d_def.get("boss_drop_ids", []):
+				var dit: ItemData = ItemCatalog.get_item(str(did))
+				if dit == null:
+					continue
+				var dc := PanelContainer.new()
+				dc.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.soft_tint(UITheme.GOLD, 0.90), UITheme.GOLD, 8, 1, 4, 12, 8))
+				_modal_body.add_child(dc)
+				var dcv := VBoxContainer.new()
+				dcv.add_theme_constant_override("separation", 2)
+				dc.add_child(dcv)
+				dcv.add_child(UITheme.make_label("★ %s" % dit.display_name, 14, UITheme.GOLD.darkened(0.22)))
+				dcv.add_child(UITheme.make_label(dit.description, 12, UITheme.TEXT_PRIMARY, true))
 
 			var deploy_btn := Button.new()
-			deploy_btn.text = "进入 2D 迷宫探索 (ENTER DUNGEON)"
-			deploy_btn.custom_minimum_size = Vector2(0, 48)
-			deploy_btn.add_theme_stylebox_override("normal", _make_pin_style(Color(0.50, 0.10, 0.14, 0.96), Color(1.0, 0.34, 0.34, 1.0)))
-			deploy_btn.add_theme_stylebox_override("hover", _make_pin_style(Color(0.65, 0.14, 0.18, 0.98), Color(1.0, 0.48, 0.48, 1.0)))
+			deploy_btn.text = "✦ 出发探索街区 (START EXPLORING)"
+			deploy_btn.custom_minimum_size = Vector2(0, 50)
+			UITheme.style_button(deploy_btn, UITheme.CRIMSON, true, 16, 20, 12)
 			deploy_btn.pressed.connect(func() -> void:
 				gs.start_dungeon(_selected_dungeon_id)
-				get_tree().change_scene_to_file("res://scenes/dungeon.tscn")
+				gs.change_scene_fast("res://scenes/dungeon.tscn")
 			)
 			_modal_body.add_child(deploy_btn)
 
 
-func _build_hq_jobs_tab(gs: Node, u: UnitData) -> void:
-	var note := Label.new()
-	note.modulate = Color(0.75, 0.92, 1.0)
-	note.text = "转职规则: 每人有1个专属职业 + 5个都市通用职业。切换职业保留所有已学技能与职业等级；不适配的武器自动退回仓库。"
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_modal_body.add_child(note)
-
-	for jd in JobCatalog.get_available_jobs_for_unit(u.id):
-		var is_cur: bool = (u.job_key == jd.id)
-		var visited: bool = u.visited_jobs.has(jd.id)
-		var jlv: int = u.get_job_level(jd.id)
-		var jexp: int = u.get_job_exp(jd.id)
-		var tag: String = "专属" if jd.is_exclusive else "通用"
-		var wcat: String = JobData.category_label(jd.weapon_category)
-
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		var lbl := Label.new()
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lbl.text = "[%s|%s] %s (%s) — %s\n加值: HP+%d MP+%d ATK+%d DEF+%d SPD+%d SKL+%d | MOV:%d RNG:%d-%d" % [
-			tag, wcat, jd.display_name,
-			("JLv.%d (%d/%d)" % [jlv, jexp, UnitData.JOB_EXP_PER_LEVEL]) if visited else "未就职",
-			jd.description,
-			jd.bonus_hp, jd.bonus_mp, jd.bonus_atk, jd.bonus_def, jd.bonus_spd, jd.bonus_skl,
-			jd.move_range, jd.min_attack_range, jd.max_attack_range
-		]
-		row.add_child(lbl)
-
-		var btn := Button.new()
-		btn.text = "当前职业" if is_cur else "转职"
-		btn.disabled = is_cur
-		var jid: String = jd.id
-		btn.pressed.connect(func() -> void:
-			gs.switch_unit_job(u, jid)
-			_refresh_all()
-		)
-		row.add_child(btn)
-		_modal_body.add_child(row)
-
-
-func _build_hq_dp_tab(gs: Node, u: UnitData) -> void:
-	# Slot expansion row (High DP)
-	var slot_row := HBoxContainer.new()
-	slot_row.add_theme_constant_override("separation", 10)
-	_modal_body.add_child(slot_row)
-
-	var sk_cost: int = u.get_slot_expand_dp_cost(true)
-	var sk_exp_btn := Button.new()
-	sk_exp_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sk_exp_btn.text = "扩容主动技能栏 (%d/%d) — %s" % [u.max_skill_slots, UnitData.MAX_SLOT_CAP, ("消耗 %d DP" % sk_cost) if sk_cost > 0 else "已满"]
-	sk_exp_btn.disabled = sk_cost <= 0 or u.dp < sk_cost
-	sk_exp_btn.pressed.connect(func() -> void:
-		gs.expand_unit_slots(u, true)
-		_refresh_all()
-	)
-	slot_row.add_child(sk_exp_btn)
-
-	var m_cost: int = u.get_slot_expand_dp_cost(false)
-	var m_exp_btn := Button.new()
-	m_exp_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	m_exp_btn.text = "扩容被动特质栏 (%d/%d) — %s" % [u.max_mastery_slots, UnitData.MAX_SLOT_CAP, ("消耗 %d DP" % m_cost) if m_cost > 0 else "已满"]
-	m_exp_btn.disabled = m_cost <= 0 or u.dp < m_cost
-	m_exp_btn.pressed.connect(func() -> void:
-		gs.expand_unit_slots(u, false)
-		_refresh_all()
-	)
-	slot_row.add_child(m_exp_btn)
-
-	# Equipped Skills & Masteries
-	var eq_sk_lbl := Label.new()
-	eq_sk_lbl.modulate = Color(0.65, 0.90, 1.0)
-	eq_sk_lbl.text = "已装备主动技能 (%d / %d) — 可跨职业继承:" % [u.equipped_skill_ids.size(), u.max_skill_slots]
-	_modal_body.add_child(eq_sk_lbl)
-
-	for sid in u.learned_skill_ids:
-		var s: SkillData = SkillCatalog.get_skill(sid)
-		if s == null:
-			continue
-		var is_eq: bool = u.equipped_skill_ids.has(sid)
-		var row := HBoxContainer.new()
-		var l := Label.new()
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.text = "%s [%s | %dMP] %s" % ["★" if is_eq else "○", s.display_name, s.mp_cost, s.description]
-		row.add_child(l)
-		var b := Button.new()
-		b.text = "卸下" if is_eq else "装配"
-		b.disabled = (not is_eq) and u.equipped_skill_ids.size() >= u.max_skill_slots
-		var cap_sid: String = sid
-		b.pressed.connect(func() -> void:
-			if is_eq:
-				gs.unequip_skill(u, cap_sid)
-			else:
-				gs.equip_skill(u, cap_sid)
-			_refresh_all()
-		)
-		row.add_child(b)
-		_modal_body.add_child(row)
-
-	var eq_m_lbl := Label.new()
-	eq_m_lbl.modulate = Color(0.75, 0.95, 0.72)
-	eq_m_lbl.text = "已装配被动特质 (%d / %d):" % [u.masteries.size(), u.max_mastery_slots]
-	_modal_body.add_child(eq_m_lbl)
-
-	var eq_m_ids: Array[String] = []
-	for m in u.masteries:
-		eq_m_ids.append(m.id)
-	for mid in u.learned_mastery_ids:
-		var m: MasteryData = MasteryCatalog.get_mastery(mid)
-		if m == null:
-			continue
-		var is_eq: bool = eq_m_ids.has(mid)
-		var row := HBoxContainer.new()
-		var l := Label.new()
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.text = "%s [%s] %s" % ["★" if is_eq else "○", m.display_name, m.description]
-		row.add_child(l)
-		var b := Button.new()
-		b.text = "卸下" if is_eq else "装配"
-		b.disabled = (not is_eq) and u.masteries.size() >= u.max_mastery_slots
-		var cap_mid: String = mid
-		b.pressed.connect(func() -> void:
-			if is_eq:
-				gs.unequip_mastery(u, cap_mid)
-			else:
-				gs.equip_mastery(u, cap_mid)
-			_refresh_all()
-		)
-		row.add_child(b)
-		_modal_body.add_child(row)
-
-	# Learn new skills & masteries from visited jobs using DP
-	var learn_lbl := Label.new()
-	learn_lbl.modulate = Color(1.0, 0.86, 0.42)
-	learn_lbl.text = "DP 技能研习（已转职过的职业均可低 DP 学习；技能学会后永久跨职业可用）:"
-	_modal_body.add_child(learn_lbl)
-
-	for jkey in u.visited_jobs:
-		var jd: JobData = JobCatalog.get_job(jkey)
-		if jd == null:
-			continue
-		var cur_jlv: int = u.get_job_level(jkey)
-		for s in SkillCatalog.get_skills_for_job(jkey):
-			if u.learned_skill_ids.has(s.id):
-				continue
-			var row := HBoxContainer.new()
-			var l := Label.new()
-			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			l.text = "[%s JLv.%d | 主动 | %dMP] %s — %s" % [jd.display_name, s.unlock_job_lv, s.mp_cost, s.display_name, s.description]
-			row.add_child(l)
-			var b := Button.new()
-			if cur_jlv < s.unlock_job_lv:
-				b.text = "需 JLv.%d" % s.unlock_job_lv
-				b.disabled = true
-			else:
-				b.text = "研习 (%d DP)" % s.dp_cost
-				b.disabled = u.dp < s.dp_cost
-			var cap_sid: String = s.id
-			b.pressed.connect(func() -> void:
-				gs.learn_skill_with_dp(u, cap_sid)
-				_refresh_all()
-			)
-			row.add_child(b)
-			_modal_body.add_child(row)
-
-		for m in MasteryCatalog.get_masteries_for_job(jkey):
-			if u.learned_mastery_ids.has(m.id):
-				continue
-			var row := HBoxContainer.new()
-			var l := Label.new()
-			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			l.text = "[%s JLv.%d | 被动] %s — %s" % [jd.display_name, m.unlock_job_lv, m.display_name, m.description]
-			row.add_child(l)
-			var b := Button.new()
-			if cur_jlv < m.unlock_job_lv:
-				b.text = "需 JLv.%d" % m.unlock_job_lv
-				b.disabled = true
-			else:
-				b.text = "研习 (%d DP)" % m.dp_cost
-				b.disabled = u.dp < m.dp_cost
-			var cap_mid: String = m.id
-			b.pressed.connect(func() -> void:
-				gs.learn_mastery_with_dp(u, cap_mid)
-				_refresh_all()
-			)
-			row.add_child(b)
-			_modal_body.add_child(row)
-
-
-func _build_hq_equip_tab(gs: Node, u: UnitData) -> void:
-	var jd: JobData = JobCatalog.get_job(u.job_key)
-	var cat_name: String = JobData.category_label(jd.weapon_category) if jd != null else "全部"
-	var cur_lbl := Label.new()
-	cur_lbl.modulate = Color(0.65, 0.90, 1.0)
-	cur_lbl.text = "%s 当前职业【%s】仅可装备【%s】类武器；防具与饰品全职业通用。" % [u.unit_name, u.job_name, cat_name]
-	_modal_body.add_child(cur_lbl)
-
-	var slots: Array[Dictionary] = [
-		{"type": ItemData.ItemType.WEAPON, "name": "武器", "id": u.weapon_id},
-		{"type": ItemData.ItemType.ARMOR, "name": "防具", "id": u.armor_id},
-		{"type": ItemData.ItemType.ACCESSORY, "name": "饰品", "id": u.accessory_id},
-	]
-	for sl in slots:
-		var sid: String = str(sl["id"])
-		var it: ItemData = ItemCatalog.get_item(sid) if sid != "" else null
-		var row := HBoxContainer.new()
-		var l := Label.new()
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.text = "%s槽: %s" % [str(sl["name"]), ("%s — %s" % [it.display_name, it.description]) if it != null else "（空）"]
-		row.add_child(l)
-		if it != null:
-			var b := Button.new()
-			b.text = "卸下"
-			var stype: int = int(sl["type"])
-			b.pressed.connect(func() -> void:
-				gs.unequip_item(u, stype)
-				_refresh_all()
-			)
-			row.add_child(b)
-		_modal_body.add_child(row)
-
-	var inv_lbl := Label.new()
-	inv_lbl.modulate = Color(1.0, 0.88, 0.45)
-	inv_lbl.text = "装备仓库（点击装配给 %s）:" % u.unit_name
-	_modal_body.add_child(inv_lbl)
-
-	if gs.equipment_inventory.is_empty():
-		var empty_l := Label.new()
-		empty_l.text = "仓库暂无闲置装备。可前往【军火与补给商行】购买或探索迷宫宝箱/击败 Boss 获取！"
-		_modal_body.add_child(empty_l)
-		return
-
-	var seen: Dictionary = {}
-	for eq_id in gs.equipment_inventory:
-		if seen.has(eq_id):
-			continue
-		seen[eq_id] = true
-		var cnt: int = gs.equipment_inventory.count(eq_id)
-		var it: ItemData = ItemCatalog.get_item(eq_id)
-		if it == null:
-			continue
-		var can_eq: bool = gs.can_unit_equip_item(u, eq_id)
-		var row := HBoxContainer.new()
-		var l := Label.new()
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.text = "[%s] %s (x%d) — %s" % [ItemCatalog.get_rarity_tag(it.rarity), it.display_name, cnt, it.description]
-		row.add_child(l)
-		var b := Button.new()
-		b.text = "装配" if can_eq else "职业武器不匹配"
-		b.disabled = not can_eq
-		var cap_id: String = eq_id
-		b.pressed.connect(func() -> void:
-			gs.equip_item(u, cap_id)
-			_refresh_all()
-		)
-		row.add_child(b)
-		_modal_body.add_child(row)
-
-
 func _on_reset_pressed() -> void:
 	var gs: Node = get_node_or_null("/root/GameState")
-	if gs != null:
-		gs.reset_to_defaults(true)
-		_selected_unit_idx = 0
-		_close_modal()
-		_refresh_all()
+	if gs == null:
+		return
+	gs.reset_to_defaults(true)
+	_selected_unit_idx = 0
+	_close_modal()
+	_refresh_all()

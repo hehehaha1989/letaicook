@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+
+  <defs>
+    <linearGradient id="shopBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFDF8"/>
+      <stop offset="100%" stop-color="#F7EFE4"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#shopBg)"/>
+  <!-- Sunlit Window Center -->
+  <rect x="340" y="95" width="600" height="340" rx="10" fill="#CBEAFF" stroke="#D9BFA0" stroke-width="10"/>
+  <ellipse cx="520" cy="185" rx="95" ry="30" fill="#FFFFFF" opacity="0.86"/>
+  <ellipse cx="780" cy="215" rx="85" ry="26" fill="#FFFFFF" opacity="0.82"/>
+  <circle cx="430" cy="400" r="62" fill="#A5DBA9"/><circle cx="845" cy="405" r="68" fill="#F8C8D7"/>
+  <!-- Cozy Wooden Shelves Left & Right -->
+  <rect x="42" y="135" width="250" height="390" rx="8" fill="#EBD3B4" stroke="#BFA07A" stroke-width="3"/>
+  <rect x="988" y="135" width="250" height="390" rx="8" fill="#EBD3B4" stroke="#BFA07A" stroke-width="3"/>
+  <g fill="#FFFDF8" opacity="0.92">
+    <rect x="65" y="175" width="62" height="58" rx="6" fill="#B5E0FA"/><rect x="142" y="175" width="52" height="58" rx="6" fill="#F9C6D4"/>
+    <rect x="208" y="185" width="60" height="48" rx="6" fill="#BFE8C2"/>
+    <rect x="1015" y="175" width="58" height="58" rx="6" fill="#FCE0A6"/><rect x="1088" y="175" width="64" height="58" rx="6" fill="#D8C6F7"/>
+  </g>
+  <!-- Warm Counter -->
+  <rect x="0" y="510" width="1280" height="210" fill="#E5C59D"/>
+  <rect x="0" y="496" width="1280" height="20" fill="#F5DFC0" stroke="#BFA07A" stroke-width="2"/>
+  <!-- Cute Striped Awning Top -->
+  <rect x="0" y="0" width="80" height="72" fill="#F79CAE"/><circle cx="40" cy="72" r="40" fill="#F79CAE"/><rect x="80" y="0" width="80" height="72" fill="#FFFDF9"/><circle cx="120" cy="72" r="40" fill="#FFFDF9"/><rect x="160" y="0" width="80" height="72" fill="#F79CAE"/><circle cx="200" cy="72" r="40" fill="#F79CAE"/><rect x="240" y="0" width="80" height="72" fill="#FFFDF9"/><circle cx="280" cy="72" r="40" fill="#FFFDF9"/><rect x="320" y="0" width="80" height="72" fill="#F79CAE"/><circle cx="360" cy="72" r="40" fill="#F79CAE"/><rect x="400" y="0" width="80" height="72" fill="#FFFDF9"/><circle cx="440" cy="72" r="40" fill="#FFFDF9"/><rect x="480" y="0" width="80" height="72" fill="#F79CAE"/><circle cx="520" cy="72" r="40" fill="#F79CAE"/><rect x="560" y="0" width="80" height="72" fill="#FFFDF9"/><circle cx="600" cy="72" r="40" fill="#FFFDF9"/><rect x="640" y="0" width="80" height="72" fill="#F79CAE"/><circle cx="680" cy="72" r="40" fill="#F79CAE"/><rect x="720" y="0" width="80" height="72" fill="#FFFDF9"/><circle cx="760" cy="72" r="40" fill="#FFFDF9"/><rect x="800" y="0" width="80" height="72" fill="#F79CAE"/><circle cx="840" cy="72" r="40" fill="#F79CAE"/><rect x="880" y="0" width="80" height="72" fill="#FFFDF9"/><circle cx="920" cy="72" r="40" fill="#FFFDF9"/><rect x="960" y="0" width="80" height="72" fill="#F79CAE"/><circle cx="1000" cy="72" r="40" fill="#F79CAE"/><rect x="1040" y="0" width="80" height="72" fill="#FFFDF9"/><circle cx="1080" cy="72" r="40" fill="#FFFDF9"/><rect x="1120" y="0" width="80" height="72" fill="#F79CAE"/><circle cx="1160" cy="72" r="40" fill="#F79CAE"/><rect x="1200" y="0" width="80" height="72" fill="#FFFDF9"/><circle cx="1240" cy="72" r="40" fill="#FFFDF9"/>
+
+</svg>

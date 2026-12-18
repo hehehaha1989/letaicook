@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+
+  <defs>
+    <linearGradient id="skyWin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7EC4F8"/>
+      <stop offset="55%" stop-color="#BEE6FF"/>
+      <stop offset="100%" stop-color="#FFF5E4"/>
+    </linearGradient>
+    <linearGradient id="wallCream" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFBF2"/>
+      <stop offset="100%" stop-color="#F5EAD8"/>
+    </linearGradient>
+    <linearGradient id="woodFloor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E7CBA8"/>
+      <stop offset="100%" stop-color="#D4AE83"/>
+    </linearGradient>
+    <linearGradient id="sunBeam" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFCE0" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#FFFCE0" stop-opacity="0.0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="720" fill="url(#wallCream)"/>
+  <!-- Lower wooden wainscoting -->
+  <rect x="0" y="455" width="1280" height="125" fill="#EBD5BA"/>
+  <line x1="0" y1="455" x2="1280" y2="455" stroke="#C9A882" stroke-width="5"/>
+  <!-- Sunlit floor -->
+  <rect x="0" y="580" width="1280" height="140" fill="url(#woodFloor)"/>
+  <line x1="0" y1="580" x2="1280" y2="580" stroke="#B68F64" stroke-width="4"/>
+
+  <!-- Tall Sunlit Windows -->
+  <g>
+    <rect x="120" y="65" width="460" height="365" rx="6" fill="url(#skyWin)" stroke="#C9B39B" stroke-width="10"/>
+    <rect x="640" y="65" width="460" height="365" rx="6" fill="url(#skyWin)" stroke="#C9B39B" stroke-width="10"/>
+    <!-- Fluffy Clouds outside -->
+    <g fill="#FFFFFF" opacity="0.88">
+      <ellipse cx="250" cy="185" rx="85" ry="28"/><ellipse cx="305" cy="170" rx="58" ry="26"/>
+      <ellipse cx="830" cy="160" rx="95" ry="30"/><ellipse cx="895" cy="146" rx="60" ry="24"/>
+    </g>
+    <!-- Distant pastel sakura & trees outside window -->
+    <circle cx="195" cy="390" r="64" fill="#9FD6A7"/><circle cx="290" cy="405" r="55" fill="#F8C6D6"/>
+    <circle cx="740" cy="398" r="68" fill="#A6D9AE"/><circle cx="960" cy="392" r="62" fill="#FAD0DD"/>
+    <!-- Window mullions -->
+    <line x1="350" y1="65" x2="350" y2="430" stroke="#D9C7B2" stroke-width="8"/>
+    <line x1="120" y1="255" x2="580" y2="255" stroke="#D9C7B2" stroke-width="6"/>
+    <line x1="870" y1="65" x2="870" y2="430" stroke="#D9C7B2" stroke-width="8"/>
+    <line x1="640" y1="255" x2="1100" y2="255" stroke="#D9C7B2" stroke-width="6"/>
+  </g>
+
+  <!-- Gently Billowing Sheer White Curtains -->
+  <path d="M 105 55 Q 175 230 148 455 L 95 455 L 95 55 Z" fill="#FFFFFF" opacity="0.82"/>
+  <path d="M 595 55 Q 535 230 562 455 L 615 455 L 615 55 Z" fill="#FFFFFF" opacity="0.78"/>
+  <path d="M 1115 55 Q 1055 240 1085 455 L 1145 455 L 1145 55 Z" fill="#FFFFFF" opacity="0.82"/>
+
+  <!-- Diagonal Warm Afternoon Sunbeams -->
+  <polygon points="150,70 460,70 760,720 340,720" fill="url(#sunBeam)"/>
+  <polygon points="670,70 980,70 1280,720 880,720" fill="url(#sunBeam)"/>
+
+  <!-- Cozy Potted Plant Silhouette -->
+  <rect x="1152" y="515" width="66" height="72" rx="8" fill="#D99878" stroke="#A86E52" stroke-width="2"/>
+  <circle cx="1185" cy="465" r="52" fill="#89C997" opacity="0.85"/>
+  <circle cx="1162" cy="442" r="34" fill="#B2E2BC" opacity="0.85"/>
+
+  <!-- Soft Floating Light Motes -->
+  <g fill="#FFFDF0" opacity="0.75">
+    <circle cx="380" cy="240" r="5"/><circle cx="445" cy="340" r="3.5"/>
+    <circle cx="790" cy="215" r="4.5"/><circle cx="910" cy="310" r="6"/>
+    <circle cx="620" cy="410" r="4"/><circle cx="510" cy="520" r="5"/>
+  </g>
+
+</svg>

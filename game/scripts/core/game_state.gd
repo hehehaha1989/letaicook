@@ -1,14 +1,15 @@
 class_name GameStateData
 extends Node
 
-const SAVE_VERSION: int = 2
+const SAVE_VERSION: int = 3
 const SAVE_PATH: String = "user://project_vigil_save.json"
 const TIME_LABELS: Array[String] = ["白天", "黄昏", "夜晚"]
 
 var day: int = 1
 var time_slot: int = 0
 var credits: int = 200
-var bp: int = 40
+var bp: int = 150
+var selected_hub_unit_idx: int = 0
 
 var roster: Array[UnitData] = []
 var consumables: Dictionary = {}
@@ -22,12 +23,139 @@ var unlocked_mastery_ids: Array[String] = []
 var completed_mission_ids: Array[String] = []
 var current_mission_id: String = "mission_01"
 
-var last_notice: String = "欢迎来到城区行动地图！可先在【事务所】转职配技能、【道场】花 BP 强化属性，再进入迷宫连战！"
+var last_notice: String = "晴空万里！可以先去【活动室】看看同伴档案、去【职业沙龙】挑选心仪职业，再去街区探索！"
+
+# Runtime RAM cache for instant scene transitions & zero-stutter 3D battle loading
+var _scene_cache: Dictionary = {}
+var _tile_mesh_cache: Dictionary = {}
+var _prewarmed: bool = false
+var _prewarm_scene_queue: Array[String] = []
+var _prewarm_tex_queue: Array[String] = []
+
+const PREWARM_SCENE_PATHS: Array[String] = [
+	"res://scenes/hub.tscn",
+	"res://scenes/character_page.tscn",
+	"res://scenes/class_hall.tscn",
+	"res://scenes/dungeon.tscn",
+	"res://scenes/battle.tscn",
+	"res://assets/generated/tile_floor.glb",
+	"res://assets/generated/tile_cover.glb",
+	"res://assets/generated/tile_wall.glb",
+	"res://assets/generated/unit_vanguard.glb",
+	"res://assets/generated/unit_striker.glb",
+	"res://assets/generated/unit_sniper.glb",
+	"res://assets/generated/unit_enemy.glb",
+]
 
 
 func _ready() -> void:
 	if not load_from_disk():
 		reset_to_defaults(false)
+	if DisplayServer.get_name() != "headless":
+		call_deferred("_start_background_prewarm")
+	else:
+		set_process(false)
+
+
+func _start_background_prewarm() -> void:
+	if _prewarmed:
+		return
+	_prewarmed = true
+	for sp in PREWARM_SCENE_PATHS:
+		if not _scene_cache.has(sp) and ResourceLoader.exists(sp):
+			ResourceLoader.load_threaded_request(sp)
+			_prewarm_scene_queue.append(sp)
+	for tp in UITheme.PREWARM_TEXTURE_PATHS:
+		if ResourceLoader.exists(tp):
+			ResourceLoader.load_threaded_request(tp)
+			_prewarm_tex_queue.append(tp)
+	set_process(true)
+
+
+func _process(_delta: float) -> void:
+	# Collect completed background loads without stalling the main thread
+	var i: int = _prewarm_scene_queue.size() - 1
+	while i >= 0:
+		var sp: String = _prewarm_scene_queue[i]
+		var st: int = ResourceLoader.load_threaded_get_status(sp)
+		if st == ResourceLoader.THREAD_LOAD_LOADED:
+			var ps: PackedScene = ResourceLoader.load_threaded_get(sp) as PackedScene
+			if ps != null:
+				_scene_cache[sp] = ps
+				if sp.ends_with(".glb") and sp.contains("tile_"):
+					get_cached_tile_meshes(sp)
+			_prewarm_scene_queue.remove_at(i)
+		elif st == ResourceLoader.THREAD_LOAD_FAILED or st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_prewarm_scene_queue.remove_at(i)
+		i -= 1
+
+	var j: int = _prewarm_tex_queue.size() - 1
+	while j >= 0:
+		var tp: String = _prewarm_tex_queue[j]
+		var st: int = ResourceLoader.load_threaded_get_status(tp)
+		if st == ResourceLoader.THREAD_LOAD_LOADED:
+			var tex: Texture2D = ResourceLoader.load_threaded_get(tp) as Texture2D
+			if tex != null:
+				UITheme.cache_texture(tp, tex)
+			_prewarm_tex_queue.remove_at(j)
+		elif st == ResourceLoader.THREAD_LOAD_FAILED or st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_prewarm_tex_queue.remove_at(j)
+		j -= 1
+
+	if _prewarm_scene_queue.is_empty() and _prewarm_tex_queue.is_empty():
+		set_process(false)
+
+
+func get_cached_scene(path: String) -> PackedScene:
+	if _scene_cache.has(path):
+		return _scene_cache[path] as PackedScene
+	var status: int = ResourceLoader.load_threaded_get_status(path)
+	var ps: PackedScene = null
+	if status == ResourceLoader.THREAD_LOAD_LOADED or status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		ps = ResourceLoader.load_threaded_get(path) as PackedScene
+	elif ResourceLoader.exists(path):
+		ps = load(path) as PackedScene
+	if ps != null:
+		_scene_cache[path] = ps
+	return ps
+
+
+func get_cached_tile_meshes(glb_path: String) -> Array[Dictionary]:
+	# Extracts Mesh + Material + Transform once per tile GLB so building a 10x8 board takes <2ms!
+	if _tile_mesh_cache.has(glb_path):
+		return _tile_mesh_cache[glb_path]
+	var out: Array[Dictionary] = []
+	var ps: PackedScene = get_cached_scene(glb_path)
+	if ps != null:
+		var root_node: Node = ps.instantiate()
+		_collect_mesh_specs(root_node, Transform3D.IDENTITY, out)
+		root_node.free()
+	_tile_mesh_cache[glb_path] = out
+	return out
+
+
+func _collect_mesh_specs(node: Node, parent_xform: Transform3D, out: Array[Dictionary]) -> void:
+	var cur_xform: Transform3D = parent_xform
+	if node is Node3D:
+		cur_xform = parent_xform * (node as Node3D).transform
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			out.append({
+				"mesh": mi.mesh,
+				"material": mi.material_override,
+				"transform": cur_xform,
+			})
+	for child in node.get_children():
+		_collect_mesh_specs(child, cur_xform, out)
+
+
+func change_scene_fast(path: String) -> void:
+	var ps: PackedScene = get_cached_scene(path)
+	if ps != null:
+		get_tree().change_scene_to_packed(ps)
+	else:
+		get_tree().change_scene_to_file(path)
 
 
 func _init() -> void:
@@ -83,8 +211,10 @@ func _build_default_unit(
 	u.max_attack_range = jd.max_attack_range if jd != null else 1
 	u.visual_key = vkey
 
-	u.dp = 35
+	u.dp = 45
+	u.bp = 50
 	u.visited_jobs = [p_job_key]
+	u.mastered_jobs = []
 	u.job_levels = {p_job_key: 1}
 	u.job_exps = {p_job_key: 0}
 	u.max_skill_slots = 3
@@ -104,6 +234,8 @@ func _build_default_unit(
 	u.armor_id = armor_id
 	u.accessory_id = ""
 	u.bp_upgrades_count = 0
+	u.bp_stat_levels = {"hp": 0, "mp": 0, "atk": 0, "def": 0, "spd": 0, "skl": 0}
+	u.growth_accum = {"hp": 0, "mp": 0, "atk": 0, "def": 0, "spd": 0, "skl": 0}
 	return u
 
 
@@ -111,7 +243,8 @@ func reset_to_defaults(delete_save: bool = false) -> void:
 	day = 1
 	time_slot = 0
 	credits = 220
-	bp = 40
+	bp = 150
+	selected_hub_unit_idx = 0
 	consumables = {
 		"energy_drink": 3,
 		"espresso_shot": 2,
@@ -124,7 +257,7 @@ func reset_to_defaults(delete_save: bool = false) -> void:
 	unlocked_mastery_ids = ["iron_guard", "momentum", "ambush_strike", "deadeye"]
 	completed_mission_ids = []
 	current_mission_id = "mission_01"
-	last_notice = "欢迎来到城区行动地图！可先在【事务所】转职配技能、【道场】花 BP 强化属性，再进入迷宫连战！"
+	last_notice = "晴空万里！可以先去【活动室】看看同伴档案、去【职业沙龙】挑选心仪职业，再去街区探索！"
 
 	roster = [
 		_build_default_unit(
@@ -313,49 +446,78 @@ func expand_unit_slots(unit: UnitData, is_skill_slot: bool) -> bool:
 
 
 # ==============================================================================
-# BP Rogue Meta-Progression Dojo + Credits Drill
+# BP Rogue Meta-Progression Dojo (Per-Character Wallet & Per-Character Inflation)
 # ==============================================================================
 
-func get_bp_training_cost(unit: UnitData, _stat_type: String = "") -> int:
+func sync_total_bp() -> void:
+	var sum_bp: int = 0
+	for u in roster:
+		sum_bp += u.bp
+	bp = sum_bp
+
+
+func grant_bp_to_all(amount: int) -> void:
+	if amount <= 0:
+		return
+	for u in roster:
+		u.bp += amount
+	sync_total_bp()
+
+
+func get_squad_avg_level() -> float:
+	if roster.is_empty():
+		return 1.0
+	var total_lv: float = 0.0
+	for u in roster:
+		total_lv += float(u.level)
+	return total_lv / float(roster.size())
+
+
+func get_bp_training_cost(unit: UnitData, stat_type: String = "") -> int:
 	if unit == null:
 		return 999999
-	return 25 + unit.bp_upgrades_count * 5
+	# Strictly per-character inflation (and mild per-stat scaling):
+	# Upgrading character A NEVER inflates character B or C!
+	var stat_lv: int = unit.get_bp_stat_level(stat_type) if stat_type != "" else 0
+	return 15 + unit.bp_upgrades_count * 3 + stat_lv * 3
 
 
 func train_unit_with_bp(unit: UnitData, stat_type: String) -> bool:
 	if unit == null:
 		return false
 	var cost: int = get_bp_training_cost(unit, stat_type)
-	if bp < cost:
+	if unit.bp < cost:
 		return false
 	match stat_type:
 		"hp":
-			bp -= cost
+			unit.bp -= cost
 			unit.max_hp += 3
-			last_notice = "%s 消耗 %d BP 永久体魄强化：基础 HP +3" % [unit.unit_name, cost]
+			last_notice = "%s 消耗 %d 个人BP 永久体魄强化：基础 HP +3" % [unit.unit_name, cost]
 		"mp":
-			bp -= cost
+			unit.bp -= cost
 			unit.max_mp += 3
-			last_notice = "%s 消耗 %d BP 永久灵能扩容：基础 MP +3" % [unit.unit_name, cost]
+			last_notice = "%s 消耗 %d 个人BP 永久灵能扩容：基础 MP +3" % [unit.unit_name, cost]
 		"atk":
-			bp -= cost
+			unit.bp -= cost
 			unit.atk += 1
-			last_notice = "%s 消耗 %d BP 永久火力强化：基础 ATK +1" % [unit.unit_name, cost]
+			last_notice = "%s 消耗 %d 个人BP 永久火力强化：基础 ATK +1" % [unit.unit_name, cost]
 		"def":
-			bp -= cost
+			unit.bp -= cost
 			unit.def += 1
-			last_notice = "%s 消耗 %d BP 永久抗击强化：基础 DEF +1" % [unit.unit_name, cost]
+			last_notice = "%s 消耗 %d 个人BP 永久抗击强化：基础 DEF +1" % [unit.unit_name, cost]
 		"spd":
-			bp -= cost
+			unit.bp -= cost
 			unit.spd += 1
-			last_notice = "%s 消耗 %d BP 永久机动强化：基础 SPD +1" % [unit.unit_name, cost]
+			last_notice = "%s 消耗 %d 个人BP 永久机动强化：基础 SPD +1" % [unit.unit_name, cost]
 		"skl":
-			bp -= cost
+			unit.bp -= cost
 			unit.skl += 1
-			last_notice = "%s 消耗 %d BP 永久技巧强化：基础 SKL +1" % [unit.unit_name, cost]
+			last_notice = "%s 消耗 %d 个人BP 永久技巧强化：基础 SKL +1" % [unit.unit_name, cost]
 		_:
 			return false
 	unit.bp_upgrades_count += 1
+	unit.bp_stat_levels[stat_type] = unit.get_bp_stat_level(stat_type) + 1
+	sync_total_bp()
 	save_to_disk()
 	return true
 
@@ -486,8 +648,8 @@ func get_part_time_jobs() -> Array[Dictionary]:
 	return [
 		{
 			"id": "convenience_store",
-			"title": "24h 便利店轮班",
-			"desc": "稳定赚取信用点，同时积攒少量实战与职业经验。",
+			"title": "24h 便利店收银轮班",
+			"desc": "稳定赚取活动经费，顺便积攒日常经验与职业心得。",
 			"credits": 100,
 			"exp": 20,
 			"job_exp": 20,
@@ -495,8 +657,8 @@ func get_part_time_jobs() -> Array[Dictionary]:
 		},
 		{
 			"id": "cargo_shift",
-			"title": "码头物流搬运",
-			"desc": "高报酬体力活，带队干员额外获得 +1 基础最大 HP。",
+			"title": "商店街货仓理货兼职",
+			"desc": "报酬丰厚的体力兼职，带队伙伴额外获得 +1 基础最大 HP。",
 			"credits": 130,
 			"exp": 15,
 			"job_exp": 20,
@@ -504,8 +666,8 @@ func get_part_time_jobs() -> Array[Dictionary]:
 		},
 		{
 			"id": "intel_broker",
-			"title": "情报网实战模拟",
-			"desc": "整理城区敌情录像，全队获得大量角色 EXP 与职业 EXP（含 DP）。",
+			"title": "图书馆资料整理志愿",
+			"desc": "协助整理社区档案与活动企划，全员获得大量角色 EXP 与职业 EXP（含 DP）。",
 			"credits": 85,
 			"exp": 35,
 			"job_exp": 35,
@@ -729,11 +891,11 @@ func activate_dungeon_recon_terminal(tile_key_str: String) -> Dictionary:
 	var def: Dictionary = DungeonCatalog.get_dungeon_def(str(active_dungeon.get("dungeon_id", "")))
 	active_dungeon["revealed_tiles"] = DungeonCatalog.get_all_tile_keys(def)
 
-	var bp_gain: int = 10
-	bp += bp_gain
+	var bp_gain: int = 25
+	grant_bp_to_all(bp_gain)
 	active_dungeon["earned_bp"] = int(active_dungeon.get("earned_bp", 0)) + bp_gain
 	var prog: Dictionary = _grant_party_rewards(0, 20)
-	last_notice = "骇入侦察终端！已点亮本层全部迷雾地图，获得 +%d BP 与全员 +20 职业EXP！" % bp_gain
+	last_notice = "骇入侦察终端！已点亮本层全部迷雾地图，全员各获 +%d BP 与 +20 职业EXP！" % bp_gain
 	save_to_disk()
 	return {
 		"bp_gained": bp_gain,
@@ -789,9 +951,9 @@ func apply_dungeon_event_choice(tile_key_str: String, event_id: String, choice_i
 
 	var bp_gain: int = int(effects.get("bp", 0))
 	if bp_gain > 0:
-		bp += bp_gain
+		grant_bp_to_all(bp_gain)
 		active_dungeon["earned_bp"] = int(active_dungeon.get("earned_bp", 0)) + bp_gain
-		details.append("+%d BP" % bp_gain)
+		details.append("全员各 +%d BP" % bp_gain)
 
 	var dp_gain: int = int(effects.get("dp", 0))
 	if dp_gain > 0:
@@ -955,7 +1117,7 @@ func record_dungeon_battle_victory(battle_units: Array[UnitState], encounter: Di
 	var drop_ids: Array = encounter.get("boss_drop_ids", [])
 
 	credits += c_gain
-	bp += bp_gain
+	grant_bp_to_all(bp_gain)
 	var prog: Dictionary = _grant_party_rewards(exp_gain, jexp_gain)
 
 	var dropped_names: Array[String] = []
@@ -1001,7 +1163,7 @@ func record_dungeon_battle_victory(battle_units: Array[UnitState], encounter: Di
 				completed_dungeon_ids.append(did)
 
 	var drop_str: String = " | 唯一掉落: " + ", ".join(dropped_names) if dropped_names.size() > 0 else ""
-	last_notice = "战斗胜利！+%d 信用点, +%d BP, +%d EXP, +%d 职业EXP%s" % [c_gain, bp_gain, exp_gain, jexp_gain, drop_str]
+	last_notice = "战斗胜利！+%d 信用点, 全员各 +%d BP, +%d EXP, +%d 职业EXP%s" % [c_gain, bp_gain, exp_gain, jexp_gain, drop_str]
 	save_to_disk()
 	return {
 		"credits_gained": c_gain,
@@ -1016,12 +1178,12 @@ func record_dungeon_battle_victory(battle_units: Array[UnitState], encounter: Di
 
 
 func record_battle_defeat(encounter: Dictionary) -> Dictionary:
-	var bp_gain: int = int(encounter.get("defeat_bp", 12))
+	var bp_gain: int = int(encounter.get("defeat_bp", 20))
 	var exp_gain: int = maxi(15, int(int(encounter.get("reward_exp", 40)) / 3))
 	var jexp_gain: int = maxi(15, int(int(encounter.get("reward_job_exp", 40)) / 3))
-	bp += bp_gain
+	grant_bp_to_all(bp_gain)
 	var prog: Dictionary = _grant_party_rewards(exp_gain, jexp_gain)
-	last_notice = "虽败犹荣！获得保底 +%d BP, +%d EXP, +%d 职业EXP（可用于道场永久强化！）" % [bp_gain, exp_gain, jexp_gain]
+	last_notice = "虽败犹荣！全员各获得保底 +%d BP, +%d EXP, +%d 职业EXP（可用于道场永久强化！）" % [bp_gain, exp_gain, jexp_gain]
 	save_to_disk()
 	return {
 		"bp_gained": bp_gain,
@@ -1060,6 +1222,7 @@ func save_to_disk() -> void:
 			"level": u.level,
 			"exp": u.exp,
 			"dp": u.dp,
+			"bp": u.bp,
 			"max_hp": u.max_hp,
 			"max_mp": u.max_mp,
 			"atk": u.atk,
@@ -1069,6 +1232,7 @@ func save_to_disk() -> void:
 			"job_levels": u.job_levels,
 			"job_exps": u.job_exps,
 			"visited_jobs": u.visited_jobs,
+			"mastered_jobs": u.mastered_jobs,
 			"learned_skill_ids": u.learned_skill_ids,
 			"equipped_skill_ids": u.equipped_skill_ids,
 			"learned_mastery_ids": u.learned_mastery_ids,
@@ -1079,6 +1243,8 @@ func save_to_disk() -> void:
 			"armor_id": u.armor_id,
 			"accessory_id": u.accessory_id,
 			"bp_upgrades_count": u.bp_upgrades_count,
+			"bp_stat_levels": u.bp_stat_levels,
+			"growth_accum": u.growth_accum,
 		})
 
 	var payload: Dictionary = {
@@ -1112,7 +1278,8 @@ func load_from_disk() -> bool:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return false
 	var data: Dictionary = parsed
-	if int(data.get("save_version", 1)) != SAVE_VERSION:
+	var loaded_ver: int = int(data.get("save_version", 1))
+	if loaded_ver < 2 or loaded_ver > SAVE_VERSION:
 		return false
 
 	reset_to_defaults(false)
@@ -1172,6 +1339,11 @@ func load_from_disk() -> bool:
 				u.level = int(ed.get("level", u.level))
 				u.exp = int(ed.get("exp", u.exp))
 				u.dp = int(ed.get("dp", u.dp))
+				if loaded_ver >= 3:
+					u.bp = int(ed.get("bp", u.bp))
+				else:
+					# Migrate legacy shared BP generously to each unit
+					u.bp = maxi(50, bp)
 				u.max_hp = int(ed.get("max_hp", u.max_hp))
 				u.max_mp = int(ed.get("max_mp", u.max_mp))
 				u.atk = int(ed.get("atk", u.atk))
@@ -1184,6 +1356,20 @@ func load_from_disk() -> bool:
 				u.armor_id = str(ed.get("armor_id", u.armor_id))
 				u.accessory_id = str(ed.get("accessory_id", u.accessory_id))
 				u.bp_upgrades_count = int(ed.get("bp_upgrades_count", u.bp_upgrades_count))
+
+				var bsl: Variant = ed.get("bp_stat_levels", {})
+				if typeof(bsl) == TYPE_DICTIONARY:
+					for sk in JobCatalog.STAT_KEYS:
+						u.bp_stat_levels[sk] = int(bsl.get(sk, 0))
+
+				var gacc: Variant = ed.get("growth_accum", {})
+				if typeof(gacc) == TYPE_DICTIONARY:
+					for sk in JobCatalog.STAT_KEYS:
+						u.growth_accum[sk] = int(gacc.get(sk, 0))
+
+				u.mastered_jobs.clear()
+				for mj in ed.get("mastered_jobs", []):
+					u.mastered_jobs.append(str(mj))
 
 				var jl: Variant = ed.get("job_levels", {})
 				if typeof(jl) == TYPE_DICTIONARY:
@@ -1219,4 +1405,5 @@ func load_from_disk() -> bool:
 					if m != null:
 						u.masteries.append(m)
 				break
+	sync_total_bp()
 	return true

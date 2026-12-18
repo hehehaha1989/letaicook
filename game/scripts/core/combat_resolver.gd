@@ -173,6 +173,8 @@ static func _execute_single_strike(
 	rng: RandomNumberGenerator,
 	lifesteal_pct: float = 0.0
 ) -> Dictionary:
+	var hp_before: int = target.hp
+	var sh_before: int = target.shield
 	var hit_roll: int = rng.randi_range(1, 100)
 	var did_hit: bool = hit_roll <= hit
 	var did_crit: bool = false
@@ -191,11 +193,16 @@ static func _execute_single_strike(
 	return {
 		"attacker": striker,
 		"defender": target,
+		"kind": "damage",
 		"hit": did_hit,
 		"crit": did_crit,
 		"damage": actual_dmg,
 		"healed_self": healed_self,
+		"attacker_hp_after": striker.hp,
+		"target_hp_before": hp_before,
 		"target_hp_after": target.hp,
+		"target_shield_before": sh_before,
+		"target_shield_after": target.shield,
 	}
 
 
@@ -607,3 +614,37 @@ static func resolve_consumable(
 		"refreshed_attacker": false,
 		"refresh_mastery_name": "",
 	}
+
+
+static func get_unit_threat_tiles(unit: UnitState, all_units: Array[UnitState], grid_map: GridMapData) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	if unit == null or not unit.is_alive():
+		return result
+	var reach: Dictionary = grid_map.get_reachable_tiles(unit, all_units)
+	var min_r: int = unit.data.get_eff_min_range()
+	var max_r: int = unit.data.get_eff_max_range()
+	var seen: Dictionary = {}
+	for pos_key in reach.keys():
+		var origin: Vector2i = pos_key
+		for dy in range(-max_r, max_r + 1):
+			for dx in range(-max_r, max_r + 1):
+				var dist: int = absi(dx) + absi(dy)
+				if dist < min_r or dist > max_r:
+					continue
+				var tp := Vector2i(origin.x + dx, origin.y + dy)
+				if grid_map.in_bounds(tp) and grid_map.get_terrain(tp) != GridMapData.Terrain.TERRAIN_WALL:
+					if not seen.has(tp):
+						seen[tp] = true
+						result.append(tp)
+	return result
+
+
+static func compute_enemy_danger_tiles(all_units: Array[UnitState], grid_map: GridMapData) -> Dictionary:
+	# Maps Vector2i -> count of enemies that can threaten this tile
+	var danger: Dictionary = {}
+	for u in all_units:
+		if not u.is_alive() or u.is_ally():
+			continue
+		for tp in get_unit_threat_tiles(u, all_units, grid_map):
+			danger[tp] = int(danger.get(tp, 0)) + 1
+	return danger

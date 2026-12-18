@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+
+  <defs>
+    <radialGradient id="bg" cx="0.5" cy="0.4" r="0.55">
+      <stop offset="0%" stop-color="#FFFDF9"/>
+      <stop offset="100%" stop-color="#FFF0F1"/>
+    </radialGradient>
+  </defs>
+  <rect width="256" height="256" rx="36" fill="#FFFDF9"/>
+  <circle cx="128" cy="128" r="114" fill="url(#bg)" stroke="#EE7E8A" stroke-width="9"/>
+  <circle cx="128" cy="128" r="102" fill="none" stroke="#E8D8BE" stroke-width="3"/>
+  
+  <path d="M 88 158 L 88 106 Q 88 68 134 68 Q 178 68 178 110 Q 178 146 154 158 Z" fill="#F26B7A" stroke="#4D4442" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M 76 122 Q 66 102 86 98 L 106 112 L 102 140 Q 80 140 76 122 Z" fill="#FF8C98" stroke="#4D4442" stroke-width="5" stroke-linejoin="round"/>
+  <rect x="92" y="156" width="66" height="32" rx="8" fill="#FFF8EE" stroke="#4D4442" stroke-width="5"/>
+  <line x1="108" y1="172" x2="142" y2="172" stroke="#F26B7A" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 118 86 Q 146 84 158 102" fill="none" stroke="#FFE1E5" stroke-width="6" stroke-linecap="round"/>
+  <polygon points="186,66 190,76 200,80 190,84 186,94 182,84 172,80 182,76" fill="#F8CA62"/>
+
+
+</svg>

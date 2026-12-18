@@ -3,50 +3,98 @@ extends SceneTree
 
 func _init() -> void:
 	var ok: bool = true
+	var scenes: Array[String] = [
+		"res://scenes/hub.tscn",
+		"res://scenes/character_page.tscn",
+		"res://scenes/class_hall.tscn",
+		"res://scenes/dungeon.tscn",
+		"res://scenes/battle.tscn",
+	]
 
-	var hub_packed: PackedScene = load("res://scenes/hub.tscn") as PackedScene
-	if hub_packed == null:
-		print("FAIL: Cannot load hub.tscn")
-		quit(1)
-		return
-	var hub_inst: Node = hub_packed.instantiate()
-	root.add_child(hub_inst)
 	await process_frame
-
 	var gs: Node = root.get_node_or_null("/root/GameState")
 	if gs == null:
 		print("FAIL: GameState autoload missing")
 		quit(1)
 		return
-	gs.start_dungeon("dungeon_subway")
 
-	var dng_packed: PackedScene = load("res://scenes/dungeon.tscn") as PackedScene
-	if dng_packed == null:
-		print("FAIL: Cannot load dungeon.tscn")
-		quit(1)
-		return
-	var dng_inst: Node = dng_packed.instantiate()
-	root.add_child(dng_inst)
-	await process_frame
+	var instances: Array[Node] = []
+	var battle_inst: Node = null
+	var dungeon_inst: Node = null
+	for spath in scenes:
+		if spath == "res://scenes/dungeon.tscn":
+			gs.start_dungeon("dungeon_subway")
+		elif spath == "res://scenes/battle.tscn":
+			gs.active_dungeon["pending_encounter_id"] = "sub_enc_1"
+		var packed: PackedScene = load(spath) as PackedScene
+		if packed == null:
+			print("FAIL: Cannot load " + spath)
+			ok = false
+			continue
+		var inst: Node = packed.instantiate()
+		root.add_child(inst)
+		instances.append(inst)
+		if spath == "res://scenes/battle.tscn":
+			battle_inst = inst
+		elif spath == "res://scenes/dungeon.tscn":
+			dungeon_inst = inst
+		await process_frame
 
-	gs.active_dungeon["pending_encounter_id"] = "sub_enc_1"
-	var bat_packed: PackedScene = load("res://scenes/battle.tscn") as PackedScene
-	if bat_packed == null:
-		print("FAIL: Cannot load battle.tscn")
-		quit(1)
-		return
-	var bat_inst: Node = bat_packed.instantiate()
-	root.add_child(bat_inst)
-	await process_frame
+	# Verify Dungeon RANDOM_EVENT ("奇") modal builds cleanly
+	if dungeon_inst != null:
+		dungeon_inst._pending_event_id = "vending_machine"
+		dungeon_inst._open_modal(dungeon_inst.DungeonModal.RANDOM_EVENT)
+		await process_frame
+		if dungeon_inst._modal_body.get_child_count() < 2:
+			print("FAIL: Dungeon RANDOM_EVENT modal body empty")
+			ok = false
+
+	# Verify Battle Rewind restores position, HP, has_acted & consumables
+	if battle_inst != null and battle_inst.units.size() >= 4:
+		var u0: UnitState = battle_inst.units[0]
+		var orig_pos: Vector2i = u0.grid_pos
+		var orig_hp: int = u0.hp
+		var orig_mp: int = u0.mp
+		battle_inst._push_rewind_snapshot("smoke_test_snap")
+		u0.grid_pos = Vector2i(orig_pos.x + 1, orig_pos.y)
+		u0.hp = maxi(1, orig_hp - 5)
+		u0.has_acted = true
+		battle_inst._on_rewind_pressed()
+		if u0.grid_pos != orig_pos or u0.hp != orig_hp or u0.mp != orig_mp or u0.has_acted:
+			print("FAIL: Battle rewind did not restore unit state")
+			ok = false
+
+	# Verify Multi-hit (x2) stops immediately when Hit 1 kills the defender
+	var m_map: GridMapData = RosterFactory.create_demo_map()
+	var atk_d: UnitData = RosterFactory.create_demo_units()[0].data.duplicate(true)
+	atk_d.atk = 50
+	atk_d.spd = 30
+	atk_d.skl = 40
+	var def_d: UnitData = RosterFactory.create_demo_units()[3].data.duplicate(true)
+	def_d.max_hp = 10
+	def_d.def = 0
+	def_d.spd = 1
+	var atk_u := UnitState.new(atk_d, Vector2i(1, 1))
+	var def_u := UnitState.new(def_d, Vector2i(2, 1))
+	var test_rng := RandomNumberGenerator.new()
+	test_rng.seed = 42
+	var fc_kill: Dictionary = CombatResolver.compute_forecast(atk_u, def_u, m_map)
+	if not bool(fc_kill["attacker_double"]):
+		print("FAIL: Expected x2 forecast for speed-dominant attacker")
+		ok = false
+	var res_kill: Dictionary = CombatResolver.resolve_combat(atk_u, def_u, m_map, test_rng)
+	if (res_kill["steps"] as Array).size() != 1:
+		print("FAIL: Expected multi-hit to stop after Hit 1 lethal, got %d steps" % (res_kill["steps"] as Array).size())
+		ok = false
 
 	gs.reset_to_defaults(true)
-	hub_inst.queue_free()
-	dng_inst.queue_free()
-	bat_inst.queue_free()
+	for inst in instances:
+		inst.queue_free()
 	await process_frame
 
 	if ok:
 		print("SCENE_SMOKE_TESTS_PASSED")
 		quit(0)
 	else:
+		print("SCENE_SMOKE_TESTS_FAILED")
 		quit(1)

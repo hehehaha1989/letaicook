@@ -52,6 +52,29 @@ func _init() -> void:
 	ok = _assert(gs.equipment_inventory.has("carbon_katana"), "Unequipped katana must return to equipment_inventory") and ok
 	ok = _assert(linche.visited_jobs.has("paramedic") and linche.get_job_level("paramedic") == 1, "Paramedic JLv should initialize to 1") and ok
 
+	# 1b. Generic job character differentiation & growth rates!
+	var k_para_prev: Dictionary = kyle.get_stats_preview_for_job("paramedic")
+	var l_para_prev: Dictionary = linche.get_stats_preview_for_job("paramedic")
+	var s_para_prev: Dictionary = suwan.get_stats_preview_for_job("paramedic")
+	ok = _assert(int(k_para_prev["def"]) > int(s_para_prev["def"]), "Kyle as Paramedic must have higher DEF than Suwan as Paramedic") and ok
+	ok = _assert(int(s_para_prev["mp"]) > int(k_para_prev["mp"]), "Suwan as Paramedic must have higher MP than Kyle as Paramedic") and ok
+	ok = _assert(int(l_para_prev["avo_bonus"]) > int(k_para_prev["avo_bonus"]), "Linche as Paramedic must have higher AVO affinity than Kyle") and ok
+	var k_g: Dictionary = kyle.get_effective_growth_rates("paramedic")
+	var l_g: Dictionary = linche.get_effective_growth_rates("paramedic")
+	var s_g: Dictionary = suwan.get_effective_growth_rates("paramedic")
+	ok = _assert(int(k_g["def"]) > int(l_g["def"]) and int(l_g["spd"]) > int(k_g["spd"]) and int(s_g["skl"]) > int(k_g["skl"]), "Personal growth rates must distinguish characters even on same generic job") and ok
+
+	# JLv.4 Master Seal test
+	var def_pre_master: int = kyle.def
+	kyle.add_job_exp(250) # JLv 1 -> 4
+	ok = _assert(kyle.get_job_level("riot_guard") >= 4 and kyle.mastered_jobs.has("riot_guard"), "Kyle should reach JLv.4 and master riot_guard") and ok
+	ok = _assert(kyle.def >= def_pre_master + 5, "Mastering riot_guard grants JLv growth + permanent master bonus") and ok
+
+	# Enemy danger zone calculation test
+	var demo_enc = DungeonCatalogScript.build_encounter("sub_enc_1")
+	var danger_map: Dictionary = CombatResolverScript.compute_enemy_danger_tiles(demo_enc["enemies"], demo_enc["map"])
+	ok = _assert(danger_map.size() > 10, "Enemy danger tiles computation should return threat tiles") and ok
+
 	# 2. DP learning & cross-job inheritance + high-DP slot expansion
 	linche.dp = 300
 	ok = _assert(gs.learn_skill_with_dp(linche, "first_aid"), "Linche learns Paramedic's first_aid for 20 DP") and ok
@@ -157,10 +180,10 @@ func _init() -> void:
 	ok = _assert(gs.buy_from_dungeon_merchant("5,7", 0), "Buying from dungeon merchant should succeed") and ok
 	ok = _assert(gs.credits == c_pre_buy - first_price, "Merchant deducts discounted price") and ok
 
-	# Recon Terminal: reveals all tiles + grants BP & Job EXP
-	var bp_pre_term: int = gs.bp
+	# Recon Terminal: reveals all tiles + grants per-character BP & Job EXP
+	var bp_pre_term: int = kyle.bp
 	var term_res: Dictionary = gs.activate_dungeon_recon_terminal("9,3")
-	ok = _assert(int(term_res.get("bp_gained", 0)) == 10 and gs.bp == bp_pre_term + 10, "Recon terminal grants +10 BP") and ok
+	ok = _assert(int(term_res.get("bp_gained", 0)) == 25 and kyle.bp == bp_pre_term + 25, "Recon terminal grants +25 BP to each character") and ok
 	var sub_def: Dictionary = DungeonCatalogScript.get_dungeon_def("dungeon_subway")
 	ok = _assert(gs.active_dungeon["revealed_tiles"].size() == DungeonCatalogScript.get_all_tile_keys(sub_def).size(), "Recon terminal reveals all map tiles") and ok
 
@@ -174,11 +197,11 @@ func _init() -> void:
 	gs.active_dungeon["pending_encounter_tile"] = "11,7"
 	gs.active_dungeon["pending_is_boss"] = true
 
-	var bp_pre_defeat: int = gs.bp
+	var bp_pre_defeat: int = kyle.bp
 	var lose_res: Dictionary = gs.record_battle_defeat(boss_enc)
-	ok = _assert(int(lose_res["bp_gained"]) == 22 and gs.bp == bp_pre_defeat + 22, "Boss defeat grants +22 BP") and ok
+	ok = _assert(int(lose_res["bp_gained"]) == 45 and kyle.bp == bp_pre_defeat + 45, "Boss defeat grants +45 BP per character") and ok
 	ok = _assert(gs.restore_dungeon_checkpoint(), "Restoring checkpoint should succeed") and ok
-	ok = _assert(gs.bp == bp_pre_defeat + 22, "Restoring checkpoint MUST preserve BP earned from defeat") and ok
+	ok = _assert(kyle.bp == bp_pre_defeat + 45, "Restoring checkpoint MUST preserve personal BP earned from defeat") and ok
 
 	# Simulate Boss victory -> unique drop added + dungeon marked completed
 	gs.active_dungeon["pending_encounter_id"] = "sub_boss"
@@ -187,13 +210,14 @@ func _init() -> void:
 	var win_res: Dictionary = gs.record_dungeon_battle_victory([k_st], boss_enc)
 	ok = _assert(gs.equipment_inventory.has("boss_tyrant_gauntlet"), "Subway boss must drop boss_tyrant_gauntlet") and ok
 	ok = _assert(gs.completed_dungeon_ids.has("dungeon_subway"), "Completed dungeon should be recorded") and ok
-	ok = _assert(int(win_res["bp_gained"]) == 45, "Boss win grants 45 BP") and ok
+	ok = _assert(int(win_res["bp_gained"]) == 90, "Boss win grants 90 BP per character") and ok
 
-	# JSON Save & Reload verification
+	# JSON Save & Reload verification (Save Version 3)
 	gs.save_to_disk()
 	var gs2 = GameStateScript.new()
-	ok = _assert(gs2.load_from_disk(), "Loading saved v2 JSON must succeed") and ok
-	ok = _assert(gs2.bp == gs.bp and gs2.credits == gs.credits, "Reloaded BP and Credits must match") and ok
+	ok = _assert(gs2.load_from_disk(), "Loading saved v3 JSON must succeed") and ok
+	ok = _assert(gs2.roster[0].bp == gs.roster[0].bp and gs2.credits == gs.credits, "Reloaded personal BP and Credits must match") and ok
+	ok = _assert(gs2.roster[0].mastered_jobs.has("riot_guard"), "Reloaded mastered_jobs must persist") and ok
 	ok = _assert(gs2.equipment_inventory.has("boss_tyrant_gauntlet"), "Reloaded inventory must keep unique Boss drop") and ok
 	ok = _assert(gs2.roster[1].learned_skill_ids.has("first_aid"), "Reloaded Linche must retain cross-job learned skill") and ok
 	ok = _assert(gs2.has_discovered_event_choice("vending_machine", "coins"), "Reloaded save must remember discovered event choice") and ok

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+
+  <defs>
+    <radialGradient id="bg" cx="0.5" cy="0.4" r="0.55">
+      <stop offset="0%" stop-color="#FFFDF9"/>
+      <stop offset="100%" stop-color="#FFF0F4"/>
+    </radialGradient>
+  </defs>
+  <rect width="256" height="256" rx="36" fill="#FFFDF9"/>
+  <circle cx="128" cy="128" r="114" fill="url(#bg)" stroke="#F296AE" stroke-width="9"/>
+  <circle cx="128" cy="128" r="102" fill="none" stroke="#E8D8BE" stroke-width="3"/>
+  
+  <path d="M 66 146 L 82 90 Q 128 74 174 90 L 190 146 Q 128 162 66 146 Z" fill="#FFFFFF" stroke="#4D4442" stroke-width="5" stroke-linejoin="round"/>
+  <rect x="118" y="96" width="20" height="44" rx="4" fill="#F27994"/>
+  <rect x="106" y="108" width="44" height="20" rx="4" fill="#F27994"/>
+  <path d="M 96 172 Q 128 202 160 172" fill="none" stroke="#6EC9A4" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="96" cy="172" r="7" fill="#6EC9A4" stroke="#4D4442" stroke-width="3"/>
+  <circle cx="160" cy="172" r="7" fill="#6EC9A4" stroke="#4D4442" stroke-width="3"/>
+  <circle cx="76" cy="76" r="5" fill="#F8CA62"/><circle cx="182" cy="76" r="4" fill="#F296AE"/>
+
+
+</svg>
