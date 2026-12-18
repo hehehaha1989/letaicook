@@ -513,7 +513,7 @@ func _rebuild_modal_content(gs: Node) -> void:
 			b_head.add_child(UITheme.make_label("%s · %s" % [u.unit_name, u.get_job_display_title()], 16, UITheme.TEXT_PRIMARY))
 			b_head.add_child(UITheme.make_badge("可用个人 BP: %d" % u.bp, UITheme.EMERALD, 13))
 			b_head.add_child(UITheme.make_badge("当前通胀度: %d 次" % u.bp_upgrades_count, UITheme.GOLD, 12))
-			bp_info.add_child(UITheme.make_label("每位伙伴拥有独立 BP 钱包与独立通胀计数：强化 %s 绝不会抬高其他同伴的强化消耗！" % u.unit_name, 12, UITheme.TEXT_SECONDARY, true))
+			bp_info.add_child(UITheme.make_label("单次强化效果：HP/MP 每次永久 +3，ATK/DEF/SPD/SKL 每次永久 +1。每位伙伴拥有独立 BP 钱包与独立通胀计数，强化 %s 绝不会抬高其他同伴的强化消耗！" % u.unit_name, 12, UITheme.TEXT_SECONDARY, true))
 
 			var grid := GridContainer.new()
 			grid.columns = 2
@@ -522,17 +522,21 @@ func _rebuild_modal_content(gs: Node) -> void:
 			_modal_body.add_child(grid)
 
 			var bp_opts: Array[Dictionary] = [
-				{"key": "hp", "title": "有氧体能", "gain": "基础 HP +3", "cur": u.get_eff_max_hp(), "max": 65.0, "col": UITheme.EMERALD},
-				{"key": "mp", "title": "专注冥想", "gain": "基础 MP +3", "cur": u.get_eff_max_mp(), "max": 45.0, "col": UITheme.CYAN},
-				{"key": "atk", "title": "力量器械", "gain": "基础 ATK +1", "cur": u.get_eff_atk(), "max": 30.0, "col": UITheme.CRIMSON},
-				{"key": "def", "title": "核心抗击", "gain": "基础 DEF +1", "cur": u.get_eff_def(), "max": 22.0, "col": Color(0.24, 0.56, 0.88)},
-				{"key": "spd", "title": "敏捷折返", "gain": "基础 SPD +1", "cur": u.get_eff_spd(), "max": 26.0, "col": UITheme.GOLD},
-				{"key": "skl", "title": "精准反应", "gain": "基础 SKL +1", "cur": u.get_eff_skl(), "max": 28.0, "col": UITheme.VIOLET},
+				{"key": "hp", "stat": "HP", "title": "有氧体能", "cur": u.get_eff_max_hp(), "max": 65.0, "col": UITheme.EMERALD},
+				{"key": "mp", "stat": "MP", "title": "专注冥想", "cur": u.get_eff_max_mp(), "max": 45.0, "col": UITheme.CYAN},
+				{"key": "atk", "stat": "ATK", "title": "力量器械", "cur": u.get_eff_atk(), "max": 30.0, "col": UITheme.CRIMSON},
+				{"key": "def", "stat": "DEF", "title": "核心抗击", "cur": u.get_eff_def(), "max": 22.0, "col": Color(0.24, 0.56, 0.88)},
+				{"key": "spd", "stat": "SPD", "title": "敏捷折返", "cur": u.get_eff_spd(), "max": 26.0, "col": UITheme.GOLD},
+				{"key": "skl", "stat": "SKL", "title": "精准反应", "cur": u.get_eff_skl(), "max": 28.0, "col": UITheme.VIOLET},
 			]
 			for opt in bp_opts:
 				var k: String = str(opt["key"])
+				var stat_lbl: String = str(opt["stat"])
+				var gain: int = gs.get_bp_training_gain(k)
+				var cur_val: int = int(opt["cur"])
 				var cost: int = gs.get_bp_training_cost(u, k)
 				var slv: int = u.get_bp_stat_level(k)
+				var total_gained: int = slv * gain
 				var col: Color = opt["col"]
 				var can_buy: bool = u.bp >= cost
 
@@ -548,15 +552,17 @@ func _rebuild_modal_content(gs: Node) -> void:
 				var sr := HBoxContainer.new()
 				sr.add_theme_constant_override("separation", 6)
 				sv.add_child(sr)
-				var tl := UITheme.make_label("%s (%s)" % [str(opt["title"]), str(opt["gain"])], 14, UITheme.TEXT_PRIMARY)
+				var tl := UITheme.make_label("%s · %s" % [str(opt["title"]), stat_lbl], 14, UITheme.TEXT_PRIMARY)
 				tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				sr.add_child(tl)
-				sr.add_child(UITheme.make_badge("已练 +%d" % slv, col, 11))
+				sr.add_child(UITheme.make_badge("每次 %s +%d" % [stat_lbl, gain], col, 11))
+				var hist_txt: String = "已练 %d次 (累计+%d)" % [slv, total_gained] if slv > 0 else "未强化"
+				sr.add_child(UITheme.make_badge(hist_txt, UITheme.TEXT_SECONDARY, 11))
 
-				sv.add_child(UITheme.make_stat_row("当前值", "%d" % int(opt["cur"]), clampf(float(opt["cur"]) / float(opt["max"]), 0.06, 1.0), col, "", col, 46))
+				sv.add_child(UITheme.make_stat_row("强化预览", "%d→%d" % [cur_val, cur_val + gain], clampf(float(cur_val) / float(opt["max"]), 0.06, 1.0), col, "+%d" % gain, col, 58, 56, 32))
 
 				var b := Button.new()
-				b.text = "✦ 消耗 %d BP 永久强化" % cost
+				b.text = "✦ 消耗 %d BP · 永久 %s +%d" % [cost, stat_lbl, gain]
 				b.disabled = not can_buy
 				UITheme.style_button(b, col, can_buy, 13, 10, 6)
 				b.pressed.connect(func() -> void:

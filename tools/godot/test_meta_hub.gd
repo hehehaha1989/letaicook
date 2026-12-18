@@ -35,7 +35,7 @@ func _init() -> void:
 	# 2. GameState defaults (Credits, Per-Character BP, Roster, DP, Starter Consumables)
 	var gs = GameStateScript.new()
 	gs.reset_to_defaults(true)
-	ok = _assert(gs.credits == 220, "Default credits should be 220") and ok
+	ok = _assert(gs.credits == 800, "Default credits should be 800") and ok
 	ok = _assert(gs.roster.size() == 3, "Default roster should have 3 allies") and ok
 	ok = _assert(gs.roster[0].bp == 50 and gs.roster[1].bp == 50 and gs.roster[2].bp == 50, "Each character starts with 50 personal BP") and ok
 	ok = _assert(gs.bp == 150, "Total synced BP should be 150") and ok
@@ -45,15 +45,27 @@ func _init() -> void:
 	var linche = gs.roster[1]
 	var suwan = gs.roster[2]
 
-	# 3. Buy item & equip
-	var bought_eq: bool = gs.buy_item("heavy_tonfa")
-	ok = _assert(not bought_eq, "heavy_tonfa costs 260, cannot buy with 220 credits") and ok
-	ok = _assert(gs.buy_item("energy_drink"), "Buying energy_drink (45) should succeed") and ok
-	ok = _assert(gs.credits == 175 and gs.get_consumable_count("energy_drink") == 4, "Energy drink count should be 4") and ok
-	ok = _assert(gs.buy_item("focus_chip"), "Buying focus_chip (130) should succeed") and ok
-	ok = _assert(gs.equip_item(kyle, "focus_chip"), "Equipping focus_chip on Kyle should succeed") and ok
+	# 3. Initial credits affordability: 1 full RARE loadout (260+270+260=790 <= 800) or 3-unit basic gear
+	ok = _assert(gs.buy_item("heavy_tonfa"), "heavy_tonfa (260) should be affordable with 800 starting credits") and ok
+	ok = _assert(gs.buy_item("riot_exosuit"), "riot_exosuit (270) should be affordable in 1-unit fine loadout") and ok
+	ok = _assert(gs.buy_item("sprint_boots"), "sprint_boots (260) should complete 1-unit full RARE set within 800 credits") and ok
+	ok = _assert(gs.credits == 10, "Remaining credits after 260+270+260 should be 10") and ok
+	ok = _assert(not gs.buy_item("energy_drink"), "Cannot buy energy_drink (45) with only 10 credits") and ok
+	ok = _assert(gs.equip_item(kyle, "heavy_tonfa"), "Equipping heavy_tonfa on Kyle should succeed") and ok
+	ok = _assert(gs.equip_item(kyle, "riot_exosuit"), "Equipping riot_exosuit on Kyle should succeed") and ok
+	ok = _assert(gs.equip_item(kyle, "sprint_boots"), "Equipping sprint_boots on Kyle should succeed") and ok
 
-	# 4. Per-Character BP Dojo & Independent Per-Character Inflation
+	# Also verify 3-unit basic gear bundle fits cleanly within 800 credits on a fresh state
+	var gs_basic = GameStateScript.new()
+	gs_basic.reset_to_defaults(false)
+	var basic_ok: bool = gs_basic.buy_item("kevlar_vest") and gs_basic.buy_item("kevlar_vest") \
+		and gs_basic.buy_item("focus_chip") and gs_basic.buy_item("focus_chip") and gs_basic.buy_item("battery_pack")
+	ok = _assert(basic_ok and gs_basic.credits == 170, "800 starting credits must equip all 3 units with missing basic armor & accessories (630) with buffer left") and ok
+	gs_basic.free()
+
+	# 4. Per-Character BP Dojo & Independent Per-Character Inflation + Explicit Gain Helper
+	ok = _assert(gs.get_bp_training_gain("hp") == 3 and gs.get_bp_training_gain("mp") == 3, "HP/MP BP gain should be +3 per click") and ok
+	ok = _assert(gs.get_bp_training_gain("atk") == 1 and gs.get_bp_training_gain("def") == 1 and gs.get_bp_training_gain("spd") == 1 and gs.get_bp_training_gain("skl") == 1, "ATK/DEF/SPD/SKL BP gain should be +1 per click") and ok
 	var hp_before: int = kyle.max_hp
 	ok = _assert(gs.get_bp_training_cost(kyle, "hp") == 15, "Initial BP cost should be 15") and ok
 	ok = _assert(gs.train_unit_with_bp(kyle, "hp"), "Kyle 1st BP training HP should succeed") and ok
@@ -66,17 +78,19 @@ func _init() -> void:
 
 	var lv_before: int = kyle.level
 	var dp_before: int = kyle.dp
-	ok = _assert(gs.drill_unit_with_credits(kyle) == false, "Cannot drill with 45 credits (<60)") and ok
+	ok = _assert(gs.drill_unit_with_credits(kyle) == false, "Cannot drill with 10 credits (<60)") and ok
 
 	# 5. Part-time job -> +100 credits, +20 EXP, +20 Job EXP, DP gain, advances time
 	var job_res: Dictionary = gs.do_part_time_job("convenience_store", kyle)
-	ok = _assert(int(job_res["credits_gained"]) == 100 and gs.credits == 145, "Convenience store job should grant +100 credits") and ok
+	ok = _assert(int(job_res["credits_gained"]) == 100 and gs.credits == 110, "Convenience store job should grant +100 credits") and ok
 	ok = _assert(kyle.exp == 20 and kyle.get_job_exp("riot_guard") == 20, "Kyle should gain 20 EXP & 20 Job EXP") and ok
 	ok = _assert(kyle.dp > dp_before, "Kyle should earn DP from EXP/JobEXP") and ok
 	ok = _assert(gs.time_slot == 1, "Time slot should advance to 1 (黄昏)") and ok
 
-	ok = _assert(gs.drill_unit_with_credits(kyle), "Drill with 145 credits should succeed") and ok
-	ok = _assert(gs.time_slot == 2 and gs.credits == 85, "Drill advances time slot and deducts 60 credits") and ok
+	ok = _assert(gs.buy_item("energy_drink"), "Buying energy_drink (45) with 110 credits should succeed") and ok
+	ok = _assert(gs.credits == 65 and gs.get_consumable_count("energy_drink") == 4, "Energy drink count should be 4 and credits 65") and ok
+	ok = _assert(gs.drill_unit_with_credits(kyle), "Drill with 65 credits should succeed") and ok
+	ok = _assert(gs.time_slot == 2 and gs.credits == 5, "Drill advances time slot and deducts 60 credits") and ok
 
 	# 6. Dungeon victory & defeat generous per-character BP rewards
 	var enc = DungeonCatalogScript.build_encounter("sub_enc_1")

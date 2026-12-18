@@ -403,7 +403,9 @@ func _build_job_detail(gs: Node, u: UnitData) -> void:
 	_detail_vbox.add_child(cmp_hbox)
 
 	var cur_stats: Dictionary = u.get_stats_preview_for_job(u.job_key)
-	var next_stats: Dictionary = u.get_stats_preview_for_job(jd.id)
+	var switch_weapon_plan: Dictionary = gs.get_weapon_after_job_switch(u, jd.id)
+	var next_weapon_override: String = str(switch_weapon_plan.get("weapon_id", "")) if not is_cur else ""
+	var next_stats: Dictionary = u.get_stats_preview_for_job(jd.id, next_weapon_override)
 	var cur_growth: Dictionary = u.get_effective_growth_rates(u.job_key)
 	var next_growth: Dictionary = u.get_effective_growth_rates(jd.id)
 
@@ -646,14 +648,27 @@ func _build_job_detail(gs: Node, u: UnitData) -> void:
 			arr.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			roadmap_hbox.add_child(arr)
 
-	# 4. Bottom Action Bar (Change Class CTA + Weapon Warning)
+	# 4. Bottom Action Bar (Change Class CTA + Weapon Plan Hint)
 	var warn_text: String = "转职保留全部已学技能、职业等级与精通加成。"
 	var warn_col: Color = UITheme.TEXT_SECONDARY
-	if not is_cur and u.weapon_id != "":
-		var cur_w: ItemData = ItemCatalog.get_item(u.weapon_id)
-		if cur_w != null and cur_w.weapon_category != jd.weapon_category:
-			warn_text = "注意：当前武器【%s】与目标职业(%s)不符，转职后将自动安全退回仓库。" % [cur_w.display_name, JobData.category_label(jd.weapon_category)]
-			warn_col = UITheme.AMBER
+	if not is_cur:
+		var plan_src: String = str(switch_weapon_plan.get("source", "keep"))
+		var plan_wid: String = str(switch_weapon_plan.get("weapon_id", ""))
+		var plan_ret_id: String = str(switch_weapon_plan.get("returned_weapon_id", ""))
+		var plan_w: ItemData = ItemCatalog.get_item(plan_wid) if plan_wid != "" else null
+		var plan_ret_w: ItemData = ItemCatalog.get_item(plan_ret_id) if plan_ret_id != "" else null
+		if plan_src == "starter" and plan_w != null:
+			if plan_ret_w != null:
+				warn_text = "提示：原武器【%s】将安全退回仓库；因暂无%s，转职将免费补发并装备【%s】。" % [plan_ret_w.display_name, JobData.category_label(jd.weapon_category), plan_w.display_name]
+			else:
+				warn_text = "提示：因当前无适配%s，转职将免费补发并装备基础武器【%s】。" % [JobData.category_label(jd.weapon_category), plan_w.display_name]
+			warn_col = UITheme.EMERALD.darkened(0.15)
+		elif plan_src == "inventory" and plan_w != null:
+			if plan_ret_w != null:
+				warn_text = "提示：原武器【%s】将退回仓库，并自动换上仓库适配武器【%s】。" % [plan_ret_w.display_name, plan_w.display_name]
+			else:
+				warn_text = "提示：转职后将自动从仓库装备适配武器【%s】。" % plan_w.display_name
+			warn_col = UITheme.CYAN.darkened(0.15)
 
 	var warn_lbl := UITheme.make_label(warn_text, 13, warn_col, true)
 	warn_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL

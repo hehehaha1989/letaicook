@@ -4,10 +4,19 @@ extends Node
 const SAVE_VERSION: int = 3
 const SAVE_PATH: String = "user://project_vigil_save.json"
 const TIME_LABELS: Array[String] = ["白天", "黄昏", "夜晚"]
+const INITIAL_CREDITS: int = 800
+const BP_TRAINING_GAINS: Dictionary = {
+	"hp": 3,
+	"mp": 3,
+	"atk": 1,
+	"def": 1,
+	"spd": 1,
+	"skl": 1,
+}
 
 var day: int = 1
 var time_slot: int = 0
-var credits: int = 200
+var credits: int = INITIAL_CREDITS
 var bp: int = 150
 var selected_hub_unit_idx: int = 0
 
@@ -242,7 +251,7 @@ func _build_default_unit(
 func reset_to_defaults(delete_save: bool = false) -> void:
 	day = 1
 	time_slot = 0
-	credits = 220
+	credits = INITIAL_CREDITS
 	bp = 150
 	selected_hub_unit_idx = 0
 	consumables = {
@@ -285,6 +294,44 @@ func reset_to_defaults(delete_save: bool = false) -> void:
 # Jobs, DP Learning, Cross-Job Skill/Mastery Equip & Slot Expansion
 # ==============================================================================
 
+func find_best_compatible_weapon_in_inventory(weapon_category: int) -> String:
+	var best_id: String = ""
+	var best_score: int = -1
+	for eq_id in equipment_inventory:
+		var it: ItemData = ItemCatalog.get_item(eq_id)
+		if it == null or it.item_type != ItemData.ItemType.WEAPON:
+			continue
+		if it.weapon_category != weapon_category:
+			continue
+		var score: int = it.rarity * 10000 + it.price * 10 + it.atk_bonus
+		if score > best_score:
+			best_score = score
+			best_id = eq_id
+	return best_id
+
+
+func get_weapon_after_job_switch(unit: UnitData, target_job_key: String) -> Dictionary:
+	if unit == null:
+		return {"weapon_id": "", "source": "none", "returned_weapon_id": ""}
+	var jd: JobData = JobCatalog.get_job(target_job_key)
+	if jd == null:
+		return {"weapon_id": unit.weapon_id, "source": "keep", "returned_weapon_id": ""}
+
+	var returned_id: String = ""
+	if unit.weapon_id != "":
+		var cur_w: ItemData = ItemCatalog.get_item(unit.weapon_id)
+		if cur_w != null and cur_w.weapon_category == jd.weapon_category:
+			return {"weapon_id": unit.weapon_id, "source": "keep", "returned_weapon_id": ""}
+		returned_id = unit.weapon_id
+
+	var inv_w_id: String = find_best_compatible_weapon_in_inventory(jd.weapon_category)
+	if inv_w_id != "":
+		return {"weapon_id": inv_w_id, "source": "inventory", "returned_weapon_id": returned_id}
+
+	var starter_id: String = ItemCatalog.get_basic_weapon_id(jd.weapon_category)
+	return {"weapon_id": starter_id, "source": "starter", "returned_weapon_id": returned_id}
+
+
 func switch_unit_job(unit: UnitData, new_job_key: String) -> bool:
 	if unit == null or not JobCatalog.can_unit_use_job(unit.id, new_job_key):
 		return false
@@ -294,12 +341,25 @@ func switch_unit_job(unit: UnitData, new_job_key: String) -> bool:
 	if jd == null:
 		return false
 
+	var plan: Dictionary = get_weapon_after_job_switch(unit, new_job_key)
+	var returned_id: String = str(plan.get("returned_weapon_id", ""))
+	var next_weapon_id: String = str(plan.get("weapon_id", ""))
+	var weapon_source: String = str(plan.get("source", "keep"))
+
 	# Return incompatible weapon cleanly to inventory
-	if unit.weapon_id != "":
-		var cur_w: ItemData = ItemCatalog.get_item(unit.weapon_id)
-		if cur_w != null and cur_w.weapon_category != jd.weapon_category:
-			equipment_inventory.append(unit.weapon_id)
-			unit.weapon_id = ""
+	if returned_id != "":
+		equipment_inventory.append(returned_id)
+		unit.weapon_id = ""
+
+	# Ensure the character is never left empty-handed after job change:
+	# prefer an existing compatible weapon from inventory; otherwise issue this class's basic weapon.
+	if weapon_source == "inventory" and next_weapon_id != "":
+		var inv_idx: int = equipment_inventory.find(next_weapon_id)
+		if inv_idx != -1:
+			equipment_inventory.remove_at(inv_idx)
+			unit.weapon_id = next_weapon_id
+	elif weapon_source == "starter" and next_weapon_id != "":
+		unit.weapon_id = next_weapon_id
 
 	unit.job_key = jd.id
 	unit.job_name = jd.display_name
@@ -313,7 +373,20 @@ func switch_unit_job(unit: UnitData, new_job_key: String) -> bool:
 	if not unit.job_exps.has(jd.id):
 		unit.job_exps[jd.id] = 0
 
-	last_notice = "%s 转职为【%s】！（已研习过的技能可跨职业继承）" % [unit.unit_name, jd.display_name]
+	var eq_w: ItemData = ItemCatalog.get_item(unit.weapon_id) if unit.weapon_id != "" else null
+	var ret_w: ItemData = ItemCatalog.get_item(returned_id) if returned_id != "" else null
+	if weapon_source == "starter" and eq_w != null:
+		if ret_w != null:
+			last_notice = "%s 转职为【%s】！原武器【%s】已退回仓库，并补发装备基础武器【%s】！" % [unit.unit_name, jd.display_name, ret_w.display_name, eq_w.display_name]
+		else:
+			last_notice = "%s 转职为【%s】！因无适配武器，已补发装备基础武器【%s】！" % [unit.unit_name, jd.display_name, eq_w.display_name]
+	elif weapon_source == "inventory" and eq_w != null:
+		if ret_w != null:
+			last_notice = "%s 转职为【%s】！原武器【%s】已退回仓库，并自动换上仓库适配武器【%s】！" % [unit.unit_name, jd.display_name, ret_w.display_name, eq_w.display_name]
+		else:
+			last_notice = "%s 转职为【%s】！已自动换上仓库适配武器【%s】！" % [unit.unit_name, jd.display_name, eq_w.display_name]
+	else:
+		last_notice = "%s 转职为【%s】！（已研习过的技能可跨职业继承）" % [unit.unit_name, jd.display_name]
 	save_to_disk()
 	return true
 
@@ -482,8 +555,15 @@ func get_bp_training_cost(unit: UnitData, stat_type: String = "") -> int:
 	return 15 + unit.bp_upgrades_count * 3 + stat_lv * 3
 
 
+func get_bp_training_gain(stat_type: String) -> int:
+	return int(BP_TRAINING_GAINS.get(stat_type, 0))
+
+
 func train_unit_with_bp(unit: UnitData, stat_type: String) -> bool:
 	if unit == null:
+		return false
+	var gain: int = get_bp_training_gain(stat_type)
+	if gain <= 0:
 		return false
 	var cost: int = get_bp_training_cost(unit, stat_type)
 	if unit.bp < cost:
@@ -491,28 +571,28 @@ func train_unit_with_bp(unit: UnitData, stat_type: String) -> bool:
 	match stat_type:
 		"hp":
 			unit.bp -= cost
-			unit.max_hp += 3
-			last_notice = "%s 消耗 %d 个人BP 永久体魄强化：基础 HP +3" % [unit.unit_name, cost]
+			unit.max_hp += gain
+			last_notice = "%s 消耗 %d 个人BP 永久体魄强化：基础 HP +%d" % [unit.unit_name, cost, gain]
 		"mp":
 			unit.bp -= cost
-			unit.max_mp += 3
-			last_notice = "%s 消耗 %d 个人BP 永久灵能扩容：基础 MP +3" % [unit.unit_name, cost]
+			unit.max_mp += gain
+			last_notice = "%s 消耗 %d 个人BP 永久灵能扩容：基础 MP +%d" % [unit.unit_name, cost, gain]
 		"atk":
 			unit.bp -= cost
-			unit.atk += 1
-			last_notice = "%s 消耗 %d 个人BP 永久火力强化：基础 ATK +1" % [unit.unit_name, cost]
+			unit.atk += gain
+			last_notice = "%s 消耗 %d 个人BP 永久火力强化：基础 ATK +%d" % [unit.unit_name, cost, gain]
 		"def":
 			unit.bp -= cost
-			unit.def += 1
-			last_notice = "%s 消耗 %d 个人BP 永久抗击强化：基础 DEF +1" % [unit.unit_name, cost]
+			unit.def += gain
+			last_notice = "%s 消耗 %d 个人BP 永久抗击强化：基础 DEF +%d" % [unit.unit_name, cost, gain]
 		"spd":
 			unit.bp -= cost
-			unit.spd += 1
-			last_notice = "%s 消耗 %d 个人BP 永久机动强化：基础 SPD +1" % [unit.unit_name, cost]
+			unit.spd += gain
+			last_notice = "%s 消耗 %d 个人BP 永久机动强化：基础 SPD +%d" % [unit.unit_name, cost, gain]
 		"skl":
 			unit.bp -= cost
-			unit.skl += 1
-			last_notice = "%s 消耗 %d 个人BP 永久技巧强化：基础 SKL +1" % [unit.unit_name, cost]
+			unit.skl += gain
+			last_notice = "%s 消耗 %d 个人BP 永久技巧强化：基础 SKL +%d" % [unit.unit_name, cost, gain]
 		_:
 			return false
 	unit.bp_upgrades_count += 1

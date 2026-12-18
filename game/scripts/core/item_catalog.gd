@@ -174,6 +174,17 @@ static func get_item(id: String) -> ItemData:
 	return null
 
 
+static func get_basic_weapon_id(weapon_category: int) -> String:
+	match weapon_category:
+		JobData.WeaponCategory.MELEE:
+			return "baton_std"
+		JobData.WeaponCategory.RANGED:
+			return "tactical_carbine"
+		JobData.WeaponCategory.TACTICAL:
+			return "cyber_deck_v1"
+	return "baton_std"
+
+
 static func get_rarity_tag(rarity: int) -> String:
 	match rarity:
 		ItemData.Rarity.COMMON:

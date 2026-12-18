@@ -45,12 +45,24 @@ func _init() -> void:
 	var linche = gs.roster[1]
 	var suwan = gs.roster[2]
 
-	# 1. Job exclusivity & universal job switching + incompatible weapon return
+	# 1. Job exclusivity & universal job switching + incompatible weapon return + starter weapon auto-grant
 	ok = _assert(not gs.switch_unit_job(linche, "riot_guard"), "Linche cannot switch to Kyle's exclusive job") and ok
 	ok = _assert(gs.switch_unit_job(linche, "paramedic"), "Linche can switch to universal Paramedic") and ok
-	ok = _assert(linche.weapon_id == "", "Incompatible MELEE katana should unequip on switching to TACTICAL Paramedic") and ok
+	ok = _assert(linche.weapon_id == "cyber_deck_v1", "Switching to TACTICAL Paramedic without a tactical weapon must grant basic cyber_deck_v1") and ok
 	ok = _assert(gs.equipment_inventory.has("carbon_katana"), "Unequipped katana must return to equipment_inventory") and ok
 	ok = _assert(linche.visited_jobs.has("paramedic") and linche.get_job_level("paramedic") == 1, "Paramedic JLv should initialize to 1") and ok
+
+	# Verify starter weapon grants for RANGED and MELEE categories as well as empty-handed job switch
+	var gs_w = GameStateScript.new()
+	gs_w.reset_to_defaults(false)
+	var k_w = gs_w.roster[0]
+	var s_w = gs_w.roster[2]
+	ok = _assert(gs_w.switch_unit_job(k_w, "demolitionist"), "Kyle can switch to RANGED Demolitionist") and ok
+	ok = _assert(k_w.weapon_id == "tactical_carbine" and gs_w.equipment_inventory.has("baton_std"), "Switching to RANGED without ranged weapon must grant tactical_carbine and return baton_std") and ok
+	gs_w.equipment_inventory.clear()
+	ok = _assert(gs_w.switch_unit_job(s_w, "street_brawler"), "Suwan can switch to MELEE Street Brawler") and ok
+	ok = _assert(s_w.weapon_id == "baton_std" and gs_w.equipment_inventory.has("tactical_carbine"), "Switching to MELEE without melee weapon must grant baton_std and return tactical_carbine") and ok
+	gs_w.free()
 
 	# 1b. Generic job character differentiation & growth rates!
 	var k_para_prev: Dictionary = kyle.get_stats_preview_for_job("paramedic")
@@ -75,13 +87,18 @@ func _init() -> void:
 	var danger_map: Dictionary = CombatResolverScript.compute_enemy_danger_tiles(demo_enc["enemies"], demo_enc["map"])
 	ok = _assert(danger_map.size() > 10, "Enemy danger tiles computation should return threat tiles") and ok
 
-	# 2. DP learning & cross-job inheritance + high-DP slot expansion
+	# 2. DP learning & cross-job inheritance + auto re-equip from inventory (no duplicate starter weapon spam)
 	linche.dp = 300
 	ok = _assert(gs.learn_skill_with_dp(linche, "first_aid"), "Linche learns Paramedic's first_aid for 20 DP") and ok
 	ok = _assert(linche.dp == 280, "first_aid costs 20 DP") and ok
 	ok = _assert(gs.switch_unit_job(linche, "street_blade"), "Linche switches back to exclusive Street Blade") and ok
 	ok = _assert(linche.equipped_skill_ids.has("first_aid"), "Learned Paramedic skill stays equipped across jobs!") and ok
-	ok = _assert(gs.equip_item(linche, "carbon_katana"), "Linche re-equips katana after switching back to MELEE") and ok
+	ok = _assert(linche.weapon_id == "carbon_katana", "Switching back to MELEE should auto-equip carbon_katana from inventory") and ok
+	ok = _assert(gs.equipment_inventory.has("cyber_deck_v1"), "Previous cyber_deck_v1 should return to inventory") and ok
+	# Switching back to paramedic again must reuse inventory cyber_deck_v1 instead of duplicating it
+	ok = _assert(gs.switch_unit_job(linche, "paramedic"), "Linche switches back to Paramedic") and ok
+	ok = _assert(linche.weapon_id == "cyber_deck_v1" and gs.equipment_inventory.count("cyber_deck_v1") == 0, "Re-switching must reuse existing tactical weapon from inventory without duplication") and ok
+	ok = _assert(gs.switch_unit_job(linche, "street_blade") and linche.weapon_id == "carbon_katana", "Switch back to Street Blade restores carbon_katana") and ok
 
 	# High DP slot expansion
 	ok = _assert(gs.expand_unit_slots(linche, true), "Expanding skill slot 3->4 costs 120 DP") and ok

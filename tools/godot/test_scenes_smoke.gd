@@ -19,6 +19,7 @@ func _init() -> void:
 		return
 
 	var instances: Array[Node] = []
+	var hub_inst: Node = null
 	var battle_inst: Node = null
 	var dungeon_inst: Node = null
 	for spath in scenes:
@@ -34,11 +35,36 @@ func _init() -> void:
 		var inst: Node = packed.instantiate()
 		root.add_child(inst)
 		instances.append(inst)
-		if spath == "res://scenes/battle.tscn":
+		if spath == "res://scenes/hub.tscn":
+			hub_inst = inst
+		elif spath == "res://scenes/battle.tscn":
 			battle_inst = inst
 		elif spath == "res://scenes/dungeon.tscn":
 			dungeon_inst = inst
 		await process_frame
+
+	# Verify Hub TRAINING_GYM modal explicitly shows per-click BP gains on all 6 stat buttons
+	if hub_inst != null:
+		hub_inst._open_modal(hub_inst.ModalMode.TRAINING_GYM)
+		await process_frame
+		var btn_texts: Array[String] = []
+		var stack: Array[Node] = [hub_inst._modal_body]
+		while not stack.is_empty():
+			var cur_n: Node = stack.pop_back()
+			if cur_n is Button:
+				btn_texts.append((cur_n as Button).text)
+			for ch in cur_n.get_children():
+				stack.append(ch)
+		var expected_gains: Array[String] = ["HP +3", "MP +3", "ATK +1", "DEF +1", "SPD +1", "SKL +1"]
+		for eg in expected_gains:
+			var found_eg: bool = false
+			for bt in btn_texts:
+				if bt.contains(eg):
+					found_eg = true
+					break
+			if not found_eg:
+				print("FAIL: Dojo BP upgrade button missing explicit gain label: " + eg)
+				ok = false
 
 	# Verify Dungeon RANDOM_EVENT ("奇") modal builds cleanly
 	if dungeon_inst != null:
