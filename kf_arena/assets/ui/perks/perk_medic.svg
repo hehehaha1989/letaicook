@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg_med" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f2d27"/>
+      <stop offset="100%" stop-color="#0a0f18"/>
+    </linearGradient>
+  </defs>
+  <polygon points="64,6 116,32 116,92 64,122 12,92 12,32" fill="url(#bg_med)" stroke="#2ef2a4" stroke-width="4.5"/>
+  <polygon points="64,15 107,37 107,87 64,112 21,87 21,37" fill="none" stroke="#2ef2a4" stroke-opacity="0.38" stroke-width="2"/>
+  <path d="M22,36 L44,24 M106,36 L84,24 M22,88 L44,100 M106,88 L84,100" stroke="#2ef2a4" stroke-width="3" stroke-linecap="round"/>
+  
+  <circle cx="64" cy="64" r="30" fill="none" stroke="#2ef2a4" stroke-width="2.5" stroke-dasharray="10 6"/>
+  <rect x="54" y="34" width="20" height="60" rx="3" fill="#2ef2a4"/>
+  <rect x="34" y="54" width="60" height="20" rx="3" fill="#2ef2a4"/>
+  <rect x="59" y="42" width="10" height="44" rx="2" fill="#0b1f1c"/>
+  <rect x="42" y="59" width="44" height="10" rx="2" fill="#0b1f1c"/>
+  <circle cx="64" cy="64" r="6" fill="#d8fff0"/>
+
+</svg>

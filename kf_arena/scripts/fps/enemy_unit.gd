@@ -1,0 +1,402 @@
+class_name EnemyUnit
+extends CharacterBody3D
+
+## Rogue-automaton enemy with separate Body Collider and Head Weakspot Area3D,
+## 3-layer anti-stuck obstacle steering, zero-stutter cached stealth alpha materials,
+## burn/cryo/acid/stagger status effects, ranged bolts, and ramp pursuit.
+
+signal died(enemy: EnemyUnit, killer: Node, was_headshot: bool)
+
+var enemy_id: String = "riot_walker"
+var display_name: String = "失控巡逻机甲"
+var role: String = "trooper"
+var max_hp: float = 145.0
+var hp: float = 145.0
+var move_speed: float = 4.2
+var armor_resist: float = 0.15
+var attack_damage: float = 16.0
+var attack_range: float = 2.2
+var attack_cd: float = 1.15
+var is_ranged: bool = false
+var cash_reward: int = 85
+var xp_reward: int = 28
+var is_stealth: bool = false
+var threat_color: Color = Color(1.0, 0.3, 0.2)
+
+var target_player: Node3D = null
+var _attack_timer: float = 0.0
+var _burn_dps: float = 0.0
+var _burn_timer: float = 0.0
+var _burn_vuln: float = 0.0
+var _burn_explode_chance: float = 0.0
+var _burn_explode_mult: float = 1.0
+var _cryo_slow: float = 0.0
+var _cryo_timer: float = 0.0
+var _acid_timer: float = 0.0
+var _stagger_timer: float = 0.0
+var _last_killer: Node = null
+var _dead: bool = false
+
+var _model_root: Node3D = null
+var _hp_label: Label3D = null
+var _last_label_hp: int = -1
+var _walk_phase: float = 0.0
+var _hit_flash_t: float = 0.0
+
+# Cached stealth materials (eliminates 60Hz StandardMaterial3D.duplicate() stutter!)
+var _stealth_mats: Array[StandardMaterial3D] = []
+var _cur_alpha: float = 1.0
+
+# 3-Layer Anti-Stuck Obstacle Steering
+var _avoid_timer: float = 0.0
+var _whisker_yaw: float = 0.0
+var _stuck_check_timer: float = 0.0
+var _last_check_pos: Vector3 = Vector3.ZERO
+var _detour_timer: float = 0.0
+var _detour_side: float = 1.0
+var _consecutive_stuck: int = 0
+
+func setup(e_id: String, diff_mult: Dictionary, wave_scale: float = 1.0) -> void:
+	var cfg := EnemyCatalog.get_enemy(e_id)
+	enemy_id = e_id
+	display_name = String(cfg["name"])
+	role = String(cfg["role"])
+	max_hp = float(cfg["hp"]) * float(diff_mult["hp"]) * wave_scale
+	hp = max_hp
+	move_speed = float(cfg["speed"])
+	armor_resist = float(cfg["armor_resist"])
+	attack_damage = float(cfg["damage"]) * float(diff_mult["dmg"])
+	attack_range = float(cfg["attack_range"])
+	attack_cd = float(cfg["attack_cd"])
+	is_ranged = bool(cfg["is_ranged"])
+	cash_reward = int(round(float(cfg["cash"]) * float(diff_mult["cash"])))
+	xp_reward = int(round(float(cfg["xp"]) * float(diff_mult["xp"])))
+	is_stealth = bool(cfg["stealth"])
+	threat_color = cfg["color"]
+	_detour_side = 1.0 if randf() < 0.5 else -1.0
+	_avoid_timer = randf_range(0.0, 0.12) # stagger raycasts across enemies
+
+	collision_layer = 2
+	collision_mask = 1 | 2
+	floor_max_angle = deg_to_rad(52.0)
+	add_to_group("enemies")
+
+	# Body collider
+	var body_cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = float(cfg["body_radius"])
+	cap.height = float(cfg["body_height"])
+	body_cs.shape = cap
+	body_cs.position = Vector3(0.0, cap.height * 0.5, 0.0)
+	add_child(body_cs)
+
+	# Visual GLB model (cached via AssetCache when in tree for zero spawn hitch)
+	var mpath := String(cfg["model"])
+	var cache: Node = get_node_or_null("/root/AssetCache") if is_inside_tree() else null
+	var res: PackedScene = cache.get_packed(mpath) if (cache != null and cache.has_method("get_packed")) else (load(mpath) as PackedScene)
+	if res != null:
+		_model_root = res.instantiate() as Node3D
+		add_child(_model_root)
+		if is_stealth:
+			_stealth_mats.clear()
+			_cache_stealth_materials(_model_root)
+			_set_cached_alpha(0.28)
+	else:
+		_model_root = Node3D.new()
+		add_child(_model_root)
+
+	# Head Weakspot Area3D (layer 4 so raycasts cleanly detect headshots!)
+	var head_area := Area3D.new()
+	head_area.name = "HeadWeakspot"
+	head_area.collision_layer = 4
+	head_area.collision_mask = 0
+	head_area.set_meta("owner_enemy", self)
+	head_area.add_to_group("enemy_head")
+	var head_cs := CollisionShape3D.new()
+	var hs := SphereShape3D.new()
+	hs.radius = float(cfg["head_radius"])
+	head_cs.shape = hs
+	head_area.add_child(head_cs)
+	head_area.position = Vector3(0.0, float(cfg["head_y"]), 0.0)
+	add_child(head_area)
+
+	# Floating 3D HP label (shown for Marksman or damaged heavy/boss)
+	_hp_label = Label3D.new()
+	_hp_label.position = Vector3(0.0, float(cfg["body_height"]) + 0.42, 0.0)
+	_hp_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_hp_label.font_size = 28
+	_hp_label.pixel_size = 0.008
+	_hp_label.modulate = threat_color
+	_hp_label.visible = (role == "boss")
+	add_child(_hp_label)
+	_update_hp_label(true)
+	_last_check_pos = position
+
+func _cache_stealth_materials(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		for surf in range(mi.get_surface_override_material_count()):
+			var src := mi.get_active_material(surf)
+			if src is StandardMaterial3D:
+				var dup := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+				dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				mi.set_surface_override_material(surf, dup)
+				_stealth_mats.append(dup)
+	for c in node.get_children():
+		_cache_stealth_materials(c)
+
+func _set_cached_alpha(alpha: float) -> void:
+	if absf(_cur_alpha - alpha) <= 0.02:
+		return
+	_cur_alpha = alpha
+	for m in _stealth_mats:
+		if is_instance_valid(m):
+			m.albedo_color.a = alpha
+
+func _update_hp_label(force: bool = false) -> void:
+	if _hp_label == null:
+		return
+	var cur_i := maxi(0, int(ceil(hp)))
+	if not force and cur_i == _last_label_hp:
+		return
+	_last_label_hp = cur_i
+	if role in ["heavy", "boss"]:
+		_hp_label.text = "%d / %d" % [cur_i, int(ceil(max_hp))]
+	else:
+		_hp_label.text = "%d" % cur_i
+
+func is_burning() -> bool:
+	return _burn_timer > 0.0
+
+func is_cryo_slowed() -> bool:
+	return _cryo_timer > 0.0
+
+func apply_burn(dps: float, duration: float, vuln: float = 0.30, explode_chance: float = 0.30, explode_mult: float = 1.0) -> void:
+	_burn_dps = maxf(_burn_dps, dps)
+	_burn_timer = maxf(_burn_timer, duration)
+	_burn_vuln = maxf(_burn_vuln, vuln)
+	_burn_explode_chance = maxf(_burn_explode_chance, explode_chance)
+	_burn_explode_mult = maxf(_burn_explode_mult, explode_mult)
+
+func apply_cryo(slow_ratio: float, duration: float) -> void:
+	_cryo_slow = maxf(_cryo_slow, clampf(slow_ratio, 0.0, 0.7))
+	_cryo_timer = maxf(_cryo_timer, duration)
+
+func apply_acid(duration: float) -> void:
+	_acid_timer = maxf(_acid_timer, duration)
+
+func apply_stagger(duration: float) -> void:
+	_stagger_timer = maxf(_stagger_timer, duration)
+
+func take_damage(raw_damage: float, was_headshot: bool = false, armor_pierce: float = 0.0, killer: Node = null) -> float:
+	if _dead:
+		return 0.0
+	_last_killer = killer
+	var eff_resist: float = armor_resist * (1.0 - clampf(armor_pierce, 0.0, 1.0))
+	var dmg: float = raw_damage * (1.0 - eff_resist)
+	if _burn_timer > 0.0:
+		dmg *= (1.0 + _burn_vuln)
+	if _acid_timer > 0.0:
+		dmg *= 1.20
+	hp -= dmg
+	_hit_flash_t = 0.11
+	if _model_root != null:
+		_model_root.scale = Vector3(1.08, 0.94, 1.08)
+	if _hp_label != null:
+		_update_hp_label()
+		if role in ["heavy", "boss"]:
+			_hp_label.visible = true
+	if hp <= 0.0:
+		_die(was_headshot)
+	return dmg
+
+func _die(was_headshot: bool) -> void:
+	if _dead:
+		return
+	_dead = true
+	remove_from_group("enemies")
+	# Pyro burning chain explosion
+	if _burn_timer > 0.0 and _burn_explode_chance > 0.0 and randf() < _burn_explode_chance:
+		var blast_pos := global_position + Vector3(0.0, 1.0, 0.0)
+		for other in get_tree().get_nodes_in_group("enemies"):
+			if is_instance_valid(other) and other != self and other.global_position.distance_to(global_position) <= 4.2:
+				if other.has_method("take_damage"):
+					other.take_damage(75.0 * _burn_explode_mult, false, 0.25, _last_killer)
+				if other.has_method("apply_burn"):
+					other.apply_burn(14.0, 3.0, _burn_vuln, _burn_explode_chance * 0.6, _burn_explode_mult)
+		Projectile._spawn_blast_vfx(get_parent(), blast_pos, 4.0, Color(1.0, 0.44, 0.08))
+	died.emit(self, _last_killer, was_headshot)
+	queue_free()
+
+func _physics_process(delta: float) -> void:
+	if _dead:
+		return
+	# Status ticks
+	if _burn_timer > 0.0:
+		_burn_timer -= delta
+		take_damage(_burn_dps * delta, false, 0.35, _last_killer)
+		if _dead:
+			return
+	if _cryo_timer > 0.0:
+		_cryo_timer -= delta
+	if _acid_timer > 0.0:
+		_acid_timer -= delta
+	if _stagger_timer > 0.0:
+		_stagger_timer -= delta
+	if _attack_timer > 0.0:
+		_attack_timer -= delta
+	if _hit_flash_t > 0.0:
+		_hit_flash_t -= delta
+		if _hit_flash_t <= 0.0 and _model_root != null:
+			_model_root.scale = Vector3.ONE
+	if _model_root != null:
+		var flat_v := Vector2(velocity.x, velocity.z).length()
+		if flat_v > 0.4:
+			_walk_phase += delta * (5.5 + flat_v * 0.9)
+			_model_root.position.y = absf(sin(_walk_phase)) * 0.075
+			_model_root.rotation.z = sin(_walk_phase) * 0.055
+		else:
+			_model_root.position.y = lerpf(_model_root.position.y, 0.0, minf(1.0, delta * 10.0))
+			_model_root.rotation.z = lerpf(_model_root.rotation.z, 0.0, minf(1.0, delta * 10.0))
+
+	# Reveal stealth or HP bar for Marksman (zero per-frame allocation!)
+	var reveal_all: bool = is_instance_valid(target_player) and bool(target_player.get("reveal_enemies"))
+	if _hp_label != null and reveal_all:
+		_hp_label.visible = true
+		_update_hp_label()
+	if is_stealth and not _stealth_mats.is_empty():
+		var target_alpha := 0.85 if (reveal_all or (is_instance_valid(target_player) and global_position.distance_to(target_player.global_position) < 6.5)) else 0.24
+		_set_cached_alpha(target_alpha)
+
+	if not is_on_floor():
+		velocity.y -= 18.0 * delta
+	else:
+		velocity.y = 0.0
+
+	if not is_instance_valid(target_player):
+		move_and_slide()
+		return
+
+	var to_player: Vector3 = target_player.global_position - global_position
+	var flat_dist: float = Vector2(to_player.x, to_player.z).length()
+	var height_diff: float = target_player.global_position.y - global_position.y
+
+	# Ramp-aware steering when player is elevated on the East Catwalk
+	var steer_target := target_player.global_position
+	if height_diff > 1.8 and global_position.x < 12.2:
+		steer_target = Vector3(16.5, 0.0, -20.0 if global_position.z < 0.0 else 20.0)
+
+	var desired_dir := steer_target - global_position
+	desired_dir.y = 0.0
+	if desired_dir.length_squared() > 0.04:
+		desired_dir = desired_dir.normalized()
+	else:
+		desired_dir = Vector3.FORWARD
+
+	var spd_mult := 1.0 - (_cryo_slow if _cryo_timer > 0.0 else 0.0)
+	if _stagger_timer > 0.0:
+		spd_mult = 0.15
+
+	var wants_to_move := flat_dist > attack_range * (0.85 if is_ranged else 0.90)
+	if wants_to_move:
+		var move_dir := _compute_steered_dir(desired_dir, delta)
+		if move_dir.length_squared() > 0.04:
+			rotation.y = atan2(-move_dir.x, -move_dir.z)
+		velocity.x = move_dir.x * move_speed * spd_mult
+		velocity.z = move_dir.z * move_speed * spd_mult
+	else:
+		_consecutive_stuck = 0
+		_detour_timer = 0.0
+		rotation.y = atan2(-desired_dir.x, -desired_dir.z)
+		velocity.x = move_toward(velocity.x, 0.0, 18.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 18.0 * delta)
+		if _attack_timer <= 0.0:
+			_attack_timer = attack_cd
+			if is_ranged:
+				_fire_ranged_bolt()
+			elif absf(height_diff) < 2.6 and target_player.has_method("take_damage"):
+				target_player.take_damage(attack_damage, "melee")
+
+	move_and_slide()
+
+func _compute_steered_dir(desired_dir: Vector3, delta: float) -> Vector3:
+	# Layer 1: Throttled dual-whisker raycast obstacle avoidance (~8 Hz per enemy)
+	_avoid_timer -= delta
+	if _avoid_timer <= 0.0:
+		_avoid_timer = 0.12
+		_whisker_yaw = _probe_whiskers(desired_dir)
+
+	# Layer 2: Displacement progress monitor -> lock wide detour & hop if blocked
+	_stuck_check_timer += delta
+	if _stuck_check_timer >= 0.60:
+		var moved_flat := Vector2(global_position.x - _last_check_pos.x, global_position.z - _last_check_pos.z).length()
+		_last_check_pos = global_position
+		_stuck_check_timer = 0.0
+		if _stagger_timer <= 0.0 and moved_flat < 0.35:
+			_consecutive_stuck += 1
+			if _consecutive_stuck >= 2:
+				_detour_side = -_detour_side
+			_detour_timer = 1.35
+			if is_on_floor():
+				velocity.y = 3.2 # gentle curb/bevel hop
+			# Layer 3: Failsafe lane nudge if wedged behind complex cover for ~2s
+			if _consecutive_stuck >= 3:
+				_consecutive_stuck = 0
+				var center_escape := Vector3(0.0, global_position.y, 0.0) - global_position
+				center_escape.y = 0.0
+				if center_escape.length() > 1.0:
+					var tangent := center_escape.normalized().rotated(Vector3.UP, deg_to_rad(55.0 * _detour_side))
+					global_position += tangent * 0.65
+		else:
+			_consecutive_stuck = maxi(0, _consecutive_stuck - 1)
+
+	if _detour_timer > 0.0:
+		_detour_timer -= delta
+		return desired_dir.rotated(Vector3.UP, deg_to_rad(78.0 * _detour_side)).normalized()
+
+	if absf(_whisker_yaw) > 0.01:
+		return desired_dir.rotated(Vector3.UP, _whisker_yaw).normalized()
+	return desired_dir
+
+func _probe_whiskers(fwd: Vector3) -> float:
+	if not is_inside_tree():
+		return 0.0
+	var w3d := get_world_3d()
+	if w3d == null:
+		return 0.0
+	var space := w3d.direct_space_state
+	var origin := global_position + Vector3(0.0, 0.85, 0.0)
+	var hit_c := not space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, origin + fwd * 1.65, 1)).is_empty()
+	var left_dir := fwd.rotated(Vector3.UP, deg_to_rad(32.0))
+	var right_dir := fwd.rotated(Vector3.UP, deg_to_rad(-32.0))
+	var hit_l := not space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, origin + left_dir * 2.0, 1)).is_empty()
+	var hit_r := not space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, origin + right_dir * 2.0, 1)).is_empty()
+	if hit_c:
+		if hit_l and not hit_r:
+			_detour_side = -1.0
+			return deg_to_rad(-62.0)
+		elif hit_r and not hit_l:
+			_detour_side = 1.0
+			return deg_to_rad(62.0)
+		else:
+			return deg_to_rad(68.0 * _detour_side)
+	if hit_l and not hit_r:
+		return deg_to_rad(-34.0)
+	if hit_r and not hit_l:
+		return deg_to_rad(34.0)
+	return 0.0
+
+func _fire_ranged_bolt() -> void:
+	if not is_instance_valid(target_player) or get_parent() == null:
+		return
+	var p := Projectile.new()
+	p.is_enemy = true
+	p.kind = "enemy_bolt"
+	p.damage = attack_damage
+	p.blast_radius = 1.6
+	p.source_player = target_player
+	var origin := global_position + Vector3(0.0, 1.45, 0.0)
+	var dest := target_player.global_position + Vector3(0.0, 1.2, 0.0)
+	p.velocity = (dest - origin).normalized() * (22.0 if role == "boss" else 18.0)
+	get_parent().add_child(p)
+	p.global_position = origin

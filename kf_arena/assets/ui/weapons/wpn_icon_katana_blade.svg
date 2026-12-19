@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 96" width="220" height="96">
+  <defs>
+    <linearGradient id="m_metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c4d6eb"/>
+      <stop offset="48%" stop-color="#6f849c"/>
+      <stop offset="100%" stop-color="#364456"/>
+    </linearGradient>
+    <linearGradient id="d_poly" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#516278"/>
+      <stop offset="100%" stop-color="#222b38"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="216" height="92" rx="7" fill="#0d1520" fill-opacity="0.72" stroke="#38d8ff" stroke-opacity="0.32" stroke-width="1.5"/>
+  <line x1="12" y1="48" x2="208" y2="48" stroke="#38d8ff" stroke-opacity="0.09" stroke-width="1"/>
+  <line x1="110" y1="8" x2="110" y2="88" stroke="#38d8ff" stroke-opacity="0.09" stroke-width="1"/>
+  <g stroke="#dce9f7" stroke-opacity="0.35" stroke-width="1.0">
+    
+  <rect x="14" y="47" width="46" height="10" rx="2" fill="url(#d_poly)"/>
+  <rect x="58" y="34" width="9" height="36" rx="3" fill="#d9a13b"/>
+  <path d="M67,44 L196,38 L210,46 L194,55 L67,56 Z" fill="url(#m_metal)"/>
+  <line x1="68" y1="54" x2="196" y2="51" stroke="#38d8ff" stroke-width="3.5"/>
+
+  </g>
+</svg>

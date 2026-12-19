@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 96" width="220" height="96">
+  <defs>
+    <linearGradient id="m_metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c4d6eb"/>
+      <stop offset="48%" stop-color="#6f849c"/>
+      <stop offset="100%" stop-color="#364456"/>
+    </linearGradient>
+    <linearGradient id="d_poly" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#516278"/>
+      <stop offset="100%" stop-color="#222b38"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="216" height="92" rx="7" fill="#0d1520" fill-opacity="0.72" stroke="#f5dc48" stroke-opacity="0.32" stroke-width="1.5"/>
+  <line x1="12" y1="48" x2="208" y2="48" stroke="#f5dc48" stroke-opacity="0.09" stroke-width="1"/>
+  <line x1="110" y1="8" x2="110" y2="88" stroke="#f5dc48" stroke-opacity="0.09" stroke-width="1"/>
+  <g stroke="#dce9f7" stroke-opacity="0.35" stroke-width="1.0">
+    
+  <path d="M14,35 L60,35 L60,59 L14,63 Z" fill="url(#d_poly)"/>
+  <rect x="60" y="31" width="110" height="23" rx="3" fill="url(#m_metal)"/>
+  <rect x="170" y="36" width="38" height="10" fill="url(#m_metal)"/>
+  <circle cx="112" cy="69" r="19" fill="#d9a13b" stroke="#1e2530" stroke-width="3"/>
+  <circle cx="112" cy="69" r="7" fill="#1e2530"/>
+  <rect x="84" y="26" width="68" height="4.5" fill="#f5dc48"/>
+
+  </g>
+</svg>

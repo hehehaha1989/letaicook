@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg_br" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2d2310"/>
+      <stop offset="100%" stop-color="#0a0f18"/>
+    </linearGradient>
+  </defs>
+  <polygon points="64,6 116,32 116,92 64,122 12,92 12,32" fill="url(#bg_br)" stroke="#f5b82e" stroke-width="4.5"/>
+  <polygon points="64,15 107,37 107,87 64,112 21,87 21,37" fill="none" stroke="#f5b82e" stroke-opacity="0.38" stroke-width="2"/>
+  <path d="M22,36 L44,24 M106,36 L84,24 M22,88 L44,100 M106,88 L84,100" stroke="#f5b82e" stroke-width="3" stroke-linecap="round"/>
+  
+  <path d="M36,36 L92,36 L88,78 L64,98 L40,78 Z" fill="#2b2f38" stroke="#f5b82e" stroke-width="3.5"/>
+  <rect x="47" y="44" width="13" height="36" rx="2" fill="#e64539"/>
+  <rect x="47" y="70" width="13" height="10" fill="#f5b82e"/>
+  <rect x="68" y="44" width="13" height="36" rx="2" fill="#e64539"/>
+  <rect x="68" y="70" width="13" height="10" fill="#f5b82e"/>
+  <line x1="40" y1="60" x2="88" y2="60" stroke="#fff0b8" stroke-width="2.5" stroke-dasharray="6 4"/>
+
+</svg>
