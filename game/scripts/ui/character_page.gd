@@ -8,6 +8,7 @@ enum RightTab {
 var _unit_idx: int = 0
 var _right_tab: int = RightTab.LOADOUT
 
+var _nav_box: HBoxContainer
 var _top_stats_box: HBoxContainer
 var _notice_label: Label
 var _roster_list: VBoxContainer
@@ -20,6 +21,9 @@ func _ready() -> void:
 	var gs: Node = get_node_or_null("/root/GameState")
 	if gs != null:
 		_unit_idx = clampi(int(gs.selected_hub_unit_idx), 0, maxi(0, gs.roster.size() - 1))
+		if int(gs.character_initial_tab) == RightTab.EQUIPMENT:
+			_right_tab = RightTab.EQUIPMENT
+			gs.character_initial_tab = RightTab.LOADOUT
 	_build_ui()
 	_refresh()
 
@@ -28,6 +32,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
 			_go_hub()
+		elif event.keycode == KEY_2:
+			_go_class_hall()
+		elif event.keycode == KEY_3:
+			_go_shop()
 		elif event.keycode == KEY_TAB:
 			var gs: Node = get_node_or_null("/root/GameState")
 			if gs != null and gs.roster.size() > 0:
@@ -39,6 +47,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _go_hub() -> void:
 	var gs: Node = get_node_or_null("/root/GameState")
 	if gs != null:
+		gs.selected_hub_unit_idx = _unit_idx
 		gs.change_scene_fast("res://scenes/hub.tscn")
 	else:
 		get_tree().change_scene_to_file("res://scenes/hub.tscn")
@@ -53,6 +62,17 @@ func _go_class_hall() -> void:
 		get_tree().change_scene_to_file("res://scenes/class_hall.tscn")
 
 
+func _go_shop(tab: int = 0, job_filter: String = "") -> void:
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null:
+		gs.selected_hub_unit_idx = _unit_idx
+		gs.shop_initial_tab = tab
+		gs.shop_filter_job_key = job_filter
+		gs.change_scene_fast("res://scenes/armory_shop.tscn")
+	else:
+		get_tree().change_scene_to_file("res://scenes/armory_shop.tscn")
+
+
 func _build_ui() -> void:
 	UITheme.add_backdrop(self, "res://assets/art/bg_roster.svg", 0.18)
 
@@ -65,20 +85,18 @@ func _build_ui() -> void:
 	root_vbox.add_theme_constant_override("separation", 10)
 	add_child(root_vbox)
 
-	# Top Bar
+	# Top Bar with Unified Navigation
 	var top_panel := PanelContainer.new()
-	top_panel.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_DEEP, UITheme.BORDER_SOFT, 12, 1, 4, 14, 9))
+	top_panel.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_DEEP, UITheme.BORDER_SOFT, 12, 1, 4, 14, 8))
 	root_vbox.add_child(top_panel)
+
+	var top_vbox := VBoxContainer.new()
+	top_vbox.add_theme_constant_override("separation", 6)
+	top_panel.add_child(top_vbox)
 
 	var top_row := HBoxContainer.new()
 	top_row.add_theme_constant_override("separation", 12)
-	top_panel.add_child(top_row)
-
-	var back_btn := Button.new()
-	back_btn.text = "← 返回街区 (ESC)"
-	UITheme.style_button(back_btn, UITheme.CYAN, false, 13, 12, 6)
-	back_btn.pressed.connect(_go_hub)
-	top_row.add_child(back_btn)
+	top_vbox.add_child(top_row)
 
 	var title_box := VBoxContainer.new()
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -93,11 +111,9 @@ func _build_ui() -> void:
 	_top_stats_box.add_theme_constant_override("separation", 8)
 	top_row.add_child(_top_stats_box)
 
-	var hall_btn := Button.new()
-	hall_btn.text = "✦ 职业沙龙 / 转职路线 →"
-	UITheme.style_button(hall_btn, UITheme.CRIMSON, true, 14, 16, 8)
-	hall_btn.pressed.connect(_go_class_hall)
-	top_row.add_child(hall_btn)
+	_nav_box = HBoxContainer.new()
+	_nav_box.add_theme_constant_override("separation", 8)
+	top_vbox.add_child(_nav_box)
 
 	# Main 3-column split
 	var main_hbox := HBoxContainer.new()
@@ -153,12 +169,18 @@ func _build_ui() -> void:
 
 	var right_scroll := ScrollContainer.new()
 	right_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	right_outer.add_child(right_scroll)
+
+	var right_margin := MarginContainer.new()
+	right_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_margin.add_theme_constant_override("margin_right", 10)
+	right_scroll.add_child(right_margin)
 
 	_right_body = VBoxContainer.new()
 	_right_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_right_body.add_theme_constant_override("separation", 8)
-	right_scroll.add_child(_right_body)
+	right_margin.add_child(_right_body)
 
 
 func _clear(node: Node) -> void:
@@ -179,6 +201,9 @@ func _refresh() -> void:
 	_top_stats_box.add_child(UITheme.make_badge("经费 %d" % gs.credits, UITheme.GOLD, 13))
 	_top_stats_box.add_child(UITheme.make_badge("%s DP: %d" % [u.unit_name, u.dp], UITheme.CYAN, 13))
 	_top_stats_box.add_child(UITheme.make_badge("%s BP: %d" % [u.unit_name, u.bp], UITheme.EMERALD, 13))
+
+	_clear(_nav_box)
+	UITheme.add_town_nav_buttons(_nav_box, "character", gs, _unit_idx)
 
 	_build_roster_list(gs)
 	_build_center_profile(u)
@@ -231,7 +256,7 @@ func _build_roster_list(gs: Node) -> void:
 		top_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		top_l.add_theme_constant_override("separation", 6)
 		info.add_child(top_l)
-		var name_l := UITheme.make_label(u.unit_name, 16, UITheme.TEXT_PRIMARY)
+		var name_l := UITheme.make_label("%s %s" % [u.unit_name, u.get_gender_symbol()], 16, UITheme.TEXT_PRIMARY)
 		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		top_l.add_child(name_l)
 		var lv_l := UITheme.make_label("Lv.%d" % u.level, 13, accent)
@@ -272,6 +297,7 @@ func _build_center_profile(u: UnitData) -> void:
 	code_row.add_theme_constant_override("separation", 6)
 	id_box.add_child(code_row)
 	code_row.add_child(UITheme.make_badge(str(prof.get("codename", "AGENT")), accent, 11))
+	code_row.add_child(UITheme.make_badge("%s %s" % [u.get_gender_symbol(), u.get_gender_label()], UITheme.gender_color(u.gender), 11))
 	code_row.add_child(UITheme.make_badge(str(prof.get("title", "")), Color(0.55, 0.72, 0.90), 11))
 
 	id_box.add_child(UITheme.make_label(u.unit_name, 24, UITheme.TEXT_PRIMARY))
@@ -547,13 +573,37 @@ func _rarity_color(rarity: int) -> Color:
 
 func _build_equipment_tab(gs: Node, u: UnitData) -> void:
 	var jd: JobData = JobCatalog.get_job(u.job_key)
-	var wcat_txt: String = JobData.category_label(jd.weapon_category) if jd != null else "全部"
-	_right_body.add_child(UITheme.make_section_header("当前已穿戴装备", UITheme.VIOLET, "当前职业适配武器：%s" % wcat_txt))
+	var job_lbl: String = jd.display_name if jd != null else u.job_name
+	var w_style: String = JobCatalog.get_job_weapon_style(u.job_key)
+	_right_body.add_child(UITheme.make_section_header(
+		"当前已穿戴装备",
+		UITheme.VIOLET,
+		"武器限【%s · %s】 | 服饰配饰：%s/通用" % [job_lbl, w_style, u.get_gender_symbol() + u.get_gender_label()]
+	))
+
+	# Quick Shop Navigation Strip (1-click jump with pre-filtered job or gender!)
+	var q_row := HBoxContainer.new()
+	q_row.add_theme_constant_override("separation", 8)
+	_right_body.add_child(q_row)
+
+	var shop_w_btn := Button.new()
+	shop_w_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_w_btn.text = "🛍 选购【%s】专属武器 →" % job_lbl
+	UITheme.style_button(shop_w_btn, jd.accent_color if jd != null else UITheme.CYAN, true, 12, 12, 7)
+	shop_w_btn.pressed.connect(func() -> void: _go_shop(0, u.job_key))
+	q_row.add_child(shop_w_btn)
+
+	var shop_g_btn := Button.new()
+	shop_g_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_g_btn.text = "🧥 选购%s服饰与配饰 →" % u.get_gender_symbol()
+	UITheme.style_button(shop_g_btn, UITheme.gender_color(u.gender), false, 12, 12, 7)
+	shop_g_btn.pressed.connect(func() -> void: _go_shop(1, ""))
+	q_row.add_child(shop_g_btn)
 
 	var slots: Array[Dictionary] = [
-		{"type": ItemData.ItemType.WEAPON, "label": "武器槽位", "id": u.weapon_id},
-		{"type": ItemData.ItemType.ARMOR, "label": "防具槽位", "id": u.armor_id},
-		{"type": ItemData.ItemType.ACCESSORY, "label": "饰品槽位", "id": u.accessory_id},
+		{"type": ItemData.ItemType.WEAPON, "label": "职业武器", "id": u.weapon_id},
+		{"type": ItemData.ItemType.ARMOR, "label": "服饰槽位", "id": u.armor_id},
+		{"type": ItemData.ItemType.ACCESSORY, "label": "配饰槽位", "id": u.accessory_id},
 	]
 	for sl in slots:
 		var iid: String = str(sl["id"])
@@ -573,14 +623,21 @@ func _build_equipment_tab(gs: Node, u: UnitData) -> void:
 		lv.add_theme_constant_override("separation", 3)
 		row.add_child(lv)
 
-		var hr := HBoxContainer.new()
-		hr.add_theme_constant_override("separation", 6)
+		var hr := HFlowContainer.new()
+		hr.add_theme_constant_override("h_separation", 6)
+		hr.add_theme_constant_override("v_separation", 3)
 		lv.add_child(hr)
 		hr.add_child(UITheme.make_badge(str(sl["label"]), col, 11))
 		if it != null:
+			hr.add_child(UITheme.make_badge(ItemData.tier_label(it.gear_tier), UITheme.tier_color(it.gear_tier), 11))
 			hr.add_child(UITheme.make_badge(ItemCatalog.get_rarity_tag(it.rarity), col, 11))
+			if it.item_type == ItemData.ItemType.WEAPON and it.required_job_key != "":
+				var rj: JobData = JobCatalog.get_job(it.required_job_key)
+				hr.add_child(UITheme.make_badge("职业：%s" % (rj.display_name if rj != null else it.required_job_key), rj.accent_color if rj != null else UITheme.CYAN, 11))
+			elif it.item_type == ItemData.ItemType.ARMOR or it.item_type == ItemData.ItemType.ACCESSORY:
+				hr.add_child(UITheme.make_badge(ItemData.gender_label(it.gender_req), UITheme.gender_color(it.gender_req), 11))
 			hr.add_child(UITheme.make_label(it.display_name, 14, UITheme.TEXT_PRIMARY))
-			lv.add_child(UITheme.make_label(it.description, 12, UITheme.TEXT_SECONDARY, true))
+			lv.add_child(UITheme.make_label(ItemCatalog.format_item_stats_brief(it), 12, UITheme.TEXT_SECONDARY, true))
 		else:
 			hr.add_child(UITheme.make_label("（未装备）", 14, UITheme.TEXT_MUTED))
 
@@ -595,11 +652,11 @@ func _build_equipment_tab(gs: Node, u: UnitData) -> void:
 			)
 			row.add_child(un_btn)
 
-	_right_body.add_child(UITheme.make_section_header("小队装备仓库", UITheme.GOLD, "库存 %d 件" % gs.equipment_inventory.size()))
+	_right_body.add_child(UITheme.make_section_header("小队装备仓库（自动按 ↑ 提升排序）", UITheme.GOLD, "库存 %d 件" % gs.equipment_inventory.size()))
 	if gs.equipment_inventory.is_empty():
 		var empty_c := PanelContainer.new()
 		empty_c.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_CARD, Color(0.24, 0.32, 0.44, 0.55), 6, 1, 0, 14, 12))
-		empty_c.add_child(UITheme.make_label("仓库暂无闲置装备。可在【军火商行】购买，或开启迷宫宝箱与击败 Boss 获取金色唯一装备！", 13, UITheme.TEXT_MUTED, true))
+		empty_c.add_child(UITheme.make_label("仓库暂无闲置装备。点击上方前往【商店街装备百货】购买，或开启迷宫宝箱与击败头目获取传世限定装备！", 13, UITheme.TEXT_MUTED, true))
 		_right_body.add_child(empty_c)
 		return
 
@@ -607,11 +664,32 @@ func _build_equipment_tab(gs: Node, u: UnitData) -> void:
 	for eq_id in gs.equipment_inventory:
 		seen_counts[eq_id] = int(seen_counts.get(eq_id, 0)) + 1
 
-	for eq_id in seen_counts.keys():
-		var it: ItemData = ItemCatalog.get_item(str(eq_id))
+	# Sort warehouse: equippable items first, then higher net_score upgrades first!
+	var sorted_ids: Array[String] = []
+	for k in seen_counts.keys():
+		sorted_ids.append(str(k))
+	sorted_ids.sort_custom(func(a_id: String, b_id: String) -> bool:
+		var a_it: ItemData = ItemCatalog.get_item(a_id)
+		var b_it: ItemData = ItemCatalog.get_item(b_id)
+		var a_cmp: Dictionary = ItemCatalog.compare_equip_for_unit(u, a_it)
+		var b_cmp: Dictionary = ItemCatalog.compare_equip_for_unit(u, b_it)
+		var a_ok: int = 1 if bool(a_cmp["can_equip"]) else 0
+		var b_ok: int = 1 if bool(b_cmp["can_equip"]) else 0
+		if a_ok != b_ok:
+			return a_ok > b_ok
+		var a_net: int = int(a_cmp["net_score"])
+		var b_net: int = int(b_cmp["net_score"])
+		if a_net != b_net:
+			return a_net > b_net
+		return (a_it.gear_tier if a_it != null else 0) > (b_it.gear_tier if b_it != null else 0)
+	)
+
+	for eq_id in sorted_ids:
+		var it: ItemData = ItemCatalog.get_item(eq_id)
 		if it == null:
 			continue
-		var can_eq: bool = gs.can_unit_equip_item(u, it.id)
+		var cmp: Dictionary = ItemCatalog.compare_equip_for_unit(u, it)
+		var can_eq: bool = bool(cmp["can_equip"])
 		var col: Color = _rarity_color(it.rarity)
 
 		var card := PanelContainer.new()
@@ -624,22 +702,42 @@ func _build_equipment_tab(gs: Node, u: UnitData) -> void:
 
 		var lv := VBoxContainer.new()
 		lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lv.add_theme_constant_override("separation", 3)
+		lv.add_theme_constant_override("separation", 4)
 		row.add_child(lv)
 
-		var hr := HBoxContainer.new()
-		hr.add_theme_constant_override("separation", 6)
+		var hr := HFlowContainer.new()
+		hr.add_theme_constant_override("h_separation", 6)
+		hr.add_theme_constant_override("v_separation", 3)
 		lv.add_child(hr)
+		hr.add_child(UITheme.make_badge(ItemData.tier_label(it.gear_tier), UITheme.tier_color(it.gear_tier), 11))
 		hr.add_child(UITheme.make_badge(ItemCatalog.get_rarity_tag(it.rarity), col, 11))
-		if it.item_type == ItemData.ItemType.WEAPON:
-			hr.add_child(UITheme.make_badge(JobData.category_label(it.weapon_category), UITheme.CYAN if can_eq else UITheme.CRIMSON, 11))
+		if it.item_type == ItemData.ItemType.WEAPON and it.required_job_key != "":
+			var rj: JobData = JobCatalog.get_job(it.required_job_key)
+			hr.add_child(UITheme.make_badge("职业：%s" % (rj.display_name if rj != null else it.required_job_key), UITheme.CYAN if can_eq else UITheme.CRIMSON, 11))
+		elif it.item_type == ItemData.ItemType.ARMOR or it.item_type == ItemData.ItemType.ACCESSORY:
+			hr.add_child(UITheme.make_badge(ItemData.gender_label(it.gender_req), UITheme.gender_color(it.gender_req) if can_eq else UITheme.CRIMSON, 11))
 		hr.add_child(UITheme.make_label("%s  x%d" % [it.display_name, int(seen_counts[eq_id])], 14, UITheme.TEXT_PRIMARY if can_eq else UITheme.TEXT_MUTED))
-		lv.add_child(UITheme.make_label(it.description, 12, UITheme.TEXT_SECONDARY, true))
+		if can_eq:
+			var arr_txt: String = "同款" if bool(cmp["is_same_item"]) else str(cmp["arrow"])
+			hr.add_child(UITheme.make_badge(arr_txt, UITheme.trend_color(str(cmp["trend"])), 11))
+
+		lv.add_child(UITheme.make_label(ItemCatalog.format_item_stats_brief(it), 12, UITheme.TEXT_SECONDARY, true))
+		if can_eq and not bool(cmp["is_same_item"]):
+			var pills: Array = cmp.get("summary_pills", [])
+			if not pills.is_empty():
+				lv.add_child(UITheme.make_delta_pills_row(pills, 7))
 
 		var eq_btn := Button.new()
-		eq_btn.text = "装备" if can_eq else "职业不符"
-		eq_btn.disabled = not can_eq
-		UITheme.style_button(eq_btn, col, can_eq, 13, 12, 6)
+		if can_eq:
+			var arr_s: String = str(cmp["arrow"])
+			eq_btn.text = "装备 %s" % arr_s if arr_s != "=" else "装备"
+			eq_btn.disabled = false
+			var btn_col: Color = UITheme.EMERALD if str(cmp["trend"]) in ["up", "mixed_up"] else col
+			UITheme.style_button(eq_btn, btn_col, true, 12, 12, 6)
+		else:
+			eq_btn.text = str(cmp["reason"])
+			eq_btn.disabled = true
+			UITheme.style_button(eq_btn, UITheme.TEXT_MUTED, false, 11, 10, 6)
 		var cap_id: String = it.id
 		eq_btn.pressed.connect(func() -> void:
 			gs.equip_item(u, cap_id)

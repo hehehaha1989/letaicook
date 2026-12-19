@@ -7,6 +7,7 @@ func _init() -> void:
 		"res://scenes/hub.tscn",
 		"res://scenes/character_page.tscn",
 		"res://scenes/class_hall.tscn",
+		"res://scenes/armory_shop.tscn",
 		"res://scenes/dungeon.tscn",
 		"res://scenes/battle.tscn",
 	]
@@ -20,6 +21,7 @@ func _init() -> void:
 
 	var instances: Array[Node] = []
 	var hub_inst: Node = null
+	var shop_inst: Node = null
 	var battle_inst: Node = null
 	var dungeon_inst: Node = null
 	for spath in scenes:
@@ -37,11 +39,54 @@ func _init() -> void:
 		instances.append(inst)
 		if spath == "res://scenes/hub.tscn":
 			hub_inst = inst
+		elif spath == "res://scenes/armory_shop.tscn":
+			shop_inst = inst
 		elif spath == "res://scenes/battle.tscn":
 			battle_inst = inst
 		elif spath == "res://scenes/dungeon.tscn":
 			dungeon_inst = inst
 		await process_frame
+
+	# Verify Armory Shop displays job tags, party eligibility, gender badges, and ↑/↓ indicators cleanly
+	if shop_inst != null:
+		var shop_texts: Array[String] = []
+		var sstack: Array[Node] = [shop_inst]
+		while not sstack.is_empty():
+			var n: Node = sstack.pop_back()
+			if n is Label:
+				shop_texts.append((n as Label).text)
+			elif n is Button:
+				shop_texts.append((n as Button).text)
+			for ch in n.get_children():
+				sstack.append(ch)
+		var joined_shop: String = "\n".join(shop_texts)
+		if not joined_shop.contains("职业：社区安保队长") or not joined_shop.contains("队伍可装备：") or not joined_shop.contains("↑"):
+			print("FAIL: Armory Shop missing job badge, party eligibility, or ↑ indicator on Weapons tab")
+			ok = false
+		# Switch through Armor, Accessory, Consumables, and Sell tabs to ensure zero runtime errors
+		for tab_i in [1, 2, 3, 4, 0]:
+			shop_inst._shop_tab = tab_i
+			shop_inst._refresh()
+			await process_frame
+		# Verify ↓ indicator renders when Kyle equips T2 heavy_tonfa and views T1 baton_std
+		gs.buy_and_equip_item("heavy_tonfa", gs.roster[0])
+		shop_inst._shop_tab = 0
+		shop_inst._job_filter = "riot_guard"
+		shop_inst._focused_item_id = "baton_std"
+		shop_inst._refresh()
+		await process_frame
+		var down_texts: Array[String] = []
+		var dstack: Array[Node] = [shop_inst]
+		while not dstack.is_empty():
+			var dn: Node = dstack.pop_back()
+			if dn is Label:
+				down_texts.append((dn as Label).text)
+			for ch in dn.get_children():
+				dstack.append(ch)
+		if not "\n".join(down_texts).contains("↓"):
+			print("FAIL: Armory Shop missing ↓ indicator when comparing lower-tier weapon")
+			ok = false
+		gs.reset_to_defaults(true)
 
 	# Verify Hub TRAINING_GYM modal explicitly shows per-click BP gains on all 6 stat buttons
 	if hub_inst != null:

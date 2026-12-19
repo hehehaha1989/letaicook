@@ -12,6 +12,7 @@ const MAX_SLOT_CAP: int = 6
 
 @export var id: String = ""
 @export var unit_name: String = ""
+@export var gender: int = ItemData.GenderReq.MALE
 @export var job_name: String = ""
 @export var job_key: String = ""
 @export var portrait_path: String = ""
@@ -77,6 +78,14 @@ func _get_equipped_items() -> Array[ItemData]:
 			if it != null:
 				items.append(it)
 	return items
+
+
+func get_gender_symbol() -> String:
+	return "♀" if gender == ItemData.GenderReq.FEMALE else "♂"
+
+
+func get_gender_label() -> String:
+	return "女性" if gender == ItemData.GenderReq.FEMALE else "男性"
 
 
 func get_job_display_title(jkey_override: String = "") -> String:
@@ -244,14 +253,19 @@ func get_stats_preview_for_job(target_job_key: String, replacement_weapon_id: St
 		if it == null:
 			continue
 		if it.item_type == ItemData.ItemType.WEAPON:
-			if j != null and it.weapon_category != j.weapon_category:
+			if it.required_job_key != "":
+				if it.required_job_key != target_job_key:
+					continue
+			elif j != null and it.weapon_category != j.weapon_category:
 				continue
 			has_compatible_weapon = true
 		items.append(it)
 	if not has_compatible_weapon and replacement_weapon_id != "":
 		var rw: ItemData = ItemCatalog.get_item(replacement_weapon_id)
-		if rw != null and rw.item_type == ItemData.ItemType.WEAPON and (j == null or rw.weapon_category == j.weapon_category):
-			items.append(rw)
+		if rw != null and rw.item_type == ItemData.ItemType.WEAPON:
+			var rw_ok: bool = (rw.required_job_key == target_job_key) if rw.required_job_key != "" else (j == null or rw.weapon_category == j.weapon_category)
+			if rw_ok:
+				items.append(rw)
 
 	var eq_hp: int = 0
 	var eq_mp: int = 0

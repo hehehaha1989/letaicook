@@ -307,3 +307,86 @@ static func make_framed_icon(tex_path: String, size_px: Vector2, border_col: Col
 		tr.texture = tex
 	frame.add_child(tr)
 	return frame
+
+
+static func rarity_color(rarity: int) -> Color:
+	match rarity:
+		ItemData.Rarity.RARE:
+			return CYAN
+		ItemData.Rarity.UNIQUE:
+			return GOLD
+	return Color(0.46, 0.56, 0.68)
+
+
+static func tier_color(tier: int) -> Color:
+	match tier:
+		2:
+			return CYAN
+		3:
+			return VIOLET
+		4:
+			return GOLD
+	return Color(0.46, 0.56, 0.68)
+
+
+static func gender_color(req: int) -> Color:
+	match req:
+		ItemData.GenderReq.MALE:
+			return Color(0.18, 0.52, 0.88)
+		ItemData.GenderReq.FEMALE:
+			return Color(0.88, 0.34, 0.56)
+	return EMERALD
+
+
+static func trend_color(trend: String) -> Color:
+	match trend:
+		"up", "mixed_up":
+			return EMERALD
+		"down", "mixed_down":
+			return CRIMSON
+		"mixed":
+			return AMBER
+	return TEXT_MUTED
+
+
+static func make_delta_pills_row(pills: Array, max_pills: int = 8) -> HFlowContainer:
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 5)
+	flow.add_theme_constant_override("v_separation", 4)
+	var shown: int = 0
+	for p in pills:
+		if shown >= max_pills:
+			break
+		var pdir: String = str(p.get("dir", "up"))
+		var col: Color = EMERALD if pdir == "up" else CRIMSON
+		flow.add_child(make_badge(str(p.get("label", "")), col, 11))
+		shown += 1
+	return flow
+
+
+static func add_town_nav_buttons(container: HBoxContainer, current_page: String, gs: Node, unit_idx: int) -> void:
+	var navs: Array[Dictionary] = [
+		{"key": "hub", "label": "← 街区地图 (ESC)", "path": "res://scenes/hub.tscn", "col": Color(0.42, 0.52, 0.66)},
+		{"key": "character", "label": "🏠 同伴档案 [1]", "path": "res://scenes/character_page.tscn", "col": CYAN},
+		{"key": "class_hall", "label": "✦ 职业沙龙 [2]", "path": "res://scenes/class_hall.tscn", "col": CRIMSON},
+		{"key": "armory_shop", "label": "🛍 装备百货 [3]", "path": "res://scenes/armory_shop.tscn", "col": VIOLET},
+	]
+	for n in navs:
+		var k: String = str(n["key"])
+		var is_cur: bool = (k == current_page)
+		var btn := Button.new()
+		btn.text = ("▸ " if is_cur else "") + str(n["label"])
+		btn.disabled = is_cur
+		style_button(btn, n["col"], is_cur, 13, 12, 6)
+		if not is_cur:
+			var target_path: String = str(n["path"])
+			btn.pressed.connect(func() -> void:
+				if gs != null:
+					gs.selected_hub_unit_idx = unit_idx
+					if k == "armory_shop":
+						gs.shop_filter_job_key = ""
+					gs.change_scene_fast(target_path)
+				else:
+					container.get_tree().change_scene_to_file(target_path)
+			)
+		container.add_child(btn)

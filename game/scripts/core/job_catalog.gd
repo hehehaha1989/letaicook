@@ -187,11 +187,33 @@ static func get_job(job_key: String) -> JobData:
 	return null
 
 
+static func get_job_weapon_style(job_key: String) -> String:
+	match job_key:
+		"riot_guard":
+			return "防暴棍盾"
+		"street_blade":
+			return "剑道竹剑"
+		"tactical_sniper":
+			return "竞技长弓"
+		"paramedic":
+			return "急诊医疗具"
+		"netrunner":
+			return "移动开发终端"
+		"demolitionist":
+			return "舞台声光筒"
+		"street_brawler":
+			return "拳击格斗套"
+		"fixer":
+			return "手冲咖啡器"
+	return "职业专属器材"
+
+
 static func get_character_profile(unit_id: String) -> Dictionary:
 	match unit_id:
 		"kyle_vanguard":
 			return {
 				"codename": "NO.01",
+				"gender": ItemData.GenderReq.MALE,
 				"title": "热心靠谱的街区大哥",
 				"trait_name": "可靠肩膀",
 				"trait_desc": "体格厚实、性格沉稳；即使转职任何通用都市职业，依然自带更高的体力与防御修正，站在前排格外安心。",
@@ -202,6 +224,7 @@ static func get_character_profile(unit_id: String) -> Dictionary:
 		"linche_striker":
 			return {
 				"codename": "NO.02",
+				"gender": ItemData.GenderReq.MALE,
 				"title": "活力满满的剑道少年",
 				"trait_name": "天生节奏感",
 				"trait_desc": "反应极快、行动利落；即使转职通用职业，也会展现更亮眼的速度、暴击与闪避成长，打法灵动爽快。",
@@ -212,6 +235,7 @@ static func get_character_profile(unit_id: String) -> Dictionary:
 		"suwan_sniper":
 			return {
 				"codename": "NO.03",
+				"gender": ItemData.GenderReq.FEMALE,
 				"title": "温柔理性的知性前辈",
 				"trait_name": "细腻洞察",
 				"trait_desc": "观察入微、心思缜密；转职通用职业时显著增强精力容量、命中率与技巧系数，无论护理还是策划都游刃有余。",
@@ -221,6 +245,7 @@ static func get_character_profile(unit_id: String) -> Dictionary:
 			}
 	return {
 		"codename": "MEMBER",
+		"gender": ItemData.GenderReq.MALE,
 		"title": "商店街伙伴",
 		"trait_name": "都市历练",
 		"trait_desc": "均衡实用的现代都市生活素养。",

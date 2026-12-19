@@ -809,20 +809,58 @@ func _rebuild_modal_body() -> void:
 				var it: ItemData = ItemCatalog.get_item(iid)
 				if it == null:
 					continue
+				var is_equip: bool = (it.item_type != ItemData.ItemType.CONSUMABLE)
 				var item_card := PanelContainer.new()
-				item_card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_CARD, UITheme.BORDER_SOFT, 8, 1, 0, 12, 8))
+				item_card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_CARD, UITheme.tier_color(it.gear_tier) if is_equip else UITheme.BORDER_SOFT, 8, 1, 3 if is_equip else 0, 12, 8))
 				_modal_body.add_child(item_card)
 
 				var row := HBoxContainer.new()
 				row.add_theme_constant_override("separation", 10)
 				item_card.add_child(row)
 
-				var owned_txt: String = ""
+				var lv := VBoxContainer.new()
+				lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				lv.add_theme_constant_override("separation", 4)
+				row.add_child(lv)
+
+				var hr := HFlowContainer.new()
+				hr.add_theme_constant_override("h_separation", 5)
+				hr.add_theme_constant_override("v_separation", 3)
+				lv.add_child(hr)
+				hr.add_child(UITheme.make_badge("8折", UITheme.EMERALD, 10))
+				if is_equip:
+					hr.add_child(UITheme.make_badge(ItemData.tier_label(it.gear_tier), UITheme.tier_color(it.gear_tier), 10))
+					if it.item_type == ItemData.ItemType.WEAPON and it.required_job_key != "":
+						var rj: JobData = JobCatalog.get_job(it.required_job_key)
+						hr.add_child(UITheme.make_badge("职业：%s" % (rj.display_name if rj != null else it.required_job_key), rj.accent_color if rj != null else UITheme.CYAN, 10))
+					elif it.item_type == ItemData.ItemType.ARMOR or it.item_type == ItemData.ItemType.ACCESSORY:
+						hr.add_child(UITheme.make_badge(ItemData.gender_label(it.gender_req), UITheme.gender_color(it.gender_req), 10))
+				hr.add_child(UITheme.make_label(it.display_name, 14, UITheme.TEXT_PRIMARY))
 				if it.item_type == ItemData.ItemType.CONSUMABLE:
-					owned_txt = " [持有:%d]" % gs.get_consumable_count(iid)
-				var lbl := UITheme.make_label("[8折|%s] %s%s — %s" % [ItemCatalog.get_rarity_tag(it.rarity), it.display_name, owned_txt, it.description], 13, UITheme.TEXT_PRIMARY, true)
-				lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				row.add_child(lbl)
+					hr.add_child(UITheme.make_badge("持有:%d" % gs.get_consumable_count(iid), UITheme.EMERALD, 10))
+
+				lv.add_child(UITheme.make_label(ItemCatalog.format_item_stats_brief(it) if is_equip else it.description, 12, UITheme.TEXT_SECONDARY, true))
+
+				if is_equip:
+					var pinfo: Dictionary = ItemCatalog.get_party_equip_info(gs.roster, it)
+					var eq_now: Array = pinfo.get("equip_now", [])
+					var pf := HFlowContainer.new()
+					pf.add_theme_constant_override("h_separation", 5)
+					pf.add_theme_constant_override("v_separation", 3)
+					lv.add_child(pf)
+					if not eq_now.is_empty():
+						pf.add_child(UITheme.make_label("队伍可装：", 11, UITheme.TEXT_SECONDARY))
+						for pe in eq_now:
+							var pu: UnitData = pe["unit"]
+							var pcmp: Dictionary = pe["comparison"]
+							var tag_s: String = "%s%s %s" % [pu.unit_name, pu.get_gender_symbol(), "已装" if bool(pcmp["is_same_item"]) else str(pcmp["arrow"])]
+							pf.add_child(UITheme.make_badge(tag_s, UITheme.trend_color(str(pcmp["trend"])), 10))
+						var first_cmp: Dictionary = eq_now[0]["comparison"]
+						var fpills: Array = first_cmp.get("summary_pills", [])
+						if not fpills.is_empty() and not bool(first_cmp["is_same_item"]):
+							lv.add_child(UITheme.make_delta_pills_row(fpills, 6))
+					else:
+						pf.add_child(UITheme.make_badge("当前无人可直接装备", UITheme.TEXT_MUTED, 10))
 
 				var b := Button.new()
 				if bought and it.item_type != ItemData.ItemType.CONSUMABLE:
@@ -1006,26 +1044,51 @@ func _rebuild_modal_body() -> void:
 				)
 				j_grid.add_child(jb)
 
-			var gear_lbl := UITheme.make_label("当前背包装备更换:", 14, UITheme.GOLD.darkened(0.22))
+			var gear_lbl := UITheme.make_label("当前背包装备更换（%s %s · 限【%s】武器 / %s或通用服饰配饰）:" % [u.unit_name, u.get_gender_symbol(), u.job_name, u.get_gender_label()], 14, UITheme.GOLD.darkened(0.22))
 			_modal_body.add_child(gear_lbl)
 
 			for eq_id in gs.equipment_inventory:
 				var it: ItemData = ItemCatalog.get_item(eq_id)
 				if it == null:
 					continue
+				var cmp: Dictionary = ItemCatalog.compare_equip_for_unit(u, it)
+				var can_eq: bool = bool(cmp["can_equip"])
 				var eq_card := PanelContainer.new()
-				eq_card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_CARD, UITheme.BORDER_SOFT, 8, 1, 0, 12, 8))
+				eq_card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_CARD, UITheme.tier_color(it.gear_tier) if can_eq else UITheme.BORDER_SOFT, 8, 1, 3 if can_eq else 0, 12, 8))
 				_modal_body.add_child(eq_card)
 				var row := HBoxContainer.new()
 				row.add_theme_constant_override("separation", 10)
 				eq_card.add_child(row)
-				var lbl := UITheme.make_label("%s — %s" % [it.display_name, it.description], 13, UITheme.TEXT_PRIMARY, true)
-				lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				row.add_child(lbl)
+
+				var lv := VBoxContainer.new()
+				lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				lv.add_theme_constant_override("separation", 3)
+				row.add_child(lv)
+
+				var hr := HFlowContainer.new()
+				hr.add_theme_constant_override("h_separation", 5)
+				hr.add_theme_constant_override("v_separation", 3)
+				lv.add_child(hr)
+				hr.add_child(UITheme.make_badge(ItemData.tier_label(it.gear_tier), UITheme.tier_color(it.gear_tier), 10))
+				if it.item_type == ItemData.ItemType.WEAPON and it.required_job_key != "":
+					var rj: JobData = JobCatalog.get_job(it.required_job_key)
+					hr.add_child(UITheme.make_badge("职业：%s" % (rj.display_name if rj != null else it.required_job_key), UITheme.CYAN if can_eq else UITheme.CRIMSON, 10))
+				elif it.item_type == ItemData.ItemType.ARMOR or it.item_type == ItemData.ItemType.ACCESSORY:
+					hr.add_child(UITheme.make_badge(ItemData.gender_label(it.gender_req), UITheme.gender_color(it.gender_req) if can_eq else UITheme.CRIMSON, 10))
+				hr.add_child(UITheme.make_label(it.display_name, 13, UITheme.TEXT_PRIMARY if can_eq else UITheme.TEXT_MUTED))
+				if can_eq and not bool(cmp["is_same_item"]):
+					hr.add_child(UITheme.make_badge(str(cmp["arrow"]), UITheme.trend_color(str(cmp["trend"])), 10))
+
+				lv.add_child(UITheme.make_label(ItemCatalog.format_item_stats_brief(it), 11, UITheme.TEXT_SECONDARY, true))
+				if can_eq and not bool(cmp["is_same_item"]):
+					var pills: Array = cmp.get("summary_pills", [])
+					if not pills.is_empty():
+						lv.add_child(UITheme.make_delta_pills_row(pills, 6))
+
 				var eq_btn := Button.new()
-				eq_btn.text = "装备"
-				eq_btn.disabled = not gs.can_unit_equip_item(u, eq_id)
-				UITheme.style_button(eq_btn, UITheme.GOLD, not eq_btn.disabled, 13, 12, 6)
+				eq_btn.text = ("装备 " + str(cmp["arrow"])) if (can_eq and str(cmp["arrow"]) != "=") else ("装备" if can_eq else str(cmp["reason"]))
+				eq_btn.disabled = not can_eq
+				UITheme.style_button(eq_btn, UITheme.EMERALD if (can_eq and str(cmp["trend"]) in ["up", "mixed_up"]) else UITheme.GOLD, can_eq, 12, 12, 6)
 				var cap_eq: String = eq_id
 				eq_btn.pressed.connect(func() -> void:
 					gs.equip_item(u, cap_eq)

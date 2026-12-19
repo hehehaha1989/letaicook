@@ -3,6 +3,7 @@ extends Control
 var _unit_idx: int = 0
 var _selected_job_key: String = ""
 
+var _nav_box: HBoxContainer
 var _notice_label: Label
 var _char_tabs: HBoxContainer
 var _job_list_vbox: VBoxContainer
@@ -23,6 +24,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
 			_go_hub()
+		elif event.keycode == KEY_1:
+			_go_char_page()
+		elif event.keycode == KEY_3:
+			_go_shop(_selected_job_key)
 		elif event.keycode == KEY_TAB:
 			var gs: Node = get_node_or_null("/root/GameState")
 			if gs != null and gs.roster.size() > 0:
@@ -35,6 +40,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _go_hub() -> void:
 	var gs: Node = get_node_or_null("/root/GameState")
 	if gs != null:
+		gs.selected_hub_unit_idx = _unit_idx
 		gs.change_scene_fast("res://scenes/hub.tscn")
 	else:
 		get_tree().change_scene_to_file("res://scenes/hub.tscn")
@@ -47,6 +53,17 @@ func _go_char_page() -> void:
 		gs.change_scene_fast("res://scenes/character_page.tscn")
 	else:
 		get_tree().change_scene_to_file("res://scenes/character_page.tscn")
+
+
+func _go_shop(job_filter: String = "") -> void:
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null:
+		gs.selected_hub_unit_idx = _unit_idx
+		gs.shop_initial_tab = 0
+		gs.shop_filter_job_key = job_filter
+		gs.change_scene_fast("res://scenes/armory_shop.tscn")
+	else:
+		get_tree().change_scene_to_file("res://scenes/armory_shop.tscn")
 
 
 func _ensure_valid_selected_job(u: UnitData) -> void:
@@ -66,34 +83,30 @@ func _build_ui() -> void:
 	root_vbox.add_theme_constant_override("separation", 10)
 	add_child(root_vbox)
 
-	# Top Bar
+	# Top Bar with Unified Town Navigation
 	var top_panel := PanelContainer.new()
 	top_panel.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_DEEP, UITheme.BORDER_SOFT, 12, 1, 4, 14, 8))
 	root_vbox.add_child(top_panel)
 
+	var top_vbox := VBoxContainer.new()
+	top_vbox.add_theme_constant_override("separation", 6)
+	top_panel.add_child(top_vbox)
+
 	var top_row := HBoxContainer.new()
 	top_row.add_theme_constant_override("separation", 12)
-	top_panel.add_child(top_row)
-
-	var back_btn := Button.new()
-	back_btn.text = "← 返回街区 (ESC)"
-	UITheme.style_button(back_btn, UITheme.CYAN, false, 13, 12, 6)
-	back_btn.pressed.connect(_go_hub)
-	top_row.add_child(back_btn)
+	top_vbox.add_child(top_row)
 
 	var title_box := VBoxContainer.new()
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_box.add_theme_constant_override("separation", 0)
 	top_row.add_child(title_box)
-	title_box.add_child(UITheme.make_label("市民职业沙龙 · 职业介绍与技能路线图", 18, UITheme.TEXT_PRIMARY))
-	_notice_label = UITheme.make_label("选择任意都市职业即可预览转职属性变化、角色专属风格特化，以及 JLv.1~4 完整技能路线图。", 12, UITheme.TEXT_SECONDARY)
+	title_box.add_child(UITheme.make_label("市民职业沙龙 · 职业介绍、专属武器树与技能路线图", 18, UITheme.TEXT_PRIMARY))
+	_notice_label = UITheme.make_label("选择任意都市职业即可预览转职属性变化、专属武器成长路线，以及 JLv.1~4 完整技能路线图。", 12, UITheme.TEXT_SECONDARY)
 	title_box.add_child(_notice_label)
 
-	var char_btn := Button.new()
-	char_btn.text = "同伴档案与装扮 →"
-	UITheme.style_button(char_btn, UITheme.CYAN, false, 13, 14, 7)
-	char_btn.pressed.connect(_go_char_page)
-	top_row.add_child(char_btn)
+	_nav_box = HBoxContainer.new()
+	_nav_box.add_theme_constant_override("separation", 8)
+	top_vbox.add_child(_nav_box)
 
 	# Character Switcher Strip
 	_char_tabs = HBoxContainer.new()
@@ -163,6 +176,9 @@ func _refresh() -> void:
 	_ensure_valid_selected_job(u)
 	_notice_label.text = gs.last_notice
 
+	_clear(_nav_box)
+	UITheme.add_town_nav_buttons(_nav_box, "class_hall", gs, _unit_idx)
+
 	_build_char_tabs(gs)
 	_build_job_list(u)
 	_build_job_detail(gs, u)
@@ -210,7 +226,7 @@ func _build_char_tabs(gs: Node) -> void:
 		info.add_theme_constant_override("separation", 1)
 		row.add_child(info)
 
-		var n_lbl := UITheme.make_label("%s  ·  Lv.%d" % [u.unit_name, u.level], 14, UITheme.TEXT_PRIMARY)
+		var n_lbl := UITheme.make_label("%s %s · Lv.%d" % [u.unit_name, u.get_gender_symbol(), u.level], 14, UITheme.TEXT_PRIMARY)
 		n_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		info.add_child(n_lbl)
 		var j_lbl := UITheme.make_label("%s (JLv.%d)" % [u.get_job_display_title(), u.get_job_level(u.job_key)], 12, accent.darkened(0.20) if is_sel else UITheme.TEXT_SECONDARY)
@@ -289,7 +305,8 @@ func _build_job_list(u: UnitData) -> void:
 		elif u.mastered_jobs.has(jd.id):
 			top_r.add_child(UITheme.make_badge("精通", UITheme.EMERALD, 10))
 
-		var sub_txt: String = ("%s · %s" % [v_title, JobData.category_label(jd.weapon_category)]) if not jd.is_exclusive else ("%s · %s" % [jd.role_tag, JobData.category_label(jd.weapon_category)])
+		var w_style: String = JobCatalog.get_job_weapon_style(jd.id)
+		var sub_txt: String = ("%s · 专属%s" % [v_title, w_style]) if not jd.is_exclusive else ("%s · 专属%s" % [jd.role_tag, w_style])
 		var sub_l := UITheme.make_label(sub_txt, 11, jd.accent_color.darkened(0.22))
 		sub_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		info.add_child(sub_l)
@@ -371,7 +388,7 @@ func _build_job_detail(gs: Node, u: UnitData) -> void:
 	else:
 		title_row.add_child(UITheme.make_badge("个人招牌职业", UITheme.GOLD, 12))
 	title_row.add_child(UITheme.make_badge(jd.role_tag, jd.accent_color, 11))
-	title_row.add_child(UITheme.make_badge(JobData.category_label(jd.weapon_category), Color(0.45, 0.56, 0.72), 11))
+	title_row.add_child(UITheme.make_badge("专属武器：%s" % JobCatalog.get_job_weapon_style(jd.id), UITheme.VIOLET, 11))
 	title_row.add_child(UITheme.make_badge("MOV %d · 射程 %d-%d" % [jd.move_range, jd.min_attack_range, jd.max_attack_range], UITheme.CYAN, 11))
 
 	h_info.add_child(UITheme.make_label(jd.lore_text, 13, UITheme.TEXT_PRIMARY, true))
@@ -472,6 +489,68 @@ func _build_job_detail(gs: Node, u: UnitData) -> void:
 			else:
 				d_str = "±0%"
 		gr_v.add_child(UITheme.make_stat_row(str(sm["n"]), "%d%%" % ng, clampf(float(ng) / 130.0, 0.08, 1.0), sm["c"], d_str, d_col, 36))
+
+	# 2.5 Job-Bound Weapon Progression Strip (Like a Dragon T1 -> T2 -> T3 -> T4)
+	var job_weapons: Array[ItemData] = ItemCatalog.get_weapons_for_job(jd.id, true)
+	if not job_weapons.is_empty():
+		var w_head_row := HBoxContainer.new()
+		w_head_row.add_theme_constant_override("separation", 8)
+		_detail_vbox.add_child(w_head_row)
+
+		var w_sec := UITheme.make_section_header(
+			"本职业专属武器路线 · %s（严格职业绑定）" % JobCatalog.get_job_weapon_style(jd.id),
+			UITheme.VIOLET,
+			"T1入门 → T2进阶 → T3专业"
+		)
+		w_sec.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		w_head_row.add_child(w_sec)
+
+		var go_w_shop := Button.new()
+		go_w_shop.text = "🛍 去百货选购【%s】武器 →" % jd.display_name
+		UITheme.style_button(go_w_shop, jd.accent_color, false, 12, 12, 5)
+		var cap_shop_jk: String = jd.id
+		go_w_shop.pressed.connect(func() -> void: _go_shop(cap_shop_jk))
+		w_head_row.add_child(go_w_shop)
+
+		var w_row := HBoxContainer.new()
+		w_row.add_theme_constant_override("separation", 6)
+		_detail_vbox.add_child(w_row)
+
+		for wi in range(job_weapons.size()):
+			var wit: ItemData = job_weapons[wi]
+			var is_equipped_here: bool = (u.weapon_id == wit.id)
+			var inv_cnt: int = gs.equipment_inventory.count(wit.id)
+			var tcol: Color = UITheme.tier_color(wit.gear_tier)
+			var wcard := PanelContainer.new()
+			wcard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var wbg: Color = UITheme.soft_tint(UITheme.EMERALD, 0.90) if is_equipped_here else UITheme.BG_CARD
+			wcard.add_theme_stylebox_override("panel", UITheme.make_panel(wbg, UITheme.EMERALD if is_equipped_here else tcol, 8, 2 if is_equipped_here else 1, 3, 9, 7))
+			w_row.add_child(wcard)
+
+			var wv := VBoxContainer.new()
+			wv.add_theme_constant_override("separation", 3)
+			wcard.add_child(wv)
+
+			var wt := HBoxContainer.new()
+			wt.add_theme_constant_override("separation", 4)
+			wv.add_child(wt)
+			wt.add_child(UITheme.make_badge(ItemData.tier_label(wit.gear_tier), tcol, 10))
+			if is_equipped_here:
+				wt.add_child(UITheme.make_badge("已装备", UITheme.EMERALD, 10))
+			elif inv_cnt > 0:
+				wt.add_child(UITheme.make_badge("库存×%d" % inv_cnt, UITheme.GOLD, 10))
+			elif wit.rarity == ItemData.Rarity.UNIQUE:
+				wt.add_child(UITheme.make_badge("头目限定", UITheme.GOLD, 10))
+			else:
+				wt.add_child(UITheme.make_badge("%d经费" % wit.price, UITheme.TEXT_SECONDARY, 10))
+
+			wv.add_child(UITheme.make_label(wit.display_name, 12, UITheme.TEXT_PRIMARY, true))
+			wv.add_child(UITheme.make_label(ItemCatalog.format_item_stats_brief(wit), 11, UITheme.TEXT_SECONDARY, true))
+
+			if wi < job_weapons.size() - 1:
+				var warr := UITheme.make_label("▸", 16, tcol)
+				warr.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+				w_row.add_child(warr)
 
 	# 3. Visual Job Skill Roadmap (JLv.1 -> JLv.2 -> JLv.3 -> JLv.4 Mastery)
 	_detail_vbox.add_child(UITheme.make_section_header(
@@ -659,15 +738,15 @@ func _build_job_detail(gs: Node, u: UnitData) -> void:
 		var plan_ret_w: ItemData = ItemCatalog.get_item(plan_ret_id) if plan_ret_id != "" else null
 		if plan_src == "starter" and plan_w != null:
 			if plan_ret_w != null:
-				warn_text = "提示：原武器【%s】将安全退回仓库；因暂无%s，转职将免费补发并装备【%s】。" % [plan_ret_w.display_name, JobData.category_label(jd.weapon_category), plan_w.display_name]
+				warn_text = "提示：武器与职业严格绑定！原武器【%s】将退回储物柜，并免费补发【%s】基础武器【%s】。" % [plan_ret_w.display_name, jd.display_name, plan_w.display_name]
 			else:
-				warn_text = "提示：因当前无适配%s，转职将免费补发并装备基础武器【%s】。" % [JobData.category_label(jd.weapon_category), plan_w.display_name]
+				warn_text = "提示：转职将免费补发并装备【%s】基础武器【%s】。" % [jd.display_name, plan_w.display_name]
 			warn_col = UITheme.EMERALD.darkened(0.15)
 		elif plan_src == "inventory" and plan_w != null:
 			if plan_ret_w != null:
-				warn_text = "提示：原武器【%s】将退回仓库，并自动换上仓库适配武器【%s】。" % [plan_ret_w.display_name, plan_w.display_name]
+				warn_text = "提示：原武器【%s】将退回储物柜，并自动换上储物柜中最强【%s】专属武器【%s】。" % [plan_ret_w.display_name, jd.display_name, plan_w.display_name]
 			else:
-				warn_text = "提示：转职后将自动从仓库装备适配武器【%s】。" % plan_w.display_name
+				warn_text = "提示：转职后将自动从储物柜装备【%s】专属武器【%s】。" % [jd.display_name, plan_w.display_name]
 			warn_col = UITheme.CYAN.darkened(0.15)
 
 	var warn_lbl := UITheme.make_label(warn_text, 13, warn_col, true)

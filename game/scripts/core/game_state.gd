@@ -1,7 +1,7 @@
 class_name GameStateData
 extends Node
 
-const SAVE_VERSION: int = 3
+const SAVE_VERSION: int = 4
 const SAVE_PATH: String = "user://project_vigil_save.json"
 const TIME_LABELS: Array[String] = ["白天", "黄昏", "夜晚"]
 const INITIAL_CREDITS: int = 800
@@ -19,6 +19,9 @@ var time_slot: int = 0
 var credits: int = INITIAL_CREDITS
 var bp: int = 150
 var selected_hub_unit_idx: int = 0
+var shop_initial_tab: int = 0
+var shop_filter_job_key: String = ""
+var character_initial_tab: int = 0
 
 var roster: Array[UnitData] = []
 var consumables: Dictionary = {}
@@ -45,6 +48,7 @@ const PREWARM_SCENE_PATHS: Array[String] = [
 	"res://scenes/hub.tscn",
 	"res://scenes/character_page.tscn",
 	"res://scenes/class_hall.tscn",
+	"res://scenes/armory_shop.tscn",
 	"res://scenes/dungeon.tscn",
 	"res://scenes/battle.tscn",
 	"res://assets/generated/tile_floor.glb",
@@ -58,12 +62,50 @@ const PREWARM_SCENE_PATHS: Array[String] = [
 
 
 func _ready() -> void:
+	if DisplayServer.get_name() != "headless":
+		_setup_initial_window()
 	if not load_from_disk():
 		reset_to_defaults(false)
 	if DisplayServer.get_name() != "headless":
 		call_deferred("_start_background_prewarm")
 	else:
 		set_process(false)
+
+
+func _setup_initial_window() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	for arg in OS.get_cmdline_args():
+		if arg == "--resolution" or arg.begins_with("--resolution="):
+			return
+	var win: Window = get_window()
+	if win == null:
+		return
+	var screen_idx: int = DisplayServer.window_get_current_screen()
+	var usable: Rect2i = DisplayServer.screen_get_usable_rect(screen_idx)
+	if usable.size.x > 640 and usable.size.y > 400:
+		var target_w: int = int(round(float(usable.size.x) * 0.88))
+		var target_h: int = int(round(float(usable.size.y) * 0.88))
+		win.size = Vector2i(target_w, target_h)
+		win.position = usable.position + Vector2i((usable.size.x - target_w) / 2, (usable.size.y - target_h) / 2)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11:
+		toggle_fullscreen()
+
+
+func toggle_fullscreen() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var mode: DisplayServer.WindowMode = DisplayServer.window_get_mode()
+	if mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		_setup_initial_window()
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
 func _start_background_prewarm() -> void:
@@ -200,9 +242,11 @@ func _build_default_unit(
 	armor_id: String
 ) -> UnitData:
 	var jd: JobData = JobCatalog.get_job(p_job_key)
+	var prof: Dictionary = JobCatalog.get_character_profile(p_id)
 	var u := UnitData.new()
 	u.id = p_id
 	u.unit_name = p_name
+	u.gender = int(prof.get("gender", ItemData.GenderReq.MALE))
 	u.job_key = p_job_key
 	u.job_name = jd.display_name if jd != null else p_job_key
 	u.portrait_path = p_portrait
@@ -277,7 +321,7 @@ func reset_to_defaults(delete_save: bool = false) -> void:
 		_build_default_unit(
 			"linche_striker", "林澈", "street_blade", "res://assets/art/portrait_linche.jpg",
 			20, 12, 8, 4, 9, 9, "unit_striker",
-			["twin_slash"], ["momentum", "ambush_strike"], "carbon_katana", ""
+			["twin_slash"], ["momentum", "ambush_strike"], "sb_practice_shinai", ""
 		),
 		_build_default_unit(
 			"suwan_sniper", "苏晚", "tactical_sniper", "res://assets/art/portrait_suwan.jpg",
@@ -294,16 +338,16 @@ func reset_to_defaults(delete_save: bool = false) -> void:
 # Jobs, DP Learning, Cross-Job Skill/Mastery Equip & Slot Expansion
 # ==============================================================================
 
-func find_best_compatible_weapon_in_inventory(weapon_category: int) -> String:
+func find_best_compatible_weapon_in_inventory(job_key: String) -> String:
 	var best_id: String = ""
 	var best_score: int = -1
 	for eq_id in equipment_inventory:
 		var it: ItemData = ItemCatalog.get_item(eq_id)
 		if it == null or it.item_type != ItemData.ItemType.WEAPON:
 			continue
-		if it.weapon_category != weapon_category:
+		if it.required_job_key != job_key:
 			continue
-		var score: int = it.rarity * 10000 + it.price * 10 + it.atk_bonus
+		var score: int = it.gear_tier * 100000 + it.rarity * 10000 + it.get_power_score() * 10 + it.price
 		if score > best_score:
 			best_score = score
 			best_id = eq_id
@@ -320,15 +364,15 @@ func get_weapon_after_job_switch(unit: UnitData, target_job_key: String) -> Dict
 	var returned_id: String = ""
 	if unit.weapon_id != "":
 		var cur_w: ItemData = ItemCatalog.get_item(unit.weapon_id)
-		if cur_w != null and cur_w.weapon_category == jd.weapon_category:
+		if cur_w != null and cur_w.required_job_key == target_job_key:
 			return {"weapon_id": unit.weapon_id, "source": "keep", "returned_weapon_id": ""}
 		returned_id = unit.weapon_id
 
-	var inv_w_id: String = find_best_compatible_weapon_in_inventory(jd.weapon_category)
+	var inv_w_id: String = find_best_compatible_weapon_in_inventory(target_job_key)
 	if inv_w_id != "":
 		return {"weapon_id": inv_w_id, "source": "inventory", "returned_weapon_id": returned_id}
 
-	var starter_id: String = ItemCatalog.get_basic_weapon_id(jd.weapon_category)
+	var starter_id: String = ItemCatalog.get_basic_weapon_id(target_job_key)
 	return {"weapon_id": starter_id, "source": "starter", "returned_weapon_id": returned_id}
 
 
@@ -648,25 +692,73 @@ func buy_item(item_id: String) -> bool:
 	credits -= it.price
 	if it.item_type == ItemData.ItemType.CONSUMABLE:
 		add_consumable(item_id, 1)
-		last_notice = "购买补剂【%s】(-%d 信用点，现持有 %d)" % [it.display_name, it.price, get_consumable_count(item_id)]
+		last_notice = "购买补剂【%s】(-%d 经费，现持有 %d)" % [it.display_name, it.price, get_consumable_count(item_id)]
 	else:
 		equipment_inventory.append(item_id)
-		last_notice = "购入装备【%s】(-%d 信用点，已存入装备库)" % [it.display_name, it.price]
+		last_notice = "购入装备【%s】(-%d 经费，已存入装备库)" % [it.display_name, it.price]
+	save_to_disk()
+	return true
+
+
+func buy_and_equip_item(item_id: String, unit: UnitData) -> bool:
+	var it: ItemData = ItemCatalog.get_item(item_id)
+	if it == null or it.item_type == ItemData.ItemType.CONSUMABLE or it.price <= 0 or credits < it.price:
+		return false
+	if not can_unit_equip_item(unit, item_id):
+		return false
+	credits -= it.price
+	var old_id: String = ""
+	match it.item_type:
+		ItemData.ItemType.WEAPON:
+			old_id = unit.weapon_id
+			unit.weapon_id = item_id
+		ItemData.ItemType.ARMOR:
+			old_id = unit.armor_id
+			unit.armor_id = item_id
+		ItemData.ItemType.ACCESSORY:
+			old_id = unit.accessory_id
+			unit.accessory_id = item_id
+	if old_id != "":
+		equipment_inventory.append(old_id)
+		var old_it: ItemData = ItemCatalog.get_item(old_id)
+		last_notice = "%s 购入并立即装备【%s】(-%d 经费，原装备【%s】已退回储物柜)" % [unit.unit_name, it.display_name, it.price, old_it.display_name if old_it != null else old_id]
+	else:
+		last_notice = "%s 购入并立即装备【%s】(-%d 经费)" % [unit.unit_name, it.display_name, it.price]
+	save_to_disk()
+	return true
+
+
+func sell_item(item_id: String) -> bool:
+	var idx: int = equipment_inventory.find(item_id)
+	if idx == -1:
+		return false
+	var it: ItemData = ItemCatalog.get_item(item_id)
+	if it == null:
+		return false
+	var sell_p: int = it.get_sell_price()
+	if sell_p <= 0:
+		return false
+	equipment_inventory.remove_at(idx)
+	credits += sell_p
+	last_notice = "出售闲置装备【%s】(+%d 经费)" % [it.display_name, sell_p]
 	save_to_disk()
 	return true
 
 
 func can_unit_equip_item(unit: UnitData, item_id: String) -> bool:
-	if unit == null:
-		return false
 	var it: ItemData = ItemCatalog.get_item(item_id)
-	if it == null or it.item_type == ItemData.ItemType.CONSUMABLE:
+	if it == null:
 		return false
-	if it.item_type == ItemData.ItemType.WEAPON:
-		var jd: JobData = JobCatalog.get_job(unit.job_key)
-		if jd != null and it.weapon_category != jd.weapon_category:
-			return false
-	return true
+	var res: Dictionary = ItemCatalog.can_unit_equip(unit, it)
+	return bool(res["ok"])
+
+
+func get_equip_restriction_reason(unit: UnitData, item_id: String) -> String:
+	var it: ItemData = ItemCatalog.get_item(item_id)
+	if it == null:
+		return "未知物品"
+	var res: Dictionary = ItemCatalog.can_unit_equip(unit, it)
+	return str(res["reason"])
 
 
 func equip_item(unit: UnitData, item_id: String) -> bool:
@@ -1066,7 +1158,11 @@ func apply_dungeon_event_choice(tile_key_str: String, event_id: String, choice_i
 			details.append("获得【%s】" % it.display_name)
 
 	if bool(effects.get("random_rare_equip", false)):
-		var rare_pool: Array[String] = ["carbon_katana", "heavy_tonfa", "longshot_rifle", "trauma_kit_pro", "stealth_jacket", "sprint_boots"]
+		var rare_pool: Array[String] = [
+			"carbon_katana", "heavy_tonfa", "longshot_rifle", "trauma_kit_pro",
+			"emp_gauntlet", "breach_launcher", "brawler_pro_gloves", "fx_espresso_shaker",
+			"stealth_jacket", "m_tailored_suit", "f_trench_dress", "sprint_boots",
+		]
 		var rng := RandomNumberGenerator.new()
 		rng.randomize()
 		var picked_id: String = rare_pool[rng.randi_range(0, rare_pool.size() - 1)]
@@ -1485,5 +1581,30 @@ func load_from_disk() -> bool:
 					if m != null:
 						u.masteries.append(m)
 				break
+	_sanitize_unit_equipment()
 	sync_total_bp()
 	return true
+
+
+func _sanitize_unit_equipment() -> void:
+	for u in roster:
+		var prof: Dictionary = JobCatalog.get_character_profile(u.id)
+		u.gender = int(prof.get("gender", u.gender))
+		if u.weapon_id != "" and not can_unit_equip_item(u, u.weapon_id):
+			equipment_inventory.append(u.weapon_id)
+			u.weapon_id = ""
+		if u.weapon_id == "":
+			var best_w: String = find_best_compatible_weapon_in_inventory(u.job_key)
+			if best_w != "":
+				var idx: int = equipment_inventory.find(best_w)
+				if idx != -1:
+					equipment_inventory.remove_at(idx)
+				u.weapon_id = best_w
+			else:
+				u.weapon_id = ItemCatalog.get_basic_weapon_id(u.job_key)
+		if u.armor_id != "" and not can_unit_equip_item(u, u.armor_id):
+			equipment_inventory.append(u.armor_id)
+			u.armor_id = ""
+		if u.accessory_id != "" and not can_unit_equip_item(u, u.accessory_id):
+			equipment_inventory.append(u.accessory_id)
+			u.accessory_id = ""

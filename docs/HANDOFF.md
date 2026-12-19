@@ -4,11 +4,10 @@
 
 ## 当前阶段
 
-- **Phase 5.7：试玩体验精修（`game/`）已完成**
+- **Phase 5.9：如龙 7/8 式职业专属武器体系、男女/通用服饰配饰、全屏装备百货（含 `↑`/`↓` 对比）与多页无缝直达导航（`game/`）已完成并通过全量 4 组无头测试与实机 GPU 截屏复核**
 - **隔离原型 `kf_arena/`（Aether Foundry / 失控机核清剿 — 3D FPS 波次生存 V4 刷子/转生/8职业/24武器/零顿卡大扩张）已完成并通过全量 3 组无头测试与实机 GPU 截屏复核**
 - **下一阶段**：
-  1. 待 Nano Banana 图像生成额度冷却恢复后，可按与新版 `portrait_kyle.jpg` 一致的日系日常休闲服装重绘 `portrait_linche.jpg` 与 `portrait_suwan.jpg`（当前已完成暖阳虚化背景与色调和谐化处理，与 Galgame 主城无缝融合）。
-  2. 根据实机试玩反馈扩展音效/BGM、更多都市日常事件、同伴好感度/剧情对话或高阶进阶职业。
+  1. 根据实机试玩反馈扩展音效/BGM、更多都市日常事件、同伴好感度/剧情对话、或装备打造/高阶进阶职业。
 
 ## 已完成事项
 
@@ -46,25 +45,48 @@
      - `GameStateData` 新增 `BP_TRAINING_GAINS` 常量与 `get_bp_training_gain(stat_type)` 单一数据源（HP/MP 每次 `+3`，ATK/DEF/SPD/SKL 每次 `+1`）。
      - `HubController` 健身道馆弹窗顶部说明单次强化规则，6 张属性卡片分别醒目展示 `每次 XX +N` 徽章、修复后的累计收益徽章 `已练 M次 (累计+X)`（原为容易误解的 `已练 +M`）、`强化预览 当前→强化后 (+N)` 属性条，以及按钮直出 `✦ 消耗 C BP · 永久 XX +N`。
 
+8. **Phase 5.8 全员 Galgame 立绘画风统一 + 高分屏窗口自适应（2026-12-19）**：
+   - 使用 Nano Banana 以 `game/assets/art/portrait_kyle.jpg` 为严格画风/线稿/暖阳街景参考，重绘 `game/assets/art/portrait_linche.jpg`（炭黑短发 + 琥珀金瞳 + 天蓝/深青/米白休闲运动拉链夹克，贴合「活力满满的剑道少年」）与 `game/assets/art/portrait_suwan.jpg`（齐耳偏分黑短发 + 沉静灰蓝瞳 + 鼠尾草绿针织开衫与米白衬衫，贴合「温柔理性的知性前辈」），规格统一为 `1024×1024` JPEG，彻底移除旧版赛博发光衣、光刀、战术目镜与背带。
+   - 同步修复 `game/` 在高分屏启动窗口过小问题：`project.godot` 开启 `window/size/resizable=true`、`window/stretch/aspect="expand"` 与 `window/dpi/allow_hidpi=true`；`GameState` 启动自动按显示器可用区域 `88%` 居中放大（2880×1800 屏直出 `2534×1500`，显式传 `--resolution` 时不覆盖）并新增全局 `[F11]` 全屏切换。
+9. **Phase 5.9 如龙 7/8 式职业绑定武器树 + 男女/通用服饰配饰 + 全屏装备百货与多页无缝跳转（2026-12-19）**：
+   - **8 职业严格绑定武器阶梯（24 商店武器 + 3 头目传世武器）**：为全部 8 个职业分别打造专属武器系与 T1 入门 → T2 进阶 → T3 专业成长阶梯（如社区安保队长·防暴棍盾、剑道社主将·剑道竹剑、射箭馆教练·竞技长弓、急诊护士·急诊医疗具、全栈程序员·移动开发终端、舞台特效师·舞台声光筒、拳击健身教练·拳击格斗套、咖啡馆主理人·手冲咖啡器）；即使同为近战职业（如社区安保队长与拳击健身教练）也严格按 `required_job_key` 互斥，转职自动退回旧武器并换装库存最强本职武器或免费补发本职 T1 入门武器。
+   - **服装饰品区分男女或不限**：为 3 名角色补齐性别属性（凯尔 `♂`、林澈 `♂`、苏晚 `♀`），扩充至 9 件服饰与 9 件配饰（各含 `男女通用`、`♂ 仅限男性`、`♀ 仅限女性` 三档）及 2 件头目限定，所有装备与商店界面均显式校验与标注性别限制。
+   - **独立全屏【商店街装备百货】(`scenes/armory_shop.tscn` + `scripts/ui/armory_shop.gd`)**：
+     - 武器清晰注明所属职业与当前队伍中可装备角色（无人就职时亦提示哪些角色转职后可用）；服饰配饰清晰注明男女/通用与当前可穿戴角色。
+     - 实时与角色当前已装备物品对比，更高属性显示绿色 `+N ↑`、更低属性显示红色 `-N ↓`，并提供右侧栏选中干员逐项数值对比、一键「购买并立即装备」、按职业/当前队伍职业/性别筛选，以及闲置装备 50% 回售（限定装备自动防误卖）。
+     - 迷宫 8 折流动小摊、休息站整备、同伴档案页仓库均同步升级为同一套职业/性别徽章与 `↑`/`↓` 数值对比体验（档案页仓库按 `↑` 提升度自动置顶排序）。
+   - **多页面丝滑直达跳转**：
+     - `UITheme.add_town_nav_buttons()` 统一【街区地图】【同伴档案】【职业沙龙】【装备百货】顶部导航栏与快捷键（`[1]` 档案、`[2]` 职业、`[3]` 商店、`[ESC]` 地图、`[TAB]` 切角色），保持当前选中干员不丢失；职业沙龙新增「本职业专属武器路线（T1→T4）」横向展示条与带职业筛选一键直跳商店按钮；同伴档案与主城底栏亦支持一键直跳当前干员对应武器/服饰商店。
+   - **存档版本升级至 `SAVE_VERSION = 4`**：向下兼容读取 v2/v3 旧存档并自动清洗不合规旧装备至储物柜。
+
 ## 已执行验证与结果
 
-全部命令在仓库根目录使用 Linux 云端 Godot 4.8（`~/.local/bin/godot`）执行（2026-12-18）：
+全部命令在仓库根目录使用 Windows Godot 4.8（`E:\Godot_v4.8-stable_win64\Godot_v4.8-stable_win64_console.exe`）执行（2026-12-19）：
 
-1. `godot --headless --path game --import --quit` → 退出码 `0`（全局类缓存更新零报错）。
+1. `godot --headless --path game --import --quit` → 退出码 `0`（新场景 `armory_shop.tscn` 与全部核心/UI 脚本零报错导入）。
 2. `godot --headless --path game --script ../tools/godot/test_combat_core.gd` → `ALL_TESTS_PASSED`（退出码 `0`）。
-3. `godot --headless --path game --script ../tools/godot/test_meta_hub.gd` → `META_HUB_TESTS_PASSED`（退出码 `0`，新增 800 初始经费 3 人基础配齐 / 1 人全精选配齐验收与 `get_bp_training_gain` 校验）。
-4. `godot --headless --path game --script ../tools/godot/test_phase4_rpg.gd` → `PHASE4_RPG_TESTS_PASSED`（退出码 `0`，新增近战/远程/战术三系转职补发基础武器及仓库已有适配武器自动换装不重复刷取校验）。
-5. `godot --headless --path game --script ../tools/godot/test_scenes_smoke.gd` → `SCENE_SMOKE_TESTS_PASSED`（退出码 `0`，新增健身道馆弹窗 6 项 BP 强化按钮显式 `+3/+1` 文案校验）。
+3. `godot --headless --path game --script ../tools/godot/test_meta_hub.gd` → `META_HUB_TESTS_PASSED`（退出码 `0`）。
+4. `godot --headless --path game --script ../tools/godot/test_phase4_rpg.gd` → `PHASE4_RPG_TESTS_PASSED`（退出码 `0`，覆盖 8 职业×3 阶武器严格绑定与战力递增、同近战跨职武器互斥、男女/通用服饰配饰校验、`↑`/`↓` 数值对比、一键买装与限定装备防误卖）。
+5. `godot --headless --path game --script ../tools/godot/test_scenes_smoke.gd` → `SCENE_SMOKE_TESTS_PASSED`（退出码 `0`，全量实例化全部 6 大场景并验证装备百货 5 个页签、职业徽章、队伍可装备提示与 `↑`/`↓` 渲染）。
+6. 实机 Vulkan GPU 截屏复核（存放在对话 scratch 目录未污染仓库）：逐张核验主城底栏、装备百货武器页（`↑` 升级 / `↓` 降级）、装备百货男女服饰页、职业沙龙武器路线树与同伴档案装备整备页共 8 张 `2534×1500` 实机截图，并针对首轮复核发现的主城第 3 名干员底栏溢出与滚动条右边距偏紧完成精修与复拍验收。
 
-## 本轮修改文件清单（Phase 5.7）
+## 本轮修改文件清单（Phase 5.8 + 5.9）
 
-- `game/scripts/core/item_catalog.gd`：新增 `get_basic_weapon_id(weapon_category)`。
-- `game/scripts/core/game_state.gd`：新增 `INITIAL_CREDITS = 800`、`BP_TRAINING_GAINS`、`get_bp_training_gain()`、`find_best_compatible_weapon_in_inventory()`、`get_weapon_after_job_switch()`，升级 `switch_unit_job()` 与 `train_unit_with_bp()`。
-- `game/scripts/core/unit_data.gd`：`get_stats_preview_for_job()` 支持可选 `replacement_weapon_id` 参数以准确预览换装/补发后的面板。
-- `game/scripts/ui/class_hall.gd`：接入 `get_weapon_after_job_switch()`，刷新属性预览与底部换装/补发提示文案。
-- `game/scripts/ui/hub_controller.gd`：健身道馆 BP 永久强化界面明确展示每次强化增量、前后预览、累计收益与按钮文案。
-- `tools/godot/test_meta_hub.gd`、`tools/godot/test_phase4_rpg.gd`、`tools/godot/test_scenes_smoke.gd`：更新并扩展对应自动化验收用例。
-- `docs/HANDOFF.md`：更新交接状态与验证记录。
+- `game/scripts/core/item_data.gd`：新增 `GenderReq`、`required_job_key`、`gear_tier`、`gender_req`、回售价与综合战力评分辅助方法。
+- `game/scripts/core/unit_data.gd`：新增 `gender` 字段与性别显示辅助，更新转职属性预览按严格职业武器匹配。
+- `game/scripts/core/job_catalog.gd`：补充角色性别档案与 8 职业专属武器系名称 `get_job_weapon_style()`。
+- `game/scripts/core/item_catalog.gd`：重构为 8 职业×3 阶商店武器 + 3 头目限定武器 + 18 件男女/通用服饰配饰，新增 `compare_equip_for_unit()`、`get_party_equip_info()`、`get_weapons_for_job()` 等单一数据源对比接口。
+- `game/scripts/core/game_state.gd`：升级 `SAVE_VERSION = 4`、严格职业武器转职换装/补发、`buy_and_equip_item()`、`sell_item()`、跨页筛选传递状态、后台预热 `armory_shop.tscn` 与旧存档装备安全迁移；含 Phase 5.8 高分屏窗口自适应与 `[F11]` 全屏。
+- `game/scripts/core/dungeon_catalog.gd`：更新迷宫流动摊主库存以涵盖职业武器与男女服饰。
+- `game/scripts/ui/ui_theme.gd`：新增品阶/性别/涨跌色与 `make_delta_pills_row()`、`add_town_nav_buttons()` 跨页共享导航组件。
+- `game/scenes/armory_shop.tscn` + `game/scripts/ui/armory_shop.gd`（新增）：独立全屏【商店街装备百货】页面。
+- `game/scripts/ui/character_page.gd`：接入统一顶部导航、角色性别展示、一键直跳商店按钮与装备仓库 `↑`/`↓` 智能排序对比。
+- `game/scripts/ui/class_hall.gd`：接入统一顶部导航、职业专属武器路线（T1→T4）可视化条与带职业筛选一键跳转商店。
+- `game/scripts/ui/hub_controller.gd`：主城导航/地图钉直达全屏装备百货，底栏新增性别标、当前武器与一键「购装」入口，头目简报补全限定装备职业/性别标签。
+- `game/scripts/dungeon/dungeon_controller.gd`：迷宫 8 折流动小摊与休息站整备接入职业/性别标签与 `↑`/`↓` 数值对比。
+- `tools/godot/test_phase4_rpg.gd` & `tools/godot/test_scenes_smoke.gd`：新增完整如龙 7/8 职业武器、性别装备与装备百货 UI 自动化校验。
+- `game/assets/art/portrait_linche.jpg` & `game/assets/art/portrait_suwan.jpg` & `game/project.godot`：Phase 5.8 全员 Galgame 立绘统一与 HiDPI 窗口配置。
+- `docs/DECISIONS.md` & `docs/HANDOFF.md`：追加 ADR-009 并更新交接状态板。
 
 ## 环境与工具链状态
 
@@ -149,3 +171,5 @@
      - `test_combat_simulation.gd` → `COMBAT_SIM_TESTS_PASSED`（退出码 `0`，覆盖狂战近战/格挡/嗜血、吸血套件、智能 Overclock 0 敌转纯狂飙与提前退慢动作保留增益）。
      - `test_scenes_smoke.gd` → `SCENE_SMOKE_TESTS_PASSED`（退出码 `0`，全量校验 38 个 GLB、56 张 SVG、4 大大厅页面、HUD 零裁切、实机暂停、武士刀挥砍与特斯拉电弧枪开火）。
      - 7 张 `2534×1500` Vulkan GPU 实机截屏人工逐张复核，并针对首轮复核发现的武士刀/消防斧坐标对齐、军械库 4 轨短标签与军火商已装套件高亮状态完成二轮精修与复拍确认。
+- **2026-12-19（Phase 5.8 `game/` 全员立绘 Galgame 画风统一 + 高分屏窗口自适应）**：以新版 `portrait_kyle.jpg` 为画风参考，使用 Nano Banana 重绘 `portrait_linche.jpg` 与 `portrait_suwan.jpg`（均为 `1024×1024` JPEG，日系晴空暖阳街景与现代日常休闲穿搭，移除旧版赛博发光夹克、光刀、战术目镜与背带）；同时为 `game/` 开启 HiDPI 锐利渲染、启动按屏幕可用区域 `88%` 自动居中放大（`2534×1500`）与全局 `[F11]` 全屏切换，通过 Windows Godot 4.8 重导、全部 4 组无头测试及高分屏实机截屏复核。
+- **2026-12-19（Phase 5.9 `game/` 如龙 7/8 式严格职业武器树 + 男女/通用服饰配饰 + 全屏装备百货与多页直达跳转）**：重构武器系统为 8 职业严格绑定（每职业 T1 入门→T2 进阶→T3 专业共 24 把商店武器 + 3 把头目 T4 传世武器），服饰与配饰扩充至 18 件并严格区分男女/通用（凯尔♂、林澈♂、苏晚♀）；新增独立全屏【商店街装备百货】（`armory_shop.tscn/.gd`），显式标注武器职业、当前队伍可装备成员及相对已装备的绿色 `↑`/红色 `↓` 数值对比，支持一键购买并装备与闲置回售；统一四大主城页面顶部导航栏与快捷键并新增职业沙龙专属武器路线树及带职业筛选直跳商店；同步升级迷宫流动摊/休息站与档案页装备仓库，全量 4 组 Godot 无头测试与 8 张实机 Vulkan GPU 截屏复核全部通过。

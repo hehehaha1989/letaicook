@@ -45,23 +45,69 @@ func _init() -> void:
 	var linche = gs.roster[1]
 	var suwan = gs.roster[2]
 
-	# 1. Job exclusivity & universal job switching + incompatible weapon return + starter weapon auto-grant
+	# 1. Job exclusivity & universal job switching + strict job-bound weapon return + starter weapon auto-grant
 	ok = _assert(not gs.switch_unit_job(linche, "riot_guard"), "Linche cannot switch to Kyle's exclusive job") and ok
 	ok = _assert(gs.switch_unit_job(linche, "paramedic"), "Linche can switch to universal Paramedic") and ok
-	ok = _assert(linche.weapon_id == "cyber_deck_v1", "Switching to TACTICAL Paramedic without a tactical weapon must grant basic cyber_deck_v1") and ok
-	ok = _assert(gs.equipment_inventory.has("carbon_katana"), "Unequipped katana must return to equipment_inventory") and ok
+	ok = _assert(linche.weapon_id == "pm_first_aid_pouch", "Switching to Paramedic without a Paramedic weapon must grant basic pm_first_aid_pouch") and ok
+	ok = _assert(gs.equipment_inventory.has("sb_practice_shinai"), "Unequipped street_blade weapon must return to equipment_inventory") and ok
 	ok = _assert(linche.visited_jobs.has("paramedic") and linche.get_job_level("paramedic") == 1, "Paramedic JLv should initialize to 1") and ok
 
-	# Verify starter weapon grants for RANGED and MELEE categories as well as empty-handed job switch
+	# 1a. Like a Dragon 7/8 strict 8-job weapon progression + cross-job rejection (even same MELEE category!) + Gender gear rules
+	for jk in JobCatalogScript.JOB_ORDER:
+		var shop_ws: Array[ItemData] = ItemCatalogScript.get_shop_weapons(jk)
+		ok = _assert(shop_ws.size() == 3, "Job %s must have exactly 3 shop weapon tiers (T1/T2/T3), got %d" % [jk, shop_ws.size()]) and ok
+		if shop_ws.size() == 3:
+			ok = _assert(shop_ws[0].gear_tier == 1 and shop_ws[1].gear_tier == 2 and shop_ws[2].gear_tier == 3, "Job %s weapon tiers must be 1,2,3" % jk) and ok
+			ok = _assert(shop_ws[0].get_power_score() < shop_ws[1].get_power_score() and shop_ws[1].get_power_score() < shop_ws[2].get_power_score(), "Job %s weapon power must strictly increase T1 < T2 < T3" % jk) and ok
+			ok = _assert(shop_ws[0].required_job_key == jk and shop_ws[1].required_job_key == jk and shop_ws[2].required_job_key == jk, "Job %s weapons must bind strictly to %s" % [jk, jk]) and ok
+
 	var gs_w = GameStateScript.new()
 	gs_w.reset_to_defaults(false)
-	var k_w = gs_w.roster[0]
-	var s_w = gs_w.roster[2]
-	ok = _assert(gs_w.switch_unit_job(k_w, "demolitionist"), "Kyle can switch to RANGED Demolitionist") and ok
-	ok = _assert(k_w.weapon_id == "tactical_carbine" and gs_w.equipment_inventory.has("baton_std"), "Switching to RANGED without ranged weapon must grant tactical_carbine and return baton_std") and ok
-	gs_w.equipment_inventory.clear()
-	ok = _assert(gs_w.switch_unit_job(s_w, "street_brawler"), "Suwan can switch to MELEE Street Brawler") and ok
-	ok = _assert(s_w.weapon_id == "baton_std" and gs_w.equipment_inventory.has("tactical_carbine"), "Switching to MELEE without melee weapon must grant baton_std and return tactical_carbine") and ok
+	var k_w = gs_w.roster[0] # Kyle (riot_guard, MALE)
+	var l_w = gs_w.roster[1] # Linche (street_blade, MALE)
+	var s_w = gs_w.roster[2] # Suwan (tactical_sniper, FEMALE)
+
+	# Strict job binding even within same MELEE category: riot_guard CANNOT equip street_blade or street_brawler weapon!
+	ok = _assert(not gs_w.can_unit_equip_item(k_w, "carbon_katana"), "Kyle (riot_guard) must NOT equip street_blade weapon carbon_katana") and ok
+	ok = _assert(not gs_w.can_unit_equip_item(k_w, "brawler_wraps"), "Kyle (riot_guard) must NOT equip street_brawler weapon brawler_wraps") and ok
+	ok = _assert(gs_w.can_unit_equip_item(k_w, "heavy_tonfa"), "Kyle (riot_guard) CAN equip riot_guard weapon heavy_tonfa") and ok
+
+	# Switching Kyle from riot_guard (MELEE) to street_brawler (MELEE) MUST still swap weapons!
+	ok = _assert(gs_w.switch_unit_job(k_w, "street_brawler"), "Kyle can switch to MELEE street_brawler") and ok
+	ok = _assert(k_w.weapon_id == "brawler_wraps" and gs_w.equipment_inventory.has("baton_std"), "Switching riot_guard -> street_brawler must return baton_std and grant brawler_wraps") and ok
+
+	# Switching to demolitionist and fixer grants each job's exact starter weapon
+	ok = _assert(gs_w.switch_unit_job(k_w, "demolitionist"), "Kyle can switch to Demolitionist") and ok
+	ok = _assert(k_w.weapon_id == "dm_confetti_tube" and gs_w.equipment_inventory.has("brawler_wraps"), "Switching to Demolitionist must grant dm_confetti_tube") and ok
+	ok = _assert(gs_w.switch_unit_job(s_w, "fixer"), "Suwan can switch to Fixer") and ok
+	ok = _assert(s_w.weapon_id == "fx_pour_kettle" and gs_w.equipment_inventory.has("tactical_carbine"), "Switching to Fixer must grant fx_pour_kettle") and ok
+
+	# Gender restrictions for Armor & Accessories (MALE / FEMALE / ANY)
+	ok = _assert(gs_w.can_unit_equip_item(k_w, "m_denim_vest") and gs_w.can_unit_equip_item(l_w, "m_leather_belt"), "Male units can equip MALE armor & accessory") and ok
+	ok = _assert(not gs_w.can_unit_equip_item(k_w, "f_knit_cardigan") and not gs_w.can_unit_equip_item(l_w, "f_pearl_earrings"), "Male units must NOT equip FEMALE armor & accessory") and ok
+	ok = _assert(gs_w.can_unit_equip_item(s_w, "f_knit_cardigan") and gs_w.can_unit_equip_item(s_w, "f_pearl_earrings"), "Female unit Suwan can equip FEMALE armor & accessory") and ok
+	ok = _assert(not gs_w.can_unit_equip_item(s_w, "m_denim_vest") and not gs_w.can_unit_equip_item(s_w, "m_leather_belt"), "Female unit Suwan must NOT equip MALE armor & accessory") and ok
+	ok = _assert(gs_w.can_unit_equip_item(k_w, "kevlar_vest") and gs_w.can_unit_equip_item(s_w, "kevlar_vest"), "Both genders can equip ANY armor") and ok
+
+	# Shop comparison (↑ / ↓) & Buy-and-Equip & Sell & Unique protection
+	gs_w.reset_to_defaults(false)
+	k_w = gs_w.roster[0]
+	var t2_w: ItemData = ItemCatalogScript.get_item("heavy_tonfa")
+	var cmp_up: Dictionary = ItemCatalogScript.compare_equip_for_unit(k_w, t2_w)
+	ok = _assert(bool(cmp_up["can_equip"]) and str(cmp_up["arrow"]) == "↑" and str(cmp_up["trend"]) == "up", "Comparing heavy_tonfa over baton_std for Kyle must show ↑ upgrade") and ok
+	var pinfo_rg: Dictionary = ItemCatalogScript.get_party_equip_info(gs_w.roster, t2_w)
+	ok = _assert((pinfo_rg["equip_now"] as Array).size() == 1 and pinfo_rg["equip_now"][0]["unit"].id == "kyle_vanguard", "Party equip info for heavy_tonfa must identify only Kyle right now") and ok
+
+	ok = _assert(gs_w.buy_and_equip_item("heavy_tonfa", k_w), "buy_and_equip_item should buy and equip heavy_tonfa on Kyle") and ok
+	ok = _assert(k_w.weapon_id == "heavy_tonfa" and gs_w.equipment_inventory.has("baton_std"), "buy_and_equip_item must equip new weapon and return old baton_std to inventory") and ok
+	var t1_w: ItemData = ItemCatalogScript.get_item("baton_std")
+	var cmp_down: Dictionary = ItemCatalogScript.compare_equip_for_unit(k_w, t1_w)
+	ok = _assert(bool(cmp_down["can_equip"]) and str(cmp_down["arrow"]) == "↓" and str(cmp_down["trend"]) == "down", "Comparing baton_std against equipped heavy_tonfa must show ↓ downgrade") and ok
+
+	var c_pre_sell: int = gs_w.credits
+	ok = _assert(gs_w.sell_item("baton_std") and gs_w.credits == c_pre_sell + t1_w.get_sell_price(), "Selling baton_std must refund 50% price") and ok
+	gs_w.equipment_inventory.append("boss_tyrant_gauntlet")
+	ok = _assert(not gs_w.sell_item("boss_tyrant_gauntlet"), "UNIQUE Boss equipment must be protected from accidental sale") and ok
 	gs_w.free()
 
 	# 1b. Generic job character differentiation & growth rates!
@@ -93,12 +139,12 @@ func _init() -> void:
 	ok = _assert(linche.dp == 280, "first_aid costs 20 DP") and ok
 	ok = _assert(gs.switch_unit_job(linche, "street_blade"), "Linche switches back to exclusive Street Blade") and ok
 	ok = _assert(linche.equipped_skill_ids.has("first_aid"), "Learned Paramedic skill stays equipped across jobs!") and ok
-	ok = _assert(linche.weapon_id == "carbon_katana", "Switching back to MELEE should auto-equip carbon_katana from inventory") and ok
-	ok = _assert(gs.equipment_inventory.has("cyber_deck_v1"), "Previous cyber_deck_v1 should return to inventory") and ok
-	# Switching back to paramedic again must reuse inventory cyber_deck_v1 instead of duplicating it
+	ok = _assert(linche.weapon_id == "sb_practice_shinai", "Switching back to street_blade should auto-equip sb_practice_shinai from inventory") and ok
+	ok = _assert(gs.equipment_inventory.has("pm_first_aid_pouch"), "Previous pm_first_aid_pouch should return to inventory") and ok
+	# Switching back to paramedic again must reuse inventory pm_first_aid_pouch instead of duplicating it
 	ok = _assert(gs.switch_unit_job(linche, "paramedic"), "Linche switches back to Paramedic") and ok
-	ok = _assert(linche.weapon_id == "cyber_deck_v1" and gs.equipment_inventory.count("cyber_deck_v1") == 0, "Re-switching must reuse existing tactical weapon from inventory without duplication") and ok
-	ok = _assert(gs.switch_unit_job(linche, "street_blade") and linche.weapon_id == "carbon_katana", "Switch back to Street Blade restores carbon_katana") and ok
+	ok = _assert(linche.weapon_id == "pm_first_aid_pouch" and gs.equipment_inventory.count("pm_first_aid_pouch") == 0, "Re-switching must reuse existing paramedic weapon from inventory without duplication") and ok
+	ok = _assert(gs.switch_unit_job(linche, "street_blade") and linche.weapon_id == "sb_practice_shinai", "Switch back to Street Blade restores sb_practice_shinai") and ok
 
 	# High DP slot expansion
 	ok = _assert(gs.expand_unit_slots(linche, true), "Expanding skill slot 3->4 costs 120 DP") and ok

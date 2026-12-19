@@ -218,13 +218,17 @@ static func _build_merchant_stock(dungeon_id: String) -> Array[Dictionary]:
 	match dungeon_id:
 		"dungeon_warehouse":
 			item_ids.append("heavy_tonfa")
-			item_ids.append("stealth_jacket")
+			item_ids.append("m_tailored_suit")
+			item_ids.append("f_trench_dress")
 		"dungeon_tower":
-			item_ids.append("longshot_rifle")
-			item_ids.append("riot_exosuit")
+			item_ids.append("ts_olympic_bow")
+			item_ids.append("rg_titanium_baton")
+			item_ids.append("m_dragon_coat")
+			item_ids.append("f_silk_evening")
 		_:
-			item_ids.append("breach_launcher")
-			item_ids.append("battery_pack")
+			item_ids.append("carbon_katana")
+			item_ids.append("m_denim_vest")
+			item_ids.append("f_knit_cardigan")
 
 	var stock: Array[Dictionary] = []
 	for iid in item_ids:

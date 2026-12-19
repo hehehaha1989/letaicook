@@ -54,18 +54,19 @@ func _unhandled_input(event: InputEvent) -> void:
 				KEY_2:
 					_open_class_hall(_selected_unit_idx)
 				KEY_3:
-					_open_modal(ModalMode.TRAINING_GYM)
+					_open_armory_shop(_selected_unit_idx)
 				KEY_4:
-					_open_modal(ModalMode.SUPPLY_SHOP)
+					_open_modal(ModalMode.TRAINING_GYM)
 				KEY_5:
 					_open_modal(ModalMode.PART_TIME)
 
 
-func _open_character_page(unit_idx: int = -1) -> void:
+func _open_character_page(unit_idx: int = -1, open_equip_tab: bool = false) -> void:
 	var gs: Node = get_node_or_null("/root/GameState")
 	if gs != null:
 		if unit_idx >= 0:
 			gs.selected_hub_unit_idx = unit_idx
+		gs.character_initial_tab = 1 if open_equip_tab else 0
 		gs.change_scene_fast("res://scenes/character_page.tscn")
 	else:
 		get_tree().change_scene_to_file("res://scenes/character_page.tscn")
@@ -79,6 +80,18 @@ func _open_class_hall(unit_idx: int = -1) -> void:
 		gs.change_scene_fast("res://scenes/class_hall.tscn")
 	else:
 		get_tree().change_scene_to_file("res://scenes/class_hall.tscn")
+
+
+func _open_armory_shop(unit_idx: int = -1, job_filter: String = "") -> void:
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null:
+		if unit_idx >= 0:
+			gs.selected_hub_unit_idx = unit_idx
+		gs.shop_initial_tab = 0
+		gs.shop_filter_job_key = job_filter
+		gs.change_scene_fast("res://scenes/armory_shop.tscn")
+	else:
+		get_tree().change_scene_to_file("res://scenes/armory_shop.tscn")
 
 
 func _build_ui() -> void:
@@ -123,17 +136,17 @@ func _build_ui() -> void:
 	nav_class.pressed.connect(func() -> void: _open_class_hall(_selected_unit_idx))
 	top_hbox.add_child(nav_class)
 
+	var nav_shop := Button.new()
+	nav_shop.text = "🛍 装备百货 [3]"
+	UITheme.style_button(nav_shop, UITheme.VIOLET, true, 13, 12, 6)
+	nav_shop.pressed.connect(func() -> void: _open_armory_shop(_selected_unit_idx))
+	top_hbox.add_child(nav_shop)
+
 	var nav_dojo := Button.new()
-	nav_dojo.text = "健身道馆 [3]"
+	nav_dojo.text = "健身道馆 [4]"
 	UITheme.style_button(nav_dojo, UITheme.EMERALD, false, 13, 10, 6)
 	nav_dojo.pressed.connect(func() -> void: _open_modal(ModalMode.TRAINING_GYM))
 	top_hbox.add_child(nav_dojo)
-
-	var nav_shop := Button.new()
-	nav_shop.text = "商店街百货 [4]"
-	UITheme.style_button(nav_shop, UITheme.VIOLET, false, 13, 10, 6)
-	nav_shop.pressed.connect(func() -> void: _open_modal(ModalMode.SUPPLY_SHOP))
-	top_hbox.add_child(nav_shop)
 
 	_resume_dng_btn = Button.new()
 	_resume_dng_btn.text = "▶ 继续探索"
@@ -331,11 +344,11 @@ func _rebuild_map_pins(gs: Node) -> void:
 		func() -> void: _open_modal(ModalMode.TRAINING_GYM)
 	)
 	_add_map_pin(
-		"🛍 商店街百货与药房",
-		"运动饮料 · 专业器材 · 时尚服饰配饰",
-		"商店", UITheme.VIOLET,
+		"🛍 商店街装备百货",
+		"8职业专属武器 · 男女服饰 · ↑↓数值对比",
+		"商店页", UITheme.VIOLET,
 		Vector2(0.45, 0.45), UITheme.VIOLET,
-		func() -> void: _open_modal(ModalMode.SUPPLY_SHOP)
+		func() -> void: _open_armory_shop(_selected_unit_idx)
 	)
 	_add_map_pin(
 		"☕ 中心商业广场",
@@ -401,38 +414,51 @@ func _rebuild_squad_strip(gs: Node) -> void:
 		var top_r := HBoxContainer.new()
 		top_r.add_theme_constant_override("separation", 6)
 		mid.add_child(top_r)
-		top_r.add_child(UITheme.make_label(u.unit_name, 16, UITheme.TEXT_PRIMARY))
+		top_r.add_child(UITheme.make_label("%s %s" % [u.unit_name, u.get_gender_symbol()], 16, UITheme.TEXT_PRIMARY))
 		top_r.add_child(UITheme.make_badge("Lv.%d" % u.level, UITheme.GOLD, 11))
 		top_r.add_child(UITheme.make_badge("%s JLv.%d" % [jd.display_name if jd != null else u.job_name, u.get_job_level(u.job_key)], jd.accent_color if jd != null else UITheme.CYAN, 11))
 
-		mid.add_child(UITheme.make_label("HP %d  ·  MP %d  ·  ATK %d  ·  DEF %d  ·  SPD %d" % [
-			u.get_eff_max_hp(), u.get_eff_max_mp(), u.get_eff_atk(), u.get_eff_def(), u.get_eff_spd()
-		], 12, UITheme.TEXT_SECONDARY))
+		var eq_w: ItemData = ItemCatalog.get_item(u.weapon_id) if u.weapon_id != "" else null
+		var stats_lbl := UITheme.make_label("HP%d MP%d ATK%d DEF%d SPD%d · %s" % [
+			u.get_eff_max_hp(), u.get_eff_max_mp(), u.get_eff_atk(), u.get_eff_def(), u.get_eff_spd(),
+			eq_w.display_name if eq_w != null else "空手"
+		], 11, UITheme.TEXT_SECONDARY)
+		stats_lbl.clip_text = true
+		stats_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		stats_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mid.add_child(stats_lbl)
 
 		var res_r := HBoxContainer.new()
-		res_r.add_theme_constant_override("separation", 6)
+		res_r.add_theme_constant_override("separation", 5)
 		mid.add_child(res_r)
-		res_r.add_child(UITheme.make_badge("个人BP %d" % u.bp, UITheme.EMERALD, 11))
-		res_r.add_child(UITheme.make_badge("DP %d" % u.dp, UITheme.CYAN, 11))
-		res_r.add_child(UITheme.make_badge("技 %d/%d" % [u.equipped_skill_ids.size(), u.max_skill_slots], UITheme.VIOLET, 11))
+		res_r.add_child(UITheme.make_badge("BP %d" % u.bp, UITheme.EMERALD, 10))
+		res_r.add_child(UITheme.make_badge("DP %d" % u.dp, UITheme.CYAN, 10))
+		res_r.add_child(UITheme.make_badge("技 %d/%d" % [u.equipped_skill_ids.size(), u.max_skill_slots], UITheme.VIOLET, 10))
 
 		var btns_v := VBoxContainer.new()
-		btns_v.add_theme_constant_override("separation", 5)
+		btns_v.add_theme_constant_override("separation", 3)
 		btns_v.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_child(btns_v)
 
 		var cap_i: int = i
+		var cap_jk: String = u.job_key
 		var b_char := Button.new()
 		b_char.text = "档案"
-		UITheme.style_button(b_char, UITheme.CYAN, false, 12, 10, 4)
+		UITheme.style_button(b_char, UITheme.CYAN, false, 11, 8, 2)
 		b_char.pressed.connect(func() -> void: _open_character_page(cap_i))
 		btns_v.add_child(b_char)
 
 		var b_cls := Button.new()
 		b_cls.text = "转职"
-		UITheme.style_button(b_cls, UITheme.GOLD, false, 12, 10, 4)
+		UITheme.style_button(b_cls, UITheme.GOLD, false, 11, 8, 2)
 		b_cls.pressed.connect(func() -> void: _open_class_hall(cap_i))
 		btns_v.add_child(b_cls)
+
+		var b_shop := Button.new()
+		b_shop.text = "购装"
+		UITheme.style_button(b_shop, UITheme.VIOLET, false, 11, 8, 2)
+		b_shop.pressed.connect(func() -> void: _open_armory_shop(cap_i, cap_jk))
+		btns_v.add_child(b_shop)
 
 
 func _open_modal(mode: int) -> void:
@@ -667,8 +693,11 @@ func _rebuild_modal_content(gs: Node) -> void:
 				hr.add_theme_constant_override("separation", 6)
 				lv.add_child(hr)
 				hr.add_child(UITheme.make_badge(ItemCatalog.get_rarity_tag(it.rarity), rcol, 11))
-				if it.item_type == ItemData.ItemType.WEAPON:
-					hr.add_child(UITheme.make_badge(JobData.category_label(it.weapon_category), UITheme.CYAN, 11))
+				if it.item_type == ItemData.ItemType.WEAPON and it.required_job_key != "":
+					var rj: JobData = JobCatalog.get_job(it.required_job_key)
+					hr.add_child(UITheme.make_badge("职业：%s" % (rj.display_name if rj != null else it.required_job_key), rj.accent_color if rj != null else UITheme.CYAN, 11))
+				elif it.item_type == ItemData.ItemType.ARMOR or it.item_type == ItemData.ItemType.ACCESSORY:
+					hr.add_child(UITheme.make_badge(ItemData.gender_label(it.gender_req), UITheme.gender_color(it.gender_req), 11))
 				hr.add_child(UITheme.make_label(it.display_name, 14, UITheme.TEXT_PRIMARY))
 				if it.item_type == ItemData.ItemType.CONSUMABLE:
 					hr.add_child(UITheme.make_badge("持有 %d" % gs.get_consumable_count(it.id), UITheme.EMERALD, 11))
@@ -735,9 +764,17 @@ func _rebuild_modal_content(gs: Node) -> void:
 				dc.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.soft_tint(UITheme.GOLD, 0.90), UITheme.GOLD, 8, 1, 4, 12, 8))
 				_modal_body.add_child(dc)
 				var dcv := VBoxContainer.new()
-				dcv.add_theme_constant_override("separation", 2)
+				dcv.add_theme_constant_override("separation", 3)
 				dc.add_child(dcv)
-				dcv.add_child(UITheme.make_label("★ %s" % dit.display_name, 14, UITheme.GOLD.darkened(0.22)))
+				var d_head := HBoxContainer.new()
+				d_head.add_theme_constant_override("separation", 6)
+				dcv.add_child(d_head)
+				d_head.add_child(UITheme.make_label("★ %s" % dit.display_name, 14, UITheme.GOLD.darkened(0.22)))
+				if dit.item_type == ItemData.ItemType.WEAPON and dit.required_job_key != "":
+					var drj: JobData = JobCatalog.get_job(dit.required_job_key)
+					d_head.add_child(UITheme.make_badge("限职业：%s" % (drj.display_name if drj != null else dit.required_job_key), drj.accent_color if drj != null else UITheme.CYAN, 11))
+				elif dit.item_type == ItemData.ItemType.ARMOR or dit.item_type == ItemData.ItemType.ACCESSORY:
+					d_head.add_child(UITheme.make_badge(ItemData.gender_label(dit.gender_req), UITheme.gender_color(dit.gender_req), 11))
 				dcv.add_child(UITheme.make_label(dit.description, 12, UITheme.TEXT_PRIMARY, true))
 
 			var deploy_btn := Button.new()
