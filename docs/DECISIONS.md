@@ -133,6 +133,27 @@
   5. **存档兼容迁移（`SAVE_VERSION = 4`）**：读取 v2/v3 旧存档时自动执行 `_sanitize_unit_equipment()` 清洗不合职业/性别的旧装备并安全退回储物柜，确保绝不空手或报错。
 - **影响**：升级 `ItemData`、`UnitData`、`JobCatalog`、`ItemCatalog`、`GameStateData`（v4）、`DungeonCatalog`、`UITheme`、`character_page.gd`、`class_hall.gd`、`hub_controller.gd`、`dungeon_controller.gd`，新增 `scenes/armory_shop.tscn` 与 `scripts/ui/armory_shop.gd`，扩充 `test_phase4_rpg.gd` 与 `test_scenes_smoke.gd`。
 
+---
+
+## ADR-010：Phase 6 升级差分演出弹窗、30 职业分叉进阶树（`JLv.1→10`）、Troubleshooter 特质共鸣套装与晴空周历行动经济
+
+- **日期**：2026-12-26
+- **状态**：已采纳
+- **背景**：在 Phase 5.9 跑通如龙 7/8 职业武器与装备百货后，游戏仍存在四大成长与循环短板：（1）升级时缺少直观页面展示六维属性增量与新解锁项；（2）职业池仅 8 个平级职业且 `JLv.1→4` 纵深过短；（3）缺少类《Troubleshooter: Abandoned Children》基础职业向上分叉成多条进阶子职业的进阶树与跨职特质构筑共鸣；（4）天数与昼夜时段仅作为装饰计数器，没有任何策略差异、限制或阶段目标。
+- **决策**：
+  1. **事件驱动升级差分快照 + 全局火纹式升级演出 (`LevelUpOverlay`)**：
+     - `UnitData` 新增 `add_exp_detailed()` / `add_job_exp_detailed()`，精确捕获升级前后六维快照、属性增量、DP 收益、新解锁技能/特质、JLv.5 进阶解锁与 JLv.10 宗师冠冕；`GameStateData` 统一维护 `pending_level_up_records` 队列，确保战斗胜利、兼职打工、道馆演练、社团茶话会与迷宫奇遇/导览屏升级全部弹出统一的双色属性增量庆典弹窗。
+  2. **30 职业 DAG 进阶分叉树（10 基础 + 20 进阶）+ `JLv.1→10` 纵深**：
+     - 在原有 8 基础职业外新增 `无人机摄影师 (drone_pilot)` 与 `街头跑酷教练 (parkour_coach)` 共 10 大基础职业，全部职业上限拉长至 `JLv.10`（渐进经验曲线 `60→190`，`JLv.5` 里程碑 + 双分支进阶解锁，`JLv.10` 永久宗师冠冕）。
+     - 每个基础职业向上分叉为 **2 条机制迥异的 Tier 2 进阶子职业**（共 20 个进阶职业，合计 30 职业、104 个技能、79 个带标签特质），`tools/generate_galgame_art.py` 同步生成全部 30 枚徽章图标（进阶职带金色皇冠虚线环）。
+     - **武器系无缝传承**：Tier 2 子职业通过 `weapon_family_key` 自动继承母职业的 T1~T3 专属武器并解锁全 10 系 **T4 宗师神兵**（共 40 把商店武器 + 3 把头目限定）。
+  3. **Troubleshooter 灵魂机制——特质共鸣套装 (`SynergyCatalog`)**：
+     - 全部玩家被动特质引入 10 类战术标签，实装 **14 套免费激活的特质共鸣套装**（10 套同系 2 件套 + 4 套跨职黄金双系组合：`★ 不动明王 / ★ 瞬影狙击 / ★ 晴空治愈之风 / ★ 过载脉冲网`），由 `UnitState` 与 `CombatResolver` 实时结算。
+  4. **晴空周历与都市行动经济 (`CalendarCatalog`)**：
+     - 区分「自由整备（0 时段消耗）」与「都市日程行动（耗 1 时段，每日 白天/黄昏/夜晚 3 时段）」，引入 **昼夜差异**（白天打工/演练加成、黄昏 85 折特卖与茶话会 DP+30%、夜晚战斗 BP+25%/职EXP+20%）、**周一~周日七日节律**（补给8折/BP-15%/DP-15%/双薪/幸运/演习/免费周日野餐）、**每日天气 Buff**、**小队士气与连轴疲惫节律**（新增【社团茶话会】与【休整至次日】）以及 **3 个滚动倒计时限时都市委托板**。
+  5. **存档升级 `SAVE_VERSION = 5`**：向下兼容 v2/v3/v4 旧存档无损迁移。
+- **影响**：新增 `SynergyCatalog`、`CalendarCatalog`、`LevelUpOverlay` 与 `test_phase6_systems.gd`；全面升级 `JobData`、`JobCatalog`、`MasteryData`、`MasteryCatalog`、`SkillCatalog`、`ItemCatalog`、`UnitData`、`UnitState`、`CombatResolver`、`GameStateData`（v5）、`BattleController`、`BattleHUD`、`ClassHall`、`CharacterPage`、`ArmoryShop`、`HubController`、`DungeonController` 及 `tools/generate_galgame_art.py`。
+
 
 
 

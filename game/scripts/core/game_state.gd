@@ -1,7 +1,7 @@
 class_name GameStateData
 extends Node
 
-const SAVE_VERSION: int = 4
+const SAVE_VERSION: int = 5
 const SAVE_PATH: String = "user://project_vigil_save.json"
 const TIME_LABELS: Array[String] = ["白天", "黄昏", "夜晚"]
 const INITIAL_CREDITS: int = 800
@@ -22,6 +22,16 @@ var selected_hub_unit_idx: int = 0
 var shop_initial_tab: int = 0
 var shop_filter_job_key: String = ""
 var character_initial_tab: int = 0
+
+# Phase 6 Calendar / Morale / Timed Bounties / Level-Up Queue
+var morale: int = CalendarCatalog.Morale.NORMAL
+var consecutive_work_slots: int = 0
+var weather_id: String = "sunny"
+var sunday_picnic_used_day: int = -1
+var daily_shop_deals: Array[String] = []
+var active_bounties: Array[Dictionary] = []
+var bounty_serial: int = 1
+var pending_level_up_records: Array[Dictionary] = []
 
 var roster: Array[UnitData] = []
 var consumables: Dictionary = {}
@@ -213,15 +223,302 @@ func _init() -> void:
 	reset_to_defaults(false)
 
 
+func get_weekday_info() -> Dictionary:
+	return CalendarCatalog.get_weekday_info(day)
+
+
+func get_time_slot_info() -> Dictionary:
+	return CalendarCatalog.get_time_slot_info(time_slot)
+
+
+func get_weather_info() -> Dictionary:
+	return CalendarCatalog.get_weather_info(weather_id)
+
+
+func get_morale_info() -> Dictionary:
+	return CalendarCatalog.get_morale_info(morale)
+
+
 func get_time_string() -> String:
-	return "第 %d 天 · %s" % [day, TIME_LABELS[time_slot % TIME_LABELS.size()]]
+	var wd: Dictionary = get_weekday_info()
+	var ts: Dictionary = get_time_slot_info()
+	return "第 %d 天 (%s) · %s %s" % [day, str(wd["short"]), str(ts["icon"]), str(ts["name"])]
 
 
-func advance_time() -> void:
+func get_dp_discount_pct() -> int:
+	return int(get_weekday_info().get("dp_discount_pct", 0))
+
+
+func get_effective_dp_cost(base_cost: int) -> int:
+	if base_cost <= 0:
+		return 0
+	var disc: int = get_dp_discount_pct()
+	if disc <= 0:
+		return base_cost
+	return maxi(1, int(round(float(base_cost) * (1.0 - float(disc) / 100.0))))
+
+
+func is_evening_deal(item_id: String) -> bool:
+	return bool(get_time_slot_info().get("evening_deals", false)) and daily_shop_deals.has(item_id)
+
+
+func get_effective_item_price(item_id: String) -> int:
+	var it: ItemData = ItemCatalog.get_item(item_id)
+	if it == null or it.price <= 0:
+		return 0
+	var best_disc: int = 0
+	if it.item_type == ItemData.ItemType.CONSUMABLE:
+		best_disc = maxi(best_disc, int(get_weekday_info().get("consumable_discount_pct", 0)))
+	if is_evening_deal(item_id):
+		best_disc = maxi(best_disc, 15)
+	if best_disc <= 0:
+		return it.price
+	return maxi(10, int(round(float(it.price) * (1.0 - float(best_disc) / 100.0))))
+
+
+func get_battle_calendar_modifiers() -> Dictionary:
+	var wi: Dictionary = get_weather_info()
+	var mi: Dictionary = get_morale_info()
+	var tags: Array[String] = []
+	tags.append("%s %s" % [str(wi["icon"]), str(wi["name"])])
+	if morale == CalendarCatalog.Morale.HIGH:
+		tags.append("★ 干劲十足(盾+4 命中+8%)")
+	elif morale == CalendarCatalog.Morale.TIRED:
+		tags.append("◔ 略有疲惫(初始MP-2)")
+	return {
+		"hit_bonus": int(wi.get("hit_bonus", 0)) + int(mi.get("hit_bonus", 0)),
+		"avo_bonus": int(wi.get("avo_bonus", 0)),
+		"crit_bonus": int(wi.get("crit_bonus", 0)),
+		"mp_regen": int(wi.get("mp_regen", 0)),
+		"start_shield": int(mi.get("start_shield", 0)),
+		"start_mp_delta": int(mi.get("start_mp_delta", 0)),
+		"tags": tags,
+	}
+
+
+func advance_time(strenuous: bool = false) -> void:
+	var hit_burnout: bool = false
+	if strenuous:
+		consecutive_work_slots += 1
+		if consecutive_work_slots >= 3:
+			morale = CalendarCatalog.Morale.TIRED
+			hit_burnout = true
 	time_slot += 1
 	if time_slot >= TIME_LABELS.size():
 		time_slot = 0
 		day += 1
+		_on_new_day_started(not hit_burnout)
+
+
+func rest_until_next_day() -> void:
+	day += 1
+	time_slot = 0
+	_on_new_day_started(true)
+	last_notice = "美美地睡了一觉，迎来第 %d 天（%s · %s）！全队疲劳已消除。" % [
+		day, str(get_weekday_info()["short"]), str(get_weekday_info()["title"])
+	]
+	save_to_disk()
+
+
+func _on_new_day_started(recover_fatigue: bool = true) -> void:
+	consecutive_work_slots = 0
+	if recover_fatigue and morale == CalendarCatalog.Morale.TIRED:
+		morale = CalendarCatalog.Morale.NORMAL
+	weather_id = CalendarCatalog.pick_weather_for_day(day)
+	daily_shop_deals = CalendarCatalog.pick_daily_evening_deals(day)
+	_refresh_bounties_for_day()
+
+
+func _refresh_bounties_for_day() -> void:
+	var kept: Array[Dictionary] = []
+	var used_tids: Dictionary = {}
+	for b in active_bounties:
+		if bool(b.get("claimed", false)):
+			continue
+		if int(b.get("deadline_day", day)) < day:
+			continue
+		kept.append(b)
+		used_tids[str(b.get("template_id", ""))] = true
+
+	var templates: Array[Dictionary] = CalendarCatalog.BOUNTY_TEMPLATES
+	var start_idx: int = (day * 2 + bounty_serial) % templates.size()
+	var tries: int = 0
+	while kept.size() < 3 and tries < templates.size():
+		var tpl: Dictionary = templates[(start_idx + tries) % templates.size()]
+		tries += 1
+		var tid: String = str(tpl["template_id"])
+		if used_tids.has(tid):
+			continue
+		used_tids[tid] = true
+		kept.append(CalendarCatalog.make_bounty_instance(tpl, day, bounty_serial))
+		bounty_serial += 1
+	active_bounties = kept
+
+
+func increment_bounty_progress(kind: String, delta: int = 1) -> void:
+	if delta <= 0:
+		return
+	for b in active_bounties:
+		if bool(b.get("claimed", false)):
+			continue
+		if str(b.get("kind", "")) == kind:
+			var tgt: int = int(b.get("target", 1))
+			b["progress"] = mini(tgt, int(b.get("progress", 0)) + delta)
+
+
+func get_claimable_bounty_count() -> int:
+	var cnt: int = 0
+	for b in active_bounties:
+		if not bool(b.get("claimed", false)) and int(b.get("progress", 0)) >= int(b.get("target", 1)):
+			cnt += 1
+	return cnt
+
+
+func claim_bounty(uid: String) -> Dictionary:
+	for b in active_bounties:
+		if str(b.get("uid", "")) != uid:
+			continue
+		if bool(b.get("claimed", false)):
+			return {}
+		if int(b.get("progress", 0)) < int(b.get("target", 1)):
+			return {}
+		b["claimed"] = true
+		var rc: int = int(b.get("reward_credits", 0))
+		var rbp: int = int(b.get("reward_bp", 0))
+		var rdp: int = int(b.get("reward_dp", 0))
+		var riid: String = str(b.get("reward_item_id", ""))
+		credits += rc
+		if rbp > 0:
+			grant_bp_to_all(rbp)
+		if rdp > 0:
+			for u in roster:
+				u.dp += rdp
+		var item_name: String = ""
+		if riid != "":
+			var it: ItemData = ItemCatalog.get_item(riid)
+			if it != null:
+				item_name = it.display_name
+				if it.item_type == ItemData.ItemType.CONSUMABLE:
+					add_consumable(riid, 1)
+				else:
+					equipment_inventory.append(riid)
+		var it_str: String = " + 【%s】" % item_name if item_name != "" else ""
+		last_notice = "✦ 委托【%s】结项领奖：+%d 经费, 全员各 +%d BP / +%d DP%s！" % [
+			str(b.get("title", "")), rc, rbp, rdp, it_str
+		]
+		_refresh_bounties_for_day()
+		save_to_disk()
+		return {
+			"title": str(b.get("title", "")),
+			"credits": rc,
+			"bp": rbp,
+			"dp": rdp,
+			"item_name": item_name,
+		}
+	return {}
+
+
+func can_do_sunday_picnic() -> bool:
+	return bool(get_weekday_info().get("free_picnic", false)) and sunday_picnic_used_day != day
+
+
+func do_sunday_picnic() -> Dictionary:
+	if not can_do_sunday_picnic():
+		return {}
+	sunday_picnic_used_day = day
+	morale = CalendarCatalog.Morale.HIGH
+	consecutive_work_slots = 0
+	for u in roster:
+		u.dp += 20
+	add_consumable("party_ration", 1)
+	increment_bounty_progress("tea_party", 1)
+	last_notice = "🌸 周日晴空野餐大成功！全队士气升至【干劲十足】，全员 +20 DP 并获赠【商店街豪华便当盒】！"
+	save_to_disk()
+	return {"dp_gained": 20, "item_name": "商店街豪华便当盒"}
+
+
+func host_club_tea_party(focus_unit: UnitData = null) -> Dictionary:
+	var ts_bonus_pct: int = int(get_time_slot_info().get("tea_dp_pct", 0))
+	var dp_gain: int = int(round(30.0 * (1.0 + float(ts_bonus_pct) / 100.0)))
+	var exp_gain: int = 20
+	var jexp_gain: int = 25
+	morale = CalendarCatalog.Morale.HIGH
+	consecutive_work_slots = 0
+	for u in roster:
+		u.dp += dp_gain
+	if focus_unit != null:
+		focus_unit.dp += 10
+	var prog: Dictionary = _grant_party_rewards(exp_gain, jexp_gain, "社团茶话会")
+	increment_bounty_progress("tea_party", 1)
+	advance_time(false)
+	var focus_str: String = "（主讲 %s 额外 +10 DP）" % focus_unit.unit_name if focus_unit != null else ""
+	last_notice = "🍰 社团茶话会圆满结束！小队士气升至【干劲十足】，全员 +%d DP / +%d EXP / +%d 职业EXP%s" % [
+		dp_gain, exp_gain, jexp_gain, focus_str
+	]
+	save_to_disk()
+	return {
+		"dp_gained": dp_gain,
+		"exp_gained": exp_gain,
+		"job_exp_gained": jexp_gain,
+		"level_ups": prog["level_ups"],
+		"level_up_records": prog["level_up_records"],
+	}
+
+
+func has_pending_level_ups() -> bool:
+	return not pending_level_up_records.is_empty()
+
+
+func pop_pending_level_up_records() -> Array[Dictionary]:
+	var out: Array[Dictionary] = pending_level_up_records.duplicate(true)
+	pending_level_up_records.clear()
+	return out
+
+
+func _build_unit_level_up_record(u: UnitData, exp_res: Dictionary, jexp_res: Dictionary, source_label: String) -> Dictionary:
+	var lv_g: int = int(exp_res.get("levels_gained", 0))
+	var jlv_g: int = int(jexp_res.get("jlevels_gained", 0))
+	if lv_g <= 0 and jlv_g <= 0:
+		return {}
+	var s_before: Dictionary = exp_res.get("stat_before", u.get_eff_stats_snapshot())
+	var s_after: Dictionary = u.get_eff_stats_snapshot()
+	var total_deltas: Dictionary = {}
+	var total_delta_points: int = 0
+	var stats_increased_cnt: int = 0
+	for sk in JobCatalog.STAT_KEYS:
+		var d: int = int(s_after.get(sk, 0)) - int(s_before.get(sk, 0))
+		total_deltas[sk] = d
+		if d > 0:
+			stats_increased_cnt += 1
+			total_delta_points += d
+	var jd: JobData = JobCatalog.get_job(u.job_key)
+	return {
+		"source": source_label,
+		"unit_id": u.id,
+		"unit_name": u.unit_name,
+		"portrait_path": u.portrait_path,
+		"job_key": u.job_key,
+		"job_name": jd.display_name if jd != null else u.job_name,
+		"job_icon": jd.icon_path if jd != null else "",
+		"job_tier": jd.tier if jd != null else 1,
+		"old_level": int(exp_res.get("old_level", u.level)),
+		"new_level": int(exp_res.get("new_level", u.level)),
+		"levels_gained": lv_g,
+		"old_jlv": int(jexp_res.get("old_jlv", u.get_job_level(u.job_key))),
+		"new_jlv": int(jexp_res.get("new_jlv", u.get_job_level(u.job_key))),
+		"jlevels_gained": jlv_g,
+		"stat_before": s_before,
+		"stat_after": s_after,
+		"stat_deltas": total_deltas,
+		"stats_increased_cnt": stats_increased_cnt,
+		"total_delta_points": total_delta_points,
+		"dp_gained": int(exp_res.get("dp_gained", 0)) + int(jexp_res.get("dp_gained", 0)),
+		"unlocked_skills": jexp_res.get("unlocked_skills", []),
+		"unlocked_masteries": jexp_res.get("unlocked_masteries", []),
+		"unlocked_promotions": jexp_res.get("unlocked_promotions", []),
+		"jlv5_triggered": bool(jexp_res.get("jlv5_triggered", false)),
+		"master_seal_triggered": bool(jexp_res.get("master_seal_triggered", false)),
+	}
 
 
 func _build_default_unit(
@@ -267,6 +564,7 @@ func _build_default_unit(
 	u.dp = 45
 	u.bp = 50
 	u.visited_jobs = [p_job_key]
+	u.jlv5_milestones = []
 	u.mastered_jobs = []
 	u.job_levels = {p_job_key: 1}
 	u.job_exps = {p_job_key: 0}
@@ -298,6 +596,15 @@ func reset_to_defaults(delete_save: bool = false) -> void:
 	credits = INITIAL_CREDITS
 	bp = 150
 	selected_hub_unit_idx = 0
+	morale = CalendarCatalog.Morale.NORMAL
+	consecutive_work_slots = 0
+	weather_id = CalendarCatalog.pick_weather_for_day(1)
+	sunday_picnic_used_day = -1
+	daily_shop_deals = CalendarCatalog.pick_daily_evening_deals(1)
+	active_bounties = []
+	bounty_serial = 1
+	pending_level_up_records = []
+	_refresh_bounties_for_day()
 	consumables = {
 		"energy_drink": 3,
 		"espresso_shot": 2,
@@ -310,7 +617,7 @@ func reset_to_defaults(delete_save: bool = false) -> void:
 	unlocked_mastery_ids = ["iron_guard", "momentum", "ambush_strike", "deadeye"]
 	completed_mission_ids = []
 	current_mission_id = "mission_01"
-	last_notice = "晴空万里！可以先去【活动室】看看同伴档案、去【职业沙龙】挑选心仪职业，再去街区探索！"
+	last_notice = "晴空万里（周一·补给特惠日）！可查看【日程委托】、逛【职业沙龙】规划 30 职业进阶分叉，再去街区探索！"
 
 	roster = [
 		_build_default_unit(
@@ -339,13 +646,14 @@ func reset_to_defaults(delete_save: bool = false) -> void:
 # ==============================================================================
 
 func find_best_compatible_weapon_in_inventory(job_key: String) -> String:
+	var target_fam: String = JobCatalog.get_weapon_family_for_job(job_key)
 	var best_id: String = ""
 	var best_score: int = -1
 	for eq_id in equipment_inventory:
 		var it: ItemData = ItemCatalog.get_item(eq_id)
 		if it == null or it.item_type != ItemData.ItemType.WEAPON:
 			continue
-		if it.required_job_key != job_key:
+		if JobCatalog.get_weapon_family_for_job(it.required_job_key) != target_fam:
 			continue
 		var score: int = it.gear_tier * 100000 + it.rarity * 10000 + it.get_power_score() * 10 + it.price
 		if score > best_score:
@@ -361,10 +669,11 @@ func get_weapon_after_job_switch(unit: UnitData, target_job_key: String) -> Dict
 	if jd == null:
 		return {"weapon_id": unit.weapon_id, "source": "keep", "returned_weapon_id": ""}
 
+	var target_fam: String = JobCatalog.get_weapon_family_for_job(target_job_key)
 	var returned_id: String = ""
 	if unit.weapon_id != "":
 		var cur_w: ItemData = ItemCatalog.get_item(unit.weapon_id)
-		if cur_w != null and cur_w.required_job_key == target_job_key:
+		if cur_w != null and JobCatalog.get_weapon_family_for_job(cur_w.required_job_key) == target_fam:
 			return {"weapon_id": unit.weapon_id, "source": "keep", "returned_weapon_id": ""}
 		returned_id = unit.weapon_id
 
@@ -385,6 +694,17 @@ func switch_unit_job(unit: UnitData, new_job_key: String) -> bool:
 	if jd == null:
 		return false
 
+	# Tier-2 Promoted Subclass gate check (Parent JLv.5 + Unit Lv.3 + one-time certification DP)
+	var first_promotion: bool = false
+	var promo_dp_paid: int = 0
+	if jd.is_promoted() and not unit.visited_jobs.has(new_job_key):
+		var pcheck: Dictionary = JobCatalog.get_promotion_check(unit, new_job_key, get_dp_discount_pct())
+		if not bool(pcheck.get("ok", false)):
+			return false
+		promo_dp_paid = int(pcheck.get("dp_cost", 0))
+		unit.dp -= promo_dp_paid
+		first_promotion = true
+
 	var plan: Dictionary = get_weapon_after_job_switch(unit, new_job_key)
 	var returned_id: String = str(plan.get("returned_weapon_id", ""))
 	var next_weapon_id: String = str(plan.get("weapon_id", ""))
@@ -396,7 +716,7 @@ func switch_unit_job(unit: UnitData, new_job_key: String) -> bool:
 		unit.weapon_id = ""
 
 	# Ensure the character is never left empty-handed after job change:
-	# prefer an existing compatible weapon from inventory; otherwise issue this class's basic weapon.
+	# prefer an existing compatible weapon from inventory; otherwise issue this family's basic weapon.
 	if weapon_source == "inventory" and next_weapon_id != "":
 		var inv_idx: int = equipment_inventory.find(next_weapon_id)
 		if inv_idx != -1:
@@ -417,9 +737,16 @@ func switch_unit_job(unit: UnitData, new_job_key: String) -> bool:
 	if not unit.job_exps.has(jd.id):
 		unit.job_exps[jd.id] = 0
 
+	if first_promotion:
+		increment_bounty_progress("promote_job", 1)
+
 	var eq_w: ItemData = ItemCatalog.get_item(unit.weapon_id) if unit.weapon_id != "" else null
 	var ret_w: ItemData = ItemCatalog.get_item(returned_id) if returned_id != "" else null
-	if weapon_source == "starter" and eq_w != null:
+	if first_promotion:
+		last_notice = "👑 恭喜！%s 消耗 %d DP 完成高阶晋升，转职为【%s】！（无缝继承母职业专属武器）" % [
+			unit.unit_name, promo_dp_paid, jd.display_name
+		]
+	elif weapon_source == "starter" and eq_w != null:
 		if ret_w != null:
 			last_notice = "%s 转职为【%s】！原武器【%s】已退回仓库，并补发装备基础武器【%s】！" % [unit.unit_name, jd.display_name, ret_w.display_name, eq_w.display_name]
 		else:
@@ -445,18 +772,19 @@ func can_learn_skill(unit: UnitData, skill_id: String) -> bool:
 		return false
 	if unit.get_job_level(s.job_key) < s.unlock_job_lv:
 		return false
-	return unit.dp >= s.dp_cost
+	return unit.dp >= get_effective_dp_cost(s.dp_cost)
 
 
 func learn_skill_with_dp(unit: UnitData, skill_id: String) -> bool:
 	if not can_learn_skill(unit, skill_id):
 		return false
 	var s: SkillData = SkillCatalog.get_skill(skill_id)
-	unit.dp -= s.dp_cost
+	var cost: int = get_effective_dp_cost(s.dp_cost)
+	unit.dp -= cost
 	unit.learned_skill_ids.append(skill_id)
 	if unit.equipped_skill_ids.size() < unit.max_skill_slots:
 		unit.equipped_skill_ids.append(skill_id)
-	last_notice = "%s 消耗 %d DP 学会主动技【%s】！" % [unit.unit_name, s.dp_cost, s.display_name]
+	last_notice = "%s 消耗 %d DP 学会主动技【%s】！" % [unit.unit_name, cost, s.display_name]
 	save_to_disk()
 	return true
 
@@ -496,18 +824,19 @@ func can_learn_mastery(unit: UnitData, mastery_id: String) -> bool:
 		return false
 	if unit.get_job_level(m.job_key) < m.unlock_job_lv:
 		return false
-	return unit.dp >= m.dp_cost
+	return unit.dp >= get_effective_dp_cost(m.dp_cost)
 
 
 func learn_mastery_with_dp(unit: UnitData, mastery_id: String) -> bool:
 	if not can_learn_mastery(unit, mastery_id):
 		return false
 	var m: MasteryData = MasteryCatalog.get_mastery(mastery_id)
-	unit.dp -= m.dp_cost
+	var cost: int = get_effective_dp_cost(m.dp_cost)
+	unit.dp -= cost
 	unit.learned_mastery_ids.append(mastery_id)
 	if unit.masteries.size() < unit.max_mastery_slots:
 		unit.masteries.append(m)
-	last_notice = "%s 消耗 %d DP 学会被动特质【%s】！" % [unit.unit_name, m.dp_cost, m.display_name]
+	last_notice = "%s 消耗 %d DP 学会被动特质【%s】！" % [unit.unit_name, cost, m.display_name]
 	save_to_disk()
 	return true
 
@@ -593,10 +922,13 @@ func get_squad_avg_level() -> float:
 func get_bp_training_cost(unit: UnitData, stat_type: String = "") -> int:
 	if unit == null:
 		return 999999
-	# Strictly per-character inflation (and mild per-stat scaling):
-	# Upgrading character A NEVER inflates character B or C!
+	# Strictly per-character inflation (and mild per-stat scaling), plus Tuesday -15% Dojo Day discount!
 	var stat_lv: int = unit.get_bp_stat_level(stat_type) if stat_type != "" else 0
-	return 15 + unit.bp_upgrades_count * 3 + stat_lv * 3
+	var base_cost: int = 15 + unit.bp_upgrades_count * 3 + stat_lv * 3
+	var disc: int = int(get_weekday_info().get("bp_discount_pct", 0))
+	if disc > 0:
+		return maxi(5, int(round(float(base_cost) * (1.0 - float(disc) / 100.0))))
+	return base_cost
 
 
 func get_bp_training_gain(stat_type: String) -> int:
@@ -641,6 +973,7 @@ func train_unit_with_bp(unit: UnitData, stat_type: String) -> bool:
 			return false
 	unit.bp_upgrades_count += 1
 	unit.bp_stat_levels[stat_type] = unit.get_bp_stat_level(stat_type) + 1
+	increment_bounty_progress("spend_bp", 1)
 	sync_total_bp()
 	save_to_disk()
 	return true
@@ -650,12 +983,21 @@ func drill_unit_with_credits(unit: UnitData) -> bool:
 	if unit == null or credits < 60:
 		return false
 	credits -= 60
+	var bonus_pct: int = int(get_time_slot_info().get("drill_exp_pct", 0))
+	var e_gain: int = int(round(60.0 * (1.0 + float(bonus_pct) / 100.0)))
+	var je_gain: int = int(round(50.0 * (1.0 + float(bonus_pct) / 100.0)))
 	var old_dp: int = unit.dp
-	var lv_g: int = unit.add_exp(60)
-	var jlv_g: int = unit.add_job_exp(50)
-	advance_time()
+	var exp_res: Dictionary = unit.add_exp_detailed(e_gain)
+	var jexp_res: Dictionary = unit.add_job_exp_detailed(je_gain)
+	var rec: Dictionary = _build_unit_level_up_record(unit, exp_res, jexp_res, "道馆模拟切磋")
+	if not rec.is_empty():
+		pending_level_up_records.append(rec)
+	increment_bounty_progress("do_drill", 1)
+	advance_time(true)
 	var dp_g: int = unit.dp - old_dp
-	last_notice = "%s 模拟演练完成：+60 EXP (+%d级), +50 职业EXP (+%d级), +%d DP" % [unit.unit_name, lv_g, jlv_g, dp_g]
+	var lv_g: int = int(exp_res.get("levels_gained", 0))
+	var jlv_g: int = int(jexp_res.get("jlevels_gained", 0))
+	last_notice = "%s 模拟演练完成：+%d EXP (+%d级), +%d 职业EXP (+%d级), +%d DP" % [unit.unit_name, e_gain, lv_g, je_gain, jlv_g, dp_g]
 	save_to_disk()
 	return true
 
@@ -687,26 +1029,32 @@ func consume_item(item_id: String) -> bool:
 
 func buy_item(item_id: String) -> bool:
 	var it: ItemData = ItemCatalog.get_item(item_id)
-	if it == null or it.price <= 0 or credits < it.price:
+	if it == null or it.price <= 0:
 		return false
-	credits -= it.price
+	var eff_price: int = get_effective_item_price(item_id)
+	if credits < eff_price:
+		return false
+	credits -= eff_price
 	if it.item_type == ItemData.ItemType.CONSUMABLE:
 		add_consumable(item_id, 1)
-		last_notice = "购买补剂【%s】(-%d 经费，现持有 %d)" % [it.display_name, it.price, get_consumable_count(item_id)]
+		last_notice = "购买补剂【%s】(-%d 经费，现持有 %d)" % [it.display_name, eff_price, get_consumable_count(item_id)]
 	else:
 		equipment_inventory.append(item_id)
-		last_notice = "购入装备【%s】(-%d 经费，已存入装备库)" % [it.display_name, it.price]
+		last_notice = "购入装备【%s】(-%d 经费，已存入装备库)" % [it.display_name, eff_price]
 	save_to_disk()
 	return true
 
 
 func buy_and_equip_item(item_id: String, unit: UnitData) -> bool:
 	var it: ItemData = ItemCatalog.get_item(item_id)
-	if it == null or it.item_type == ItemData.ItemType.CONSUMABLE or it.price <= 0 or credits < it.price:
+	if it == null or it.item_type == ItemData.ItemType.CONSUMABLE or it.price <= 0:
+		return false
+	var eff_price: int = get_effective_item_price(item_id)
+	if credits < eff_price:
 		return false
 	if not can_unit_equip_item(unit, item_id):
 		return false
-	credits -= it.price
+	credits -= eff_price
 	var old_id: String = ""
 	match it.item_type:
 		ItemData.ItemType.WEAPON:
@@ -721,9 +1069,9 @@ func buy_and_equip_item(item_id: String, unit: UnitData) -> bool:
 	if old_id != "":
 		equipment_inventory.append(old_id)
 		var old_it: ItemData = ItemCatalog.get_item(old_id)
-		last_notice = "%s 购入并立即装备【%s】(-%d 经费，原装备【%s】已退回储物柜)" % [unit.unit_name, it.display_name, it.price, old_it.display_name if old_it != null else old_id]
+		last_notice = "%s 购入并立即装备【%s】(-%d 经费，原装备【%s】已退回储物柜)" % [unit.unit_name, it.display_name, eff_price, old_it.display_name if old_it != null else old_id]
 	else:
-		last_notice = "%s 购入并立即装备【%s】(-%d 经费)" % [unit.unit_name, it.display_name, it.price]
+		last_notice = "%s 购入并立即装备【%s】(-%d 经费)" % [unit.unit_name, it.display_name, eff_price]
 	save_to_disk()
 	return true
 
@@ -857,7 +1205,8 @@ func do_part_time_job(job_id: String, focus_unit: UnitData = null) -> Dictionary
 	if chosen.is_empty():
 		return {}
 
-	var c_gain: int = int(chosen["credits"])
+	var c_bonus_pct: int = int(get_time_slot_info().get("part_time_credits_pct", 0)) + int(get_weekday_info().get("part_time_credits_pct", 0))
+	var c_gain: int = int(round(float(chosen["credits"]) * (1.0 + float(c_bonus_pct) / 100.0)))
 	var e_gain: int = int(chosen["exp"])
 	var je_gain: int = int(chosen.get("job_exp", e_gain))
 	var hp_gain: int = int(chosen["hp_bonus"])
@@ -866,26 +1215,21 @@ func do_part_time_job(job_id: String, focus_unit: UnitData = null) -> Dictionary
 	if hp_gain > 0 and focus_unit != null:
 		focus_unit.max_hp += hp_gain
 
-	var level_ups: Array[String] = []
-	for u in roster:
-		var old_lv: int = u.level
-		var old_jlv: int = u.get_job_level(u.job_key)
-		var g: int = u.add_exp(e_gain)
-		var jg: int = u.add_job_exp(je_gain)
-		if g > 0:
-			level_ups.append("%s Lv.%d→%d" % [u.unit_name, old_lv, u.level])
-		if jg > 0:
-			level_ups.append("%s(%s) JLv.%d→%d" % [u.unit_name, u.job_name, old_jlv, u.get_job_level(u.job_key)])
+	var prog: Dictionary = _grant_party_rewards(e_gain, je_gain, "兼职打工 · %s" % str(chosen["title"]))
+	var level_ups: Array[String] = prog["level_ups"]
+	increment_bounty_progress("do_part_time", 1)
+	advance_time(true)
 
-	advance_time()
+	var bonus_tag: String = " (含时段/周历 +%d%%)" % c_bonus_pct if c_bonus_pct > 0 else ""
 	var lv_text: String = " | 升级: " + ", ".join(level_ups) if level_ups.size() > 0 else ""
-	last_notice = "完成打工【%s】：+%d 信用点，全员 +%d EXP / +%d 职业EXP%s" % [str(chosen["title"]), c_gain, e_gain, je_gain, lv_text]
+	last_notice = "完成打工【%s】：+%d 经费%s，全员 +%d EXP / +%d 职业EXP%s" % [str(chosen["title"]), c_gain, bonus_tag, e_gain, je_gain, lv_text]
 	save_to_disk()
 	return {
 		"credits_gained": c_gain,
 		"exp_gained": e_gain,
 		"job_exp_gained": je_gain,
 		"level_ups": level_ups,
+		"level_up_records": prog["level_up_records"],
 	}
 
 
@@ -1258,43 +1602,80 @@ func exit_dungeon(advance_clock: bool = true) -> void:
 	var d_id: String = str(active_dungeon.get("dungeon_id", ""))
 	active_dungeon = {}
 	if advance_clock:
-		advance_time()
+		advance_time(true)
 	if d_id != "":
 		last_notice = "已从迷宫返回城区！本次累计战利品：+%d 信用点, +%d BP" % [earned_c, earned_bp]
 	save_to_disk()
 
 
-func _grant_party_rewards(exp_gain: int, job_exp_gain: int) -> Dictionary:
+func _grant_party_rewards(exp_gain: int, job_exp_gain: int, source_label: String = "实战成长") -> Dictionary:
 	var level_ups: Array[String] = []
+	var level_up_records: Array[Dictionary] = []
 	var dp_gained: int = 0
 	for u in roster:
 		var old_dp: int = u.dp
 		var old_lv: int = u.level
 		var old_jlv: int = u.get_job_level(u.job_key)
-		var g: int = u.add_exp(exp_gain)
-		var jg: int = u.add_job_exp(job_exp_gain)
+		var exp_res: Dictionary = u.add_exp_detailed(exp_gain)
+		var jexp_res: Dictionary = u.add_job_exp_detailed(job_exp_gain)
 		dp_gained = u.dp - old_dp
+		var g: int = int(exp_res.get("levels_gained", 0))
+		var jg: int = int(jexp_res.get("jlevels_gained", 0))
 		if g > 0:
 			level_ups.append("%s Lv.%d→%d" % [u.unit_name, old_lv, u.level])
 		if jg > 0:
 			level_ups.append("%s(%s) JLv.%d→%d" % [u.unit_name, u.job_name, old_jlv, u.get_job_level(u.job_key)])
+		if g > 0 or jg > 0:
+			var rec: Dictionary = _build_unit_level_up_record(u, exp_res, jexp_res, source_label)
+			if not rec.is_empty():
+				level_up_records.append(rec)
+				pending_level_up_records.append(rec)
 	return {
 		"level_ups": level_ups,
+		"level_up_records": level_up_records,
 		"dp_gained_sample": dp_gained,
 	}
 
 
+func _collect_party_economy_bonuses() -> Dictionary:
+	var cred_pct: int = 0
+	var bp_pct: int = 0
+	for u in roster:
+		for m in u.get_all_active_masteries():
+			cred_pct += m.credits_bonus_pct
+			bp_pct += m.bp_bonus_pct
+		for syn in u.get_active_synergies():
+			var eff: Dictionary = syn.get("effects", {})
+			cred_pct += int(eff.get("credits_bonus_pct", 0))
+			bp_pct += int(eff.get("bp_bonus_pct", 0))
+	return {"credits_pct": cred_pct, "bp_pct": bp_pct}
+
+
 func record_dungeon_battle_victory(battle_units: Array[UnitState], encounter: Dictionary) -> Dictionary:
-	var c_gain: int = int(encounter.get("reward_credits", 120))
-	var exp_gain: int = int(encounter.get("reward_exp", 50))
-	var jexp_gain: int = int(encounter.get("reward_job_exp", 45))
-	var bp_gain: int = int(encounter.get("victory_bp", 20))
+	var wd: Dictionary = get_weekday_info()
+	var ts: Dictionary = get_time_slot_info()
+	var wi: Dictionary = get_weather_info()
+	var mi: Dictionary = get_morale_info()
+	var econ_b: Dictionary = _collect_party_economy_bonuses()
+
+	var cred_pct: int = int(wd.get("battle_credits_pct", 0)) + int(wi.get("credits_pct", 0)) + int(econ_b["credits_pct"])
+	var bp_pct: int = int(ts.get("battle_bp_pct", 0)) + int(econ_b["bp_pct"])
+	var exp_pct: int = int(wd.get("battle_exp_pct", 0)) + int(mi.get("exp_pct", 0))
+	var jexp_pct: int = int(wd.get("battle_jexp_pct", 0)) + int(ts.get("battle_jexp_pct", 0)) + int(mi.get("exp_pct", 0))
+
+	var c_gain: int = int(round(float(encounter.get("reward_credits", 120)) * (1.0 + float(cred_pct) / 100.0)))
+	var exp_gain: int = int(round(float(encounter.get("reward_exp", 50)) * (1.0 + float(exp_pct) / 100.0)))
+	var jexp_gain: int = int(round(float(encounter.get("reward_job_exp", 45)) * (1.0 + float(jexp_pct) / 100.0)))
+	var bp_gain: int = int(round(float(encounter.get("victory_bp", 20)) * (1.0 + float(bp_pct) / 100.0)))
 	var is_boss: bool = bool(encounter.get("is_boss", false))
 	var drop_ids: Array = encounter.get("boss_drop_ids", [])
 
 	credits += c_gain
 	grant_bp_to_all(bp_gain)
-	var prog: Dictionary = _grant_party_rewards(exp_gain, jexp_gain)
+	var prog: Dictionary = _grant_party_rewards(exp_gain, jexp_gain, "头目战胜利" if is_boss else "街区战斗胜利")
+	increment_bounty_progress("win_battles", 1)
+	if is_boss:
+		increment_bounty_progress("defeat_boss", 1)
 
 	var dropped_names: Array[String] = []
 	for did in drop_ids:
@@ -1339,7 +1720,7 @@ func record_dungeon_battle_victory(battle_units: Array[UnitState], encounter: Di
 				completed_dungeon_ids.append(did)
 
 	var drop_str: String = " | 唯一掉落: " + ", ".join(dropped_names) if dropped_names.size() > 0 else ""
-	last_notice = "战斗胜利！+%d 信用点, 全员各 +%d BP, +%d EXP, +%d 职业EXP%s" % [c_gain, bp_gain, exp_gain, jexp_gain, drop_str]
+	last_notice = "战斗胜利！+%d 经费, 全员各 +%d BP, +%d EXP, +%d 职业EXP%s" % [c_gain, bp_gain, exp_gain, jexp_gain, drop_str]
 	save_to_disk()
 	return {
 		"credits_gained": c_gain,
@@ -1348,9 +1729,24 @@ func record_dungeon_battle_victory(battle_units: Array[UnitState], encounter: Di
 		"job_exp_gained": jexp_gain,
 		"dp_gained": int(prog["dp_gained_sample"]),
 		"level_ups": prog["level_ups"],
+		"level_up_records": prog["level_up_records"],
 		"dropped_names": dropped_names,
 		"is_boss": is_boss,
+		"bonus_notes": _format_reward_bonus_notes(cred_pct, bp_pct, exp_pct, jexp_pct),
 	}
+
+
+func _format_reward_bonus_notes(cred_pct: int, bp_pct: int, exp_pct: int, jexp_pct: int) -> String:
+	var parts: PackedStringArray = []
+	if cred_pct > 0:
+		parts.append("经费+%d%%" % cred_pct)
+	if bp_pct > 0:
+		parts.append("BP+%d%%" % bp_pct)
+	if exp_pct > 0:
+		parts.append("EXP+%d%%" % exp_pct)
+	if jexp_pct > 0:
+		parts.append("职EXP+%d%%" % jexp_pct)
+	return " · ".join(parts)
 
 
 func record_battle_defeat(encounter: Dictionary) -> Dictionary:
@@ -1358,7 +1754,7 @@ func record_battle_defeat(encounter: Dictionary) -> Dictionary:
 	var exp_gain: int = maxi(15, int(int(encounter.get("reward_exp", 40)) / 3))
 	var jexp_gain: int = maxi(15, int(int(encounter.get("reward_job_exp", 40)) / 3))
 	grant_bp_to_all(bp_gain)
-	var prog: Dictionary = _grant_party_rewards(exp_gain, jexp_gain)
+	var prog: Dictionary = _grant_party_rewards(exp_gain, jexp_gain, "虽败犹荣")
 	last_notice = "虽败犹荣！全员各获得保底 +%d BP, +%d EXP, +%d 职业EXP（可用于道场永久强化！）" % [bp_gain, exp_gain, jexp_gain]
 	save_to_disk()
 	return {
@@ -1367,6 +1763,7 @@ func record_battle_defeat(encounter: Dictionary) -> Dictionary:
 		"job_exp_gained": jexp_gain,
 		"dp_gained": int(prog["dp_gained_sample"]),
 		"level_ups": prog["level_ups"],
+		"level_up_records": prog["level_up_records"],
 	}
 
 
@@ -1408,6 +1805,7 @@ func save_to_disk() -> void:
 			"job_levels": u.job_levels,
 			"job_exps": u.job_exps,
 			"visited_jobs": u.visited_jobs,
+			"jlv5_milestones": u.jlv5_milestones,
 			"mastered_jobs": u.mastered_jobs,
 			"learned_skill_ids": u.learned_skill_ids,
 			"equipped_skill_ids": u.equipped_skill_ids,
@@ -1429,6 +1827,13 @@ func save_to_disk() -> void:
 		"time_slot": time_slot,
 		"credits": credits,
 		"bp": bp,
+		"morale": morale,
+		"consecutive_work_slots": consecutive_work_slots,
+		"weather_id": weather_id,
+		"sunday_picnic_used_day": sunday_picnic_used_day,
+		"daily_shop_deals": daily_shop_deals,
+		"active_bounties": active_bounties,
+		"bounty_serial": bounty_serial,
 		"consumables": consumables,
 		"equipment_inventory": equipment_inventory,
 		"completed_dungeon_ids": completed_dungeon_ids,
@@ -1463,6 +1868,20 @@ func load_from_disk() -> bool:
 	time_slot = int(data.get("time_slot", time_slot))
 	credits = int(data.get("credits", credits))
 	bp = int(data.get("bp", bp))
+	morale = int(data.get("morale", CalendarCatalog.Morale.NORMAL))
+	consecutive_work_slots = int(data.get("consecutive_work_slots", 0))
+	weather_id = str(data.get("weather_id", CalendarCatalog.pick_weather_for_day(day)))
+	sunday_picnic_used_day = int(data.get("sunday_picnic_used_day", -1))
+	daily_shop_deals.clear()
+	for d_id in data.get("daily_shop_deals", CalendarCatalog.pick_daily_evening_deals(day)):
+		daily_shop_deals.append(str(d_id))
+	active_bounties.clear()
+	for b_entry in data.get("active_bounties", []):
+		if typeof(b_entry) == TYPE_DICTIONARY:
+			active_bounties.append((b_entry as Dictionary).duplicate(true))
+	bounty_serial = int(data.get("bounty_serial", 1))
+	if active_bounties.is_empty():
+		_refresh_bounties_for_day()
 	current_mission_id = str(data.get("current_mission_id", current_mission_id))
 
 	var saved_cons: Variant = data.get("consumables", {})
@@ -1542,6 +1961,10 @@ func load_from_disk() -> bool:
 				if typeof(gacc) == TYPE_DICTIONARY:
 					for sk in JobCatalog.STAT_KEYS:
 						u.growth_accum[sk] = int(gacc.get(sk, 0))
+
+				u.jlv5_milestones.clear()
+				for j5 in ed.get("jlv5_milestones", []):
+					u.jlv5_milestones.append(str(j5))
 
 				u.mastered_jobs.clear()
 				for mj in ed.get("mastered_jobs", []):

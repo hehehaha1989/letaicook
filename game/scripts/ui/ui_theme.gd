@@ -42,6 +42,8 @@ const PREWARM_TEXTURE_PATHS: Array[String] = [
 	"res://assets/art/jobs/job_demolitionist.svg",
 	"res://assets/art/jobs/job_street_brawler.svg",
 	"res://assets/art/jobs/job_fixer.svg",
+	"res://assets/art/jobs/job_drone_pilot.svg",
+	"res://assets/art/jobs/job_parkour_coach.svg",
 ]
 
 

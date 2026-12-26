@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+
+  <defs>
+    <radialGradient id="bg" cx="0.5" cy="0.4" r="0.55">
+      <stop offset="0%" stop-color="#FFFDF9"/>
+      <stop offset="100%" stop-color="#FFF1F3"/>
+    </radialGradient>
+  </defs>
+  <rect width="256" height="256" rx="36" fill="#FFFDF9"/>
+  <circle cx="128" cy="128" r="114" fill="url(#bg)" stroke="#C84658" stroke-width="9"/>
+  <circle cx="128" cy="128" r="101" fill="none" stroke="#E8D8BE" stroke-width="3"/>
+  
+  <circle cx="128" cy="128" r="108" fill="none" stroke="#F4C04E" stroke-width="5" stroke-dasharray="12 6"/>
+  <path d="M 102 36 L 114 18 L 128 30 L 142 18 L 154 36 Z" fill="#FAD26B" stroke="#8C5B1A" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="114" cy="18" r="3.5" fill="#FFF7D6"/><circle cx="142" cy="18" r="3.5" fill="#FFF7D6"/>
+
+  
+  <circle cx="128" cy="128" r="60" fill="none" stroke="#E87484" stroke-width="8" stroke-dasharray="18 8"/>
+  <path d="M 90 156 L 90 108 Q 90 80 128 80 Q 166 80 166 108 L 166 156 Z" fill="#E86676" stroke="#4D4442" stroke-width="5"/>
+  <line x1="94" y1="128" x2="162" y2="128" stroke="#FFFDF9" stroke-width="6"/>
+  <rect x="96" y="156" width="64" height="24" rx="6" fill="#FFFDF9" stroke="#4D4442" stroke-width="4.5"/>
+
+
+</svg>

@@ -406,8 +406,15 @@ def gen_bg_armory() -> None:
     write_svg(ART_DIR / "bg_armory.svg", body)
 
 
-def badge_wrap(ring_col: str, bg_tint: str, inner_svg: str) -> str:
+def badge_wrap(ring_col: str, bg_tint: str, inner_svg: str, promoted: bool = False) -> str:
     # Matches the exact charm of our Nano Banana Galgame Netrunner badge!
+    crown = ""
+    if promoted:
+        crown = f'''
+  <circle cx="128" cy="128" r="108" fill="none" stroke="#F4C04E" stroke-width="5" stroke-dasharray="12 6"/>
+  <path d="M 102 36 L 114 18 L 128 30 L 142 18 L 154 36 Z" fill="#FAD26B" stroke="#8C5B1A" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="114" cy="18" r="3.5" fill="#FFF7D6"/><circle cx="142" cy="18" r="3.5" fill="#FFF7D6"/>
+'''
     return f'''
   <defs>
     <radialGradient id="bg" cx="0.5" cy="0.4" r="0.55">
@@ -417,7 +424,8 @@ def badge_wrap(ring_col: str, bg_tint: str, inner_svg: str) -> str:
   </defs>
   <rect width="256" height="256" rx="36" fill="#FFFDF9"/>
   <circle cx="128" cy="128" r="114" fill="url(#bg)" stroke="{ring_col}" stroke-width="9"/>
-  <circle cx="128" cy="128" r="102" fill="none" stroke="#E8D8BE" stroke-width="3"/>
+  <circle cx="128" cy="128" r="101" fill="none" stroke="#E8D8BE" stroke-width="3"/>
+  {crown}
   {inner_svg}
 '''
 
@@ -497,6 +505,182 @@ def gen_job_icons() -> None:
   <path d="M 124 84 Q 118 68 128 56" fill="none" stroke="#D9A875" stroke-width="4.5" stroke-linecap="round"/>
   <path d="M 146 88 Q 140 74 150 64" fill="none" stroke="#D9A875" stroke-width="4.5" stroke-linecap="round"/>
 '''), 256, 256)
+
+    # 8. drone_pilot -> 无人机摄影师 (Quadcopter camera drone with sky lens)
+    write_svg(JOBS_DIR / "job_drone_pilot.svg", badge_wrap("#5AA8E6", "#EBF6FF", f'''
+  <line x1="76" y1="84" x2="180" y2="172" stroke="{ink}" stroke-width="6" stroke-linecap="round"/>
+  <line x1="180" y1="84" x2="76" y2="172" stroke="{ink}" stroke-width="6" stroke-linecap="round"/>
+  <ellipse cx="76" cy="84" rx="26" ry="9" fill="#B5E0FA" stroke="{ink}" stroke-width="3.5"/>
+  <ellipse cx="180" cy="84" rx="26" ry="9" fill="#B5E0FA" stroke="{ink}" stroke-width="3.5"/>
+  <ellipse cx="76" cy="172" rx="26" ry="9" fill="#B5E0FA" stroke="{ink}" stroke-width="3.5"/>
+  <ellipse cx="180" cy="172" rx="26" ry="9" fill="#B5E0FA" stroke="{ink}" stroke-width="3.5"/>
+  <rect x="96" y="102" width="64" height="52" rx="14" fill="#FFFFFF" stroke="{ink}" stroke-width="5"/>
+  <circle cx="128" cy="128" r="16" fill="#5AA8E6" stroke="{ink}" stroke-width="4"/>
+  <circle cx="123" cy="123" r="5" fill="#FFFDF8"/>
+'''), 256, 256)
+
+    # 9. parkour_coach -> 街头跑酷教练 (Winged urban sneaker & motion streaks)
+    write_svg(JOBS_DIR / "job_parkour_coach.svg", badge_wrap("#56C49C", "#E8FBF4", f'''
+  <path d="M 58 104 Q 90 96 116 112" fill="none" stroke="#8DE2C0" stroke-width="7" stroke-linecap="round"/>
+  <path d="M 52 126 Q 84 120 108 132" fill="none" stroke="#8DE2C0" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 78 162 L 106 108 L 136 118 L 160 138 L 194 146 Q 204 156 192 170 L 84 170 Q 74 168 78 162 Z" fill="#56C49C" stroke="{ink}" stroke-width="5" stroke-linejoin="round"/>
+  <rect x="78" y="164" width="118" height="14" rx="6" fill="#FFFDF9" stroke="{ink}" stroke-width="4"/>
+  <path d="M 102 108 Q 82 72 122 86 Q 112 66 144 92" fill="#FFF8E2" stroke="{ink}" stroke-width="3.5" stroke-linejoin="round"/>
+'''), 256, 256)
+
+    # =========================================================================
+    # Tier 2 Promoted Subclasses (20 Crowned Badges!)
+    # =========================================================================
+    # riot_guard -> riot_bulwark & riot_commander
+    write_svg(JOBS_DIR / "job_riot_bulwark.svg", badge_wrap("#356EB8", "#E6F0FC", f'''
+  <path d="M 128 54 L 188 76 L 182 146 Q 168 188 128 202 Q 88 188 74 146 L 68 76 Z" fill="#5C94D8" stroke="{ink}" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M 128 72 L 168 88 L 164 138 Q 154 168 128 180 Q 102 168 92 138 L 88 88 Z" fill="#EAF4FF" stroke="#356EB8" stroke-width="4"/>
+  <rect x="118" y="92" width="20" height="62" rx="4" fill="#F4C04E" stroke="{ink}" stroke-width="3"/>
+  <rect x="98" y="112" width="60" height="20" rx="4" fill="#F4C04E" stroke="{ink}" stroke-width="3"/>
+''', True), 256, 256)
+
+    write_svg(JOBS_DIR / "job_riot_commander.svg", badge_wrap("#4B86D4", "#EAF4FF", f'''
+  <path d="M 74 178 L 74 74" stroke="{ink}" stroke-width="7" stroke-linecap="round"/>
+  <path d="M 78 78 Q 132 62 188 86 L 170 116 L 188 144 Q 132 124 78 140 Z" fill="#6BB0F2" stroke="{ink}" stroke-width="4.5" stroke-linejoin="round"/>
+  <polygon points="128,90 134,104 148,104 137,112 141,126 128,118 115,126 119,112 108,104 122,104" fill="#FAD26B" stroke="{ink}" stroke-width="2.5"/>
+  <circle cx="74" cy="68" r="8" fill="#FAD26B" stroke="{ink}" stroke-width="3.5"/>
+''', True), 256, 256)
+
+    # street_blade -> blade_iaido & blade_tempest_duelist
+    write_svg(JOBS_DIR / "job_blade_iaido.svg", badge_wrap("#2E86C1", "#E6F5FC", f'''
+  <path d="M 56 178 Q 132 132 198 68" fill="none" stroke="#85D2F8" stroke-width="18" stroke-linecap="round" opacity="0.55"/>
+  <path d="M 64 176 L 194 70 L 182 96 L 76 184 Z" fill="#FFFDF9" stroke="{ink}" stroke-width="4.5" stroke-linejoin="round"/>
+  <rect x="64" y="168" width="26" height="12" rx="4" transform="rotate(-38 77 174)" fill="#F4C04E" stroke="{ink}" stroke-width="3.5"/>
+  <polygon points="164,66 170,80 184,86 170,92 164,106 158,92 144,86 158,80" fill="#FAD26B"/>
+''', True), 256, 256)
+
+    write_svg(JOBS_DIR / "job_blade_tempest_duelist.svg", badge_wrap("#28A6C8", "#E6FAF9", f'''
+  <path d="M 68 128 A 60 60 0 1 1 168 172" fill="none" stroke="#62D2E8" stroke-width="12" stroke-linecap="round"/>
+  <path d="M 188 128 A 60 60 0 1 1 88 84" fill="none" stroke="#F496AC" stroke-width="9" stroke-linecap="round" opacity="0.85"/>
+  <line x1="80" y1="176" x2="176" y2="80" stroke="{ink}" stroke-width="6" stroke-linecap="round"/>
+  <line x1="80" y1="80" x2="176" y2="176" stroke="{ink}" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="128" cy="128" r="14" fill="#FAD26B" stroke="{ink}" stroke-width="3.5"/>
+''', True), 256, 256)
+
+    # tactical_sniper -> sniper_olympian & sniper_spotter
+    write_svg(JOBS_DIR / "job_sniper_olympian.svg", badge_wrap("#26986E", "#E7F9F1", f'''
+  <path d="M 96 66 Q 58 128 96 190" fill="none" stroke="#D99B4E" stroke-width="8" stroke-linecap="round"/>
+  <line x1="96" y1="66" x2="96" y2="190" stroke="{ink}" stroke-width="3"/>
+  <line x1="84" y1="128" x2="190" y2="128" stroke="{ink}" stroke-width="5.5" stroke-linecap="round"/>
+  <polygon points="196,128 174,116 174,140" fill="#FAD26B" stroke="{ink}" stroke-width="3.5"/>
+  <circle cx="154" cy="128" r="26" fill="none" stroke="#36B284" stroke-width="4" stroke-dasharray="6 4"/>
+''', True), 256, 256)
+
+    write_svg(JOBS_DIR / "job_sniper_spotter.svg", badge_wrap("#3CA68C", "#EAF9F5", f'''
+  <circle cx="128" cy="128" r="56" fill="#FFFFFF" stroke="{ink}" stroke-width="4.5"/>
+  <circle cx="128" cy="128" r="34" fill="#B5E8DC" stroke="#3CA68C" stroke-width="3.5"/>
+  <line x1="128" y1="58" x2="128" y2="198" stroke="{ink}" stroke-width="3.5"/>
+  <line x1="58" y1="128" x2="198" y2="128" stroke="{ink}" stroke-width="3.5"/>
+  <circle cx="128" cy="128" r="10" fill="#F26B7A" stroke="{ink}" stroke-width="3"/>
+''', True), 256, 256)
+
+    # paramedic -> medic_icu & medic_rehab
+    write_svg(JOBS_DIR / "job_medic_icu.svg", badge_wrap("#E05A7A", "#FFF0F4", f'''
+  <path d="M 128 188 C 72 150 66 96 98 80 C 114 72 126 86 128 96 C 130 86 142 72 158 80 C 190 96 184 150 128 188 Z" fill="#F58CA4" stroke="{ink}" stroke-width="5" stroke-linejoin="round"/>
+  <polyline points="82,130 106,130 116,106 130,152 142,122 152,130 174,130" fill="none" stroke="#FFFDF9" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+''', True), 256, 256)
+
+    write_svg(JOBS_DIR / "job_medic_rehab.svg", badge_wrap("#E87496", "#FFF2F7", f'''
+  <circle cx="128" cy="128" r="58" fill="#FFF7FA" stroke="#E87496" stroke-width="4"/>
+  <rect x="116" y="78" width="24" height="100" rx="6" fill="#6EC9A4" stroke="{ink}" stroke-width="4"/>
+  <rect x="78" y="116" width="100" height="24" rx="6" fill="#6EC9A4" stroke="{ink}" stroke-width="4"/>
+  <polygon points="168,74 176,92 192,94 178,106 182,124 166,114 150,124 154,106 142,94 158,92" fill="#FAD26B" stroke="{ink}" stroke-width="2.5"/>
+''', True), 256, 256)
+
+    # netrunner -> net_whitehat & net_ai_ops
+    write_svg(JOBS_DIR / "job_net_whitehat.svg", badge_wrap("#6E54C8", "#F1EEFC", f'''
+  <path d="M 128 60 L 180 82 L 176 140 Q 164 176 128 192 Q 92 176 80 140 L 76 82 Z" fill="#9E8AE8" stroke="{ink}" stroke-width="5"/>
+  <rect x="104" y="118" width="48" height="38" rx="8" fill="#FFFDF9" stroke="{ink}" stroke-width="4"/>
+  <path d="M 112 118 L 112 102 A 16 16 0 0 1 144 102 L 144 118" fill="none" stroke="{ink}" stroke-width="5"/>
+  <circle cx="128" cy="136" r="6" fill="#6E54C8"/>
+''', True), 256, 256)
+
+    write_svg(JOBS_DIR / "job_net_ai_ops.svg", badge_wrap("#8062D6", "#F4F0FF", f'''
+  <rect x="86" y="86" width="84" height="84" rx="14" fill="#B9A6F2" stroke="{ink}" stroke-width="5"/>
+  <rect x="104" y="104" width="48" height="48" rx="8" fill="#FFFDF9" stroke="#8062D6" stroke-width="3.5"/>
+  <circle cx="128" cy="128" r="14" fill="#FAD26B" stroke="{ink}" stroke-width="3.5"/>
+  <g stroke="{ink}" stroke-width="5" stroke-linecap="round">
+    <line x1="108" y1="68" x2="108" y2="86"/><line x1="148" y1="68" x2="148" y2="86"/>
+    <line x1="108" y1="170" x2="108" y2="188"/><line x1="148" y1="170" x2="148" y2="188"/>
+    <line x1="68" y1="108" x2="86" y2="108"/><line x1="68" y1="148" x2="86" y2="148"/>
+    <line x1="170" y1="108" x2="188" y2="108"/><line x1="170" y1="148" x2="188" y2="148"/>
+  </g>
+''', True), 256, 256)
+
+    # demolitionist -> demo_pyro & demo_strobe
+    write_svg(JOBS_DIR / "job_demo_pyro.svg", badge_wrap("#E67A28", "#FFF3E8", f'''
+  <path d="M 128 54 C 164 96 184 128 164 168 C 148 194 108 194 92 168 C 72 128 96 98 128 54 Z" fill="#F69448" stroke="{ink}" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M 128 96 C 148 122 156 144 144 166 C 136 180 120 180 112 166 C 100 144 110 122 128 96 Z" fill="#FCE07A"/>
+  <circle cx="80" cy="84" r="6" fill="#F26B7A"/><circle cx="178" cy="88" r="6" fill="#6BB0F2"/>
+''', True), 256, 256)
+
+    write_svg(JOBS_DIR / "job_demo_strobe.svg", badge_wrap("#D98C26", "#FFF7E6", f'''
+  <polygon points="128,60 186,166 70,166" fill="#FCE48C" opacity="0.72"/>
+  <rect x="98" y="64" width="60" height="36" rx="10" fill="#70A8DE" stroke="{ink}" stroke-width="4.5"/>
+  <circle cx="128" cy="144" r="24" fill="#FFFDF9" stroke="#F0A638" stroke-width="5"/>
+  <polygon points="128,122 134,138 150,144 134,150 128,166 122,150 106,144 122,138" fill="#F0A638"/>
+''', True), 256, 256)
+
+    # street_brawler -> brawler_champion & brawler_mma
+    write_svg(JOBS_DIR / "job_brawler_champion.svg", badge_wrap("#D83B4A", "#FFF0F2", f'''
+  <path d="M 78 134 Q 128 112 178 134 L 188 168 Q 128 188 68 168 Z" fill="#F4C04E" stroke="{ink}" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="128" cy="150" r="22" fill="#F26B7A" stroke="{ink}" stroke-width="4"/>
+  <polygon points="128,136 133,146 144,146 135,152 138,162 128,156 118,162 121,152 112,146 123,146" fill="#FFF7D6"/>
+  <path d="M 96 108 L 106 72 L 128 92 L 150 72 L 160 108 Z" fill="#F6909C" stroke="{ink}" stroke-width="4.5" stroke-linejoin="round"/>
+''', True), 256, 256)
+
+    write_svg(JOBS_DIR / "job_brawler_mma.svg", badge_wrap("#C84658", "#FFF1F3", f'''
+  <circle cx="128" cy="128" r="60" fill="none" stroke="#E87484" stroke-width="8" stroke-dasharray="18 8"/>
+  <path d="M 90 156 L 90 108 Q 90 80 128 80 Q 166 80 166 108 L 166 156 Z" fill="#E86676" stroke="{ink}" stroke-width="5"/>
+  <line x1="94" y1="128" x2="162" y2="128" stroke="#FFFDF9" stroke-width="6"/>
+  <rect x="96" y="156" width="64" height="24" rx="6" fill="#FFFDF9" stroke="{ink}" stroke-width="4.5"/>
+''', True), 256, 256)
+
+    # fixer -> fixer_roaster & fixer_negotiator
+    write_svg(JOBS_DIR / "job_fixer_roaster.svg", badge_wrap("#C88424", "#FFF8EC", f'''
+  <ellipse cx="128" cy="132" rx="46" ry="58" transform="rotate(-18 128 132)" fill="#9E6238" stroke="{ink}" stroke-width="5"/>
+  <path d="M 110 80 Q 134 128 144 184" fill="none" stroke="#FFF4E0" stroke-width="6" stroke-linecap="round"/>
+  <polygon points="174,78 180,92 194,96 180,102 174,116 168,102 154,96 168,92" fill="#FAD26B"/>
+''', True), 256, 256)
+
+    write_svg(JOBS_DIR / "job_fixer_negotiator.svg", badge_wrap("#B88830", "#FFF9EB", f'''
+  <rect x="68" y="92" width="120" height="84" rx="12" fill="#EBB864" stroke="{ink}" stroke-width="5"/>
+  <path d="M 104 92 L 104 76 Q 104 68 114 68 L 142 68 Q 152 68 152 76 L 152 92" fill="none" stroke="{ink}" stroke-width="5"/>
+  <line x1="68" y1="128" x2="188" y2="128" stroke="{ink}" stroke-width="4"/>
+  <rect x="116" y="118" width="24" height="20" rx="4" fill="#FFFDF9" stroke="{ink}" stroke-width="3.5"/>
+''', True), 256, 256)
+
+    # drone_pilot -> drone_racer & drone_surveyor
+    write_svg(JOBS_DIR / "job_drone_racer.svg", badge_wrap("#2A88D6", "#E8F5FF", f'''
+  <polygon points="128,58 188,164 128,140 68,164" fill="#6BB6F5" stroke="{ink}" stroke-width="5" stroke-linejoin="round"/>
+  <polygon points="128,84 156,144 128,132 100,144" fill="#FFFDF9"/>
+  <path d="M 70 184 L 186 184" stroke="#FAD26B" stroke-width="7" stroke-linecap="round"/>
+''', True), 256, 256)
+
+    write_svg(JOBS_DIR / "job_drone_surveyor.svg", badge_wrap("#3896B8", "#EAF8FC", f'''
+  <circle cx="128" cy="128" r="60" fill="#E2F4FA" stroke="#3896B8" stroke-width="4"/>
+  <circle cx="128" cy="128" r="38" fill="none" stroke="#3896B8" stroke-width="3" stroke-dasharray="6 4"/>
+  <path d="M 128 128 L 176 92 A 60 60 0 0 1 184 148 Z" fill="#66C2DE" opacity="0.6"/>
+  <circle cx="128" cy="128" r="10" fill="#FAD26B" stroke="{ink}" stroke-width="3.5"/>
+  <circle cx="158" cy="112" r="6" fill="#F26B7A"/>
+''', True), 256, 256)
+
+    # parkour_coach -> parkour_stunt & parkour_courier
+    write_svg(JOBS_DIR / "job_parkour_stunt.svg", badge_wrap("#28A67C", "#E6FAF2", f'''
+  <polygon points="128,54 146,106 198,106 156,138 172,190 128,158 84,190 100,138 58,106 110,106" fill="#64D2A8" stroke="{ink}" stroke-width="4.5" stroke-linejoin="round"/>
+  <circle cx="128" cy="128" r="18" fill="#FFFDF9" stroke="{ink}" stroke-width="3.5"/>
+''', True), 256, 256)
+
+    write_svg(JOBS_DIR / "job_parkour_courier.svg", badge_wrap("#3CB488", "#E9FBF4", f'''
+  <path d="M 64 150 Q 112 72 194 86 Q 160 116 178 142 Q 130 144 96 184 Z" fill="#74DCA8" stroke="{ink}" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M 88 144 Q 124 106 168 104" fill="none" stroke="#FFFDF9" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="170" cy="170" r="14" fill="#FAD26B" stroke="{ink}" stroke-width="3.5"/>
+''', True), 256, 256)
 
 
 if __name__ == "__main__":

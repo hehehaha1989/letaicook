@@ -324,9 +324,10 @@ func _build_center_profile(u: UnitData) -> void:
 	id_box.add_child(jexp_row)
 	var cur_jlv: int = u.get_job_level(u.job_key)
 	var cur_jexp: int = u.get_job_exp(u.job_key)
-	jexp_row.add_child(UITheme.make_label("JLv.%d" % cur_jlv, 13, UITheme.CYAN))
-	jexp_row.add_child(UITheme.make_progress_bar(cur_jexp, UnitData.JOB_EXP_PER_LEVEL, UITheme.CYAN, 8))
-	jexp_row.add_child(UITheme.make_label("%d/%d" % [cur_jexp, UnitData.JOB_EXP_PER_LEVEL], 11, UITheme.TEXT_MUTED))
+	var jneed: int = u.get_job_exp_needed()
+	jexp_row.add_child(UITheme.make_label("JLv.%d/%d" % [cur_jlv, JobData.MAX_JOB_LEVEL], 13, UITheme.GOLD if cur_jlv >= JobData.MAX_JOB_LEVEL else UITheme.CYAN))
+	jexp_row.add_child(UITheme.make_progress_bar(cur_jexp if cur_jlv < JobData.MAX_JOB_LEVEL else 1, maxi(1, jneed), UITheme.GOLD if cur_jlv >= JobData.MAX_JOB_LEVEL else UITheme.CYAN, 8))
+	jexp_row.add_child(UITheme.make_label("MAX" if cur_jlv >= JobData.MAX_JOB_LEVEL else "%d/%d" % [cur_jexp, jneed], 11, UITheme.TEXT_MUTED))
 
 	# Personal Trait & Generic Job Flavor Box
 	var trait_card := PanelContainer.new()
@@ -507,7 +508,44 @@ func _build_loadout_tab(gs: Node, u: UnitData) -> void:
 		)
 		row.add_child(eq_btn)
 
-	# Passive Masteries
+	# Passive Masteries + Troubleshooter Synergy Set Showcase!
+	var active_syns: Array[Dictionary] = u.get_active_synergies()
+	var tag_counts: Dictionary = SynergyCatalog.count_tags(u.get_all_active_masteries())
+	_right_body.add_child(UITheme.make_section_header(
+		"✦ 特质共鸣套装（Troubleshooter 风格跨职构筑）",
+		UITheme.GOLD,
+		"已激活 %d 套" % active_syns.size()
+	))
+	var syn_card := PanelContainer.new()
+	syn_card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.soft_tint(UITheme.GOLD, 0.91), UITheme.GOLD if not active_syns.is_empty() else UITheme.BORDER_SOFT, 8, 1, 4, 12, 8))
+	_right_body.add_child(syn_card)
+	var syn_v := VBoxContainer.new()
+	syn_v.add_theme_constant_override("separation", 5)
+	syn_card.add_child(syn_v)
+	if not tag_counts.is_empty():
+		var tflow := HFlowContainer.new()
+		tflow.add_theme_constant_override("h_separation", 6)
+		tflow.add_theme_constant_override("v_separation", 4)
+		syn_v.add_child(tflow)
+		tflow.add_child(UITheme.make_label("当前特质标签：", 11, UITheme.TEXT_SECONDARY))
+		for tk in tag_counts.keys():
+			var cnt: int = int(tag_counts[tk])
+			tflow.add_child(UITheme.make_badge("%s ×%d" % [SynergyCatalog.get_tag_label(str(tk)), cnt], SynergyCatalog.get_tag_color(str(tk)), 10))
+	if active_syns.is_empty():
+		syn_v.add_child(UITheme.make_label("装配 2 个相同标签特质（如壁垒×2）或黄金跨职双系组合（壁垒+斗志 / 疾风+精准 / 医护+声望 / 数码+爆破）即可自动激活免费套装共鸣！", 11, UITheme.TEXT_SECONDARY, true))
+	else:
+		for syn in active_syns:
+			var sc_row := HBoxContainer.new()
+			sc_row.add_theme_constant_override("separation", 8)
+			syn_v.add_child(sc_row)
+			var s_badge := UITheme.make_badge(str(syn["name"]) + " · " + str(syn["req_text"]), syn["accent"], 11)
+			s_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			sc_row.add_child(s_badge)
+			var s_desc := UITheme.make_label(str(syn["desc"]), 11, UITheme.TEXT_PRIMARY, true)
+			s_desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			s_desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			sc_row.add_child(s_desc)
+
 	_right_body.add_child(UITheme.make_section_header("已学会被动特质", UITheme.EMERALD, "已装配 %d / %d" % [u.masteries.size(), u.max_mastery_slots]))
 	var eq_m_ids: Array[String] = []
 	for m in u.masteries:
@@ -532,12 +570,15 @@ func _build_loadout_tab(gs: Node, u: UnitData) -> void:
 		left_v.add_theme_constant_override("separation", 3)
 		row.add_child(left_v)
 
-		var head_r := HBoxContainer.new()
-		head_r.add_theme_constant_override("separation", 6)
+		var head_r := HFlowContainer.new()
+		head_r.add_theme_constant_override("h_separation", 5)
+		head_r.add_theme_constant_override("v_separation", 3)
 		left_v.add_child(head_r)
 		head_r.add_child(UITheme.make_label(("★ " if is_eq else "○ ") + m.display_name, 14, UITheme.TEXT_PRIMARY))
 		if origin_job != null:
 			head_r.add_child(UITheme.make_badge(origin_job.display_name, origin_job.accent_color, 11))
+		for tg in m.tags:
+			head_r.add_child(UITheme.make_badge(SynergyCatalog.get_tag_label(tg), SynergyCatalog.get_tag_color(tg), 10))
 		left_v.add_child(UITheme.make_label(m.description, 12, UITheme.TEXT_SECONDARY, true))
 
 		var eq_btn := Button.new()
@@ -588,9 +629,9 @@ func _build_equipment_tab(gs: Node, u: UnitData) -> void:
 
 	var shop_w_btn := Button.new()
 	shop_w_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shop_w_btn.text = "🛍 选购【%s】专属武器 →" % job_lbl
+	shop_w_btn.text = "🛍 选购【%s】专属武器 →" % w_style
 	UITheme.style_button(shop_w_btn, jd.accent_color if jd != null else UITheme.CYAN, true, 12, 12, 7)
-	shop_w_btn.pressed.connect(func() -> void: _go_shop(0, u.job_key))
+	shop_w_btn.pressed.connect(func() -> void: _go_shop(0, JobCatalog.get_weapon_family_for_job(u.job_key)))
 	q_row.add_child(shop_w_btn)
 
 	var shop_g_btn := Button.new()

@@ -288,10 +288,18 @@ var _cancel_attack_btn: Button
 var _result_overlay: CenterContainer
 var _result_label: Label
 var _result_btns_box: HBoxContainer
+var _level_up_overlay: LevelUpOverlay
 
 
 func _ready() -> void:
 	_build_ui()
+	_level_up_overlay = LevelUpOverlay.new()
+	add_child(_level_up_overlay)
+
+
+func show_level_up_records(records: Array) -> void:
+	if _level_up_overlay != null and not records.is_empty():
+		_level_up_overlay.show_records(records)
 
 
 func _build_ui() -> void:
@@ -955,13 +963,16 @@ func show_result(
 		var c_gained: int = int(outcome.get("credits_gained", 0))
 		var drops: Array = outcome.get("dropped_names", [])
 		var drop_line: String = "\n★ Boss 唯一金色掉落：" + ", ".join(drops) if drops.size() > 0 else ""
+		var b_notes: String = str(outcome.get("bonus_notes", ""))
+		var bonus_line: String = ("\n✦ 时段/周历/特质加成：" + b_notes) if b_notes != "" else ""
 		var is_boss: bool = bool(outcome.get("is_boss", false))
 		var title_line: String = "★ BOSS 击破！区域制霸！ ★" if is_boss else "✦ 战术胜利 · VICTORY ✦"
 		_result_label.text = (
 			"%s\n\n耗时 %d 回合肃清全部敌军。\n\n" % [title_line, turn_num]
-			+ "战利品：+%d 信用点  |  全员各 +%d 个人BP\n+%d EXP  /  +%d 职业EXP  (+%d DP)" % [
+			+ "战利品：+%d 经费  |  全员各 +%d 个人BP\n+%d EXP  /  +%d 职业EXP  (+%d DP)" % [
 				c_gained, bp_gained, exp_gained, jexp_gained, dp_gained
 			]
+			+ bonus_line
 			+ lv_line
 			+ drop_line
 		)

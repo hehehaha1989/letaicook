@@ -80,29 +80,31 @@ func _init() -> void:
 	var dp_before: int = kyle.dp
 	ok = _assert(gs.drill_unit_with_credits(kyle) == false, "Cannot drill with 10 credits (<60)") and ok
 
-	# 5. Part-time job -> +100 credits, +20 EXP, +20 Job EXP, DP gain, advances time
+	# 5. Part-time job on Day 1 Daytime (+20% daytime credits bonus!) -> +120 credits, +20 EXP, +20 Job EXP, DP gain, advances time
 	var job_res: Dictionary = gs.do_part_time_job("convenience_store", kyle)
-	ok = _assert(int(job_res["credits_gained"]) == 100 and gs.credits == 110, "Convenience store job should grant +100 credits") and ok
+	ok = _assert(int(job_res["credits_gained"]) == 120 and gs.credits == 130, "Convenience store job in Daytime should grant +120 credits (+20%%)") and ok
 	ok = _assert(kyle.exp == 20 and kyle.get_job_exp("riot_guard") == 20, "Kyle should gain 20 EXP & 20 Job EXP") and ok
 	ok = _assert(kyle.dp > dp_before, "Kyle should earn DP from EXP/JobEXP") and ok
 	ok = _assert(gs.time_slot == 1, "Time slot should advance to 1 (黄昏)") and ok
 
-	ok = _assert(gs.buy_item("energy_drink"), "Buying energy_drink (45) with 110 credits should succeed") and ok
-	ok = _assert(gs.credits == 65 and gs.get_consumable_count("energy_drink") == 4, "Energy drink count should be 4 and credits 65") and ok
-	ok = _assert(gs.drill_unit_with_credits(kyle), "Drill with 65 credits should succeed") and ok
-	ok = _assert(gs.time_slot == 2 and gs.credits == 5, "Drill advances time slot and deducts 60 credits") and ok
+	var ed_price: int = gs.get_effective_item_price("energy_drink")
+	ok = _assert(ed_price == 36, "Monday Supply Day should discount energy_drink 45 -> 36 (20%% off)") and ok
+	ok = _assert(gs.buy_item("energy_drink"), "Buying energy_drink (36 on Monday) with 130 credits should succeed") and ok
+	ok = _assert(gs.credits == 130 - ed_price and gs.get_consumable_count("energy_drink") == 4, "Energy drink count should be 4 and credits 94") and ok
+	ok = _assert(gs.drill_unit_with_credits(kyle), "Drill with 94 credits should succeed") and ok
+	ok = _assert(gs.time_slot == 2 and gs.credits == 130 - ed_price - 60, "Drill advances time slot to Night (2) and deducts 60 credits") and ok
 
-	# 6. Dungeon victory & defeat generous per-character BP rewards
+	# 6. Dungeon victory at Night (+25% Night BP bonus!) & defeat generous per-character BP rewards
 	var enc = DungeonCatalogScript.build_encounter("sub_enc_1")
 	var k_state = UnitStateScript.new(kyle, Vector2i(1, 2))
 	var k_bp_pre: int = kyle.bp
 	var l_bp_pre: int = linche.bp
 	var v_res: Dictionary = gs.record_dungeon_battle_victory([k_state], enc)
-	ok = _assert(int(v_res["bp_gained"]) == 40 and kyle.bp == k_bp_pre + 40 and linche.bp == l_bp_pre + 40, "Victory should grant +40 BP to EACH character") and ok
+	ok = _assert(int(v_res["bp_gained"]) == 50 and kyle.bp == k_bp_pre + 50 and linche.bp == l_bp_pre + 50, "Night Victory should grant +50 BP (+25%%) to EACH character") and ok
 	ok = _assert(kyle.level == lv_before + 1, "Kyle should level up after 20+60+45 EXP") and ok
 
 	var d_res: Dictionary = gs.record_battle_defeat(enc)
-	ok = _assert(int(d_res["bp_gained"]) == 20 and kyle.bp == k_bp_pre + 60 and linche.bp == l_bp_pre + 60, "Defeat should grant +20 BP to EACH character") and ok
+	ok = _assert(int(d_res["bp_gained"]) == 20 and kyle.bp == k_bp_pre + 70 and linche.bp == l_bp_pre + 70, "Defeat should grant +20 BP to EACH character") and ok
 
 	gs.reset_to_defaults(true)
 	gs.free()

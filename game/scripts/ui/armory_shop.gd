@@ -93,8 +93,8 @@ func _build_ui() -> void:
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_box.add_theme_constant_override("separation", 1)
 	top_row.add_child(title_box)
-	title_box.add_child(UITheme.make_label("🛍 商店街装备百货 · 职业专属武器与男女服饰", 18, UITheme.TEXT_PRIMARY))
-	_notice_label = UITheme.make_label("武器按职业严格区分（T1入门 → T2进阶 → T3专业），服饰配饰区分男女/通用；对比已装备自动标注 ↑ / ↓！", 12, UITheme.TEXT_SECONDARY)
+	title_box.add_child(UITheme.make_label("🛍 商店街装备百货 · 10大职业武器系(T1→T4)与男女服饰", 18, UITheme.TEXT_PRIMARY))
+	_notice_label = UITheme.make_label("进阶子职业无缝继承母职业武器系！周一补剂8折、黄昏精选85折；对比已装备自动标注 ↑ / ↓！", 12, UITheme.TEXT_SECONDARY)
 	title_box.add_child(_notice_label)
 
 	_top_stats_box = HBoxContainer.new()
@@ -188,6 +188,10 @@ func _refresh() -> void:
 	_clear(_top_stats_box)
 	_top_stats_box.add_child(UITheme.make_badge("活动经费 %d" % gs.credits, UITheme.GOLD, 13))
 	_top_stats_box.add_child(UITheme.make_badge("储物柜 %d 件" % gs.equipment_inventory.size(), UITheme.VIOLET, 13))
+	if int(gs.get_weekday_info().get("consumable_discount_pct", 0)) > 0:
+		_top_stats_box.add_child(UITheme.make_badge("周一补剂8折", UITheme.EMERALD, 12))
+	if bool(gs.get_time_slot_info().get("evening_deals", false)):
+		_top_stats_box.add_child(UITheme.make_badge("🌇黄昏特卖85折", UITheme.AMBER, 12))
 
 	_clear(_nav_box)
 	UITheme.add_town_nav_buttons(_nav_box, "armory_shop", gs, _unit_idx)
@@ -226,13 +230,13 @@ func _build_tabs(gs: Node) -> void:
 func _build_filters(gs: Node, sel_u: UnitData) -> void:
 	_clear(_filter_flow)
 	if _shop_tab == ShopTab.WEAPONS:
-		var party_jobs: Dictionary = {}
+		var party_fams: Dictionary = {}
 		for u in gs.roster:
-			party_jobs[u.job_key] = true
+			party_fams[JobCatalog.get_weapon_family_for_job(u.job_key)] = true
 
 		var base_opts: Array[Dictionary] = [
-			{"k": "", "lbl": "全部8职业", "c": UITheme.CYAN},
-			{"k": "__PARTY__", "lbl": "★ 当前队伍职业", "c": UITheme.GOLD},
+			{"k": "", "lbl": "全部10大武器系", "c": UITheme.CYAN},
+			{"k": "__PARTY__", "lbl": "★ 当前队伍可用", "c": UITheme.GOLD},
 		]
 		for opt in base_opts:
 			var k: String = str(opt["k"])
@@ -246,10 +250,10 @@ func _build_filters(gs: Node, sel_u: UnitData) -> void:
 			)
 			_filter_flow.add_child(b)
 
-		for jd in JobCatalog.get_all_jobs():
-			var in_party: bool = party_jobs.has(jd.id)
+		for jd in JobCatalog.get_all_base_jobs():
+			var in_party: bool = party_fams.has(jd.id)
 			var b := Button.new()
-			b.text = ("● " if in_party else "") + jd.display_name
+			b.text = ("● " if in_party else "") + jd.display_name + "系"
 			UITheme.style_button(b, jd.accent_color, _job_filter == jd.id, 12, 9, 4)
 			var cap_jk: String = jd.id
 			b.pressed.connect(func() -> void:
@@ -287,11 +291,11 @@ func _get_filtered_items(gs: Node, sel_u: UnitData) -> Array[ItemData]:
 			if _job_filter == "":
 				out = ItemCatalog.get_shop_weapons()
 			elif _job_filter == "__PARTY__":
-				var party_jobs: Dictionary = {}
+				var party_fams: Dictionary = {}
 				for u in gs.roster:
-					party_jobs[u.job_key] = true
+					party_fams[JobCatalog.get_weapon_family_for_job(u.job_key)] = true
 				for it in ItemCatalog.get_shop_weapons():
-					if party_jobs.has(it.required_job_key):
+					if party_fams.has(JobCatalog.get_weapon_family_for_job(it.required_job_key)):
 						out.append(it)
 			else:
 				out = ItemCatalog.get_shop_weapons(_job_filter)
@@ -356,11 +360,11 @@ func _build_item_list(gs: Node, sel_u: UnitData, items: Array[ItemData]) -> void
 				if gj != null:
 					var active_holders: PackedStringArray = []
 					for ru in gs.roster:
-						if ru.job_key == gj.id:
+						if JobCatalog.get_weapon_family_for_job(ru.job_key) == gj.id:
 							active_holders.append(ru.unit_name)
-					var right_hint: String = ("当前在职：" + " / ".join(active_holders)) if not active_holders.is_empty() else ("武器系：" + JobCatalog.get_job_weapon_style(gj.id))
+					var right_hint: String = ("当前可用：" + " / ".join(active_holders)) if not active_holders.is_empty() else ("武器系：" + JobCatalog.get_job_weapon_style(gj.id))
 					_item_list_vbox.add_child(UITheme.make_section_header(
-						"%s · %s（T1→T3）" % [gj.display_name, JobCatalog.get_job_weapon_style(gj.id)],
+						"%s系 · %s（T1→T4 · 含进阶子职业）" % [gj.display_name, JobCatalog.get_job_weapon_style(gj.id)],
 						gj.accent_color,
 						right_hint
 					))
@@ -524,13 +528,18 @@ func _add_shop_item_card(gs: Node, sel_u: UnitData, it: ItemData) -> void:
 			)
 			act_v.add_child(eq_btn)
 	else:
-		var can_afford: bool = gs.credits >= it.price
+		var eff_price: int = gs.get_effective_item_price(it.id)
+		var is_disc: bool = (eff_price > 0 and eff_price < it.price)
+		if is_disc:
+			var d_tag: String = "🌇黄昏85折" if gs.is_evening_deal(it.id) else "周一8折"
+			act_v.add_child(UITheme.make_badge("%s (原%d)" % [d_tag, it.price], UITheme.CRIMSON, 10))
+		var can_afford: bool = gs.credits >= eff_price
 		if is_equip and best_equip_target != null:
 			var b_eq := Button.new()
 			var arrow_s: String = str(best_equip_cmp.get("arrow", ""))
 			var is_up: bool = str(best_equip_cmp.get("trend", "")) in ["up", "mixed_up"]
 			var btn_col: Color = UITheme.EMERALD if is_up else UITheme.GOLD
-			b_eq.text = "购并装 %s%s · %d" % [best_equip_target.unit_name, (" " + arrow_s) if arrow_s != "=" else "", it.price]
+			b_eq.text = "购并装 %s%s · %d" % [best_equip_target.unit_name, (" " + arrow_s) if arrow_s != "=" else "", eff_price]
 			b_eq.disabled = not can_afford
 			UITheme.style_button(b_eq, btn_col, can_afford, 12, 10, 6)
 			var cap_u: UnitData = best_equip_target
@@ -542,7 +551,7 @@ func _add_shop_item_card(gs: Node, sel_u: UnitData, it: ItemData) -> void:
 			act_v.add_child(b_eq)
 
 			var b_store := Button.new()
-			b_store.text = "仅存库 (%d 经费)" % it.price
+			b_store.text = "仅存库 (%d 经费)" % eff_price
 			b_store.disabled = not can_afford
 			UITheme.style_button(b_store, UITheme.CYAN, false, 11, 8, 4)
 			b_store.pressed.connect(func() -> void:
@@ -553,7 +562,7 @@ func _add_shop_item_card(gs: Node, sel_u: UnitData, it: ItemData) -> void:
 			act_v.add_child(b_store)
 		else:
 			var buy_btn := Button.new()
-			buy_btn.text = "购买 · %d 经费" % it.price
+			buy_btn.text = "购买 · %d 经费" % eff_price
 			buy_btn.disabled = not can_afford
 			UITheme.style_button(buy_btn, UITheme.GOLD, can_afford, 13, 12, 7)
 			buy_btn.pressed.connect(func() -> void:

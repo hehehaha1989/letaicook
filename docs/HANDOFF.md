@@ -4,10 +4,11 @@
 
 ## 当前阶段
 
-- **Phase 5.9：如龙 7/8 式职业专属武器体系、男女/通用服饰配饰、全屏装备百货（含 `↑`/`↓` 对比）与多页无缝直达导航（`game/`）已完成并通过全量 4 组无头测试与实机 GPU 截屏复核**
+- **Phase 6：火纹式升级属性增量弹窗 (`LevelUpOverlay`)、类《Troubleshooter》30 职业分叉进阶树（10 基础 + 20 进阶子职业 · `JLv.1→10`）、14 套特质共鸣套装、40 把 10 系 T1→T4 武器与晴空周历/昼夜/士气/限时委托行动经济（`SAVE_VERSION = 5`）已全部实装并通过全量 5 组无头测试与二轮 Vulkan GPU 实机截屏复核**
 - **隔离原型 `kf_arena/`（Aether Foundry / 失控机核清剿 — 3D FPS 波次生存 V4 刷子/转生/8职业/24武器/零顿卡大扩张）已完成并通过全量 3 组无头测试与实机 GPU 截屏复核**
 - **下一阶段**：
-  1. 根据实机试玩反馈扩展音效/BGM、更多都市日常事件、同伴好感度/剧情对话、或装备打造/高阶进阶职业。
+  1. 根据实机试玩反馈打磨音效/BGM 与战斗技能 3D 粒子光效；
+  2. 可继续扩展第 4 名新干员、更高难度的第 4 座进阶街区迷宫（适配 Tier 2 进阶职业与 T4 神兵终局挑战），或同伴羁绊剧情事件。
 
 ## 已完成事项
 
@@ -58,35 +59,47 @@
    - **多页面丝滑直达跳转**：
      - `UITheme.add_town_nav_buttons()` 统一【街区地图】【同伴档案】【职业沙龙】【装备百货】顶部导航栏与快捷键（`[1]` 档案、`[2]` 职业、`[3]` 商店、`[ESC]` 地图、`[TAB]` 切角色），保持当前选中干员不丢失；职业沙龙新增「本职业专属武器路线（T1→T4）」横向展示条与带职业筛选一键直跳商店按钮；同伴档案与主城底栏亦支持一键直跳当前干员对应武器/服饰商店。
    - **存档版本升级至 `SAVE_VERSION = 4`**：向下兼容读取 v2/v3 旧存档并自动清洗不合规旧装备至储物柜。
+10. **Phase 6 升级属性增量弹窗 + 30 职业分叉进阶树（`JLv.1→10`）+ Troubleshooter 特质共鸣 + 晴空周历行动经济（2026-12-26）**：
+   - **全局火纹式升级属性增量庆典弹窗 (`game/scripts/ui/level_up_overlay.gd`)**：
+     - `UnitData` 新增 `add_exp_detailed()` / `add_job_exp_detailed()` 精确记录升级前后六维快照、增量、DP 收益、新解锁技能/特质、JLv.5 进阶解锁与 JLv.10 宗师冠冕；`GameStateData` 统一维护 `pending_level_up_records` 队列。
+     - 战斗胜利、商业广场打工、道馆模拟切磋、社团茶话会与迷宫奇遇/导览屏升级均自动弹出双色增长条 + `+N ▲` 徽章 + 多同伴页签切换庆典弹窗。
+   - **30 职业 DAG 分叉进阶树（10 基础 + 20 进阶子职业）与 `JLv.1→10` 深度路线**：
+     - 新增 2 个都市通用基础职业（`无人机摄影师 drone_pilot`、`街头跑酷教练 parkour_coach`），全部 10 个基础职业均在 `JLv.5`（+ 角色 `Lv.3` + 60 DP 认证，周三 85 折）分叉为 **2 条机制迥异的 Tier 2 进阶子职业**（共 30 职业、104 个技能、79 个带标签特质）。
+     - 职业上限拉长至 `JLv.10`（渐进经验表 `60→190`，`JLv.5` 永久突破 + 解锁进阶分叉，`JLv.10` 宗师冠冕）；扩充 `tools/generate_galgame_art.py` 生成全部 30 枚职业徽章（20 枚进阶职带金色皇冠虚线环）。
+     - `ItemCatalog` 扩充至 **10 大武器系 × T1→T4（40 把商店武器 + 3 把头目限定）**，Tier 2 进阶子职业通过 `weapon_family_key` 无缝继承母职业全部已购武器。
+   - **Troubleshooter 式特质共鸣套装 (`game/scripts/core/synergy_catalog.gd`)**：
+     - 为全部 70 项职业特质与 6 项装备附带特质标注 10 类战术标签，实装 **14 套自动激活共鸣套装**（10 套同系 2 件套 + 4 套跨职黄金双系组合：`★ 不动明王 / ★ 瞬影狙击 / ★ 晴空治愈之风 / ★ 过载脉冲网`），在同伴档案页可视化展示并在 `UnitState` / `CombatResolver` 实时生效。
+   - **晴空周历、昼夜时段、士气与限时都市委托 (`game/scripts/core/calendar_catalog.gd`)**：
+     - 区分自由整备（0 时段）与日程行动（耗 1 时段，每日 白天/黄昏/夜晚 3 时段），实装昼夜差异（白天打工+20%/演练+25%、黄昏 85 折特卖与茶话会 DP+30%、夜晚战斗 BP+25%/职EXP+20%）、周一~周日七日固定节律（含周日免费晴空野餐）、4 种每日天气战斗 Buff、小队士气与 3 连轴疲惫节律（新增【社团茶话会】与【休整至次日】），以及 3 个带剩余天数倒计时的滚动限时委托板（主城 `[6]` 快捷键直达）。
+   - **存档版本升级至 `SAVE_VERSION = 5`**：向下兼容 v2/v3/v4 旧存档并持久化日历、天气、士气、特卖与限时委托。
 
 ## 已执行验证与结果
 
-全部命令在仓库根目录使用 Windows Godot 4.8（`E:\Godot_v4.8-stable_win64\Godot_v4.8-stable_win64_console.exe`）执行（2026-12-19）：
+全部命令在仓库根目录使用 Windows Godot 4.8（`E:\Godot_v4.8-stable_win64\Godot_v4.8-stable_win64_console.exe`）与 Python 执行（2026-12-26）：
 
-1. `godot --headless --path game --import --quit` → 退出码 `0`（新场景 `armory_shop.tscn` 与全部核心/UI 脚本零报错导入）。
-2. `godot --headless --path game --script ../tools/godot/test_combat_core.gd` → `ALL_TESTS_PASSED`（退出码 `0`）。
-3. `godot --headless --path game --script ../tools/godot/test_meta_hub.gd` → `META_HUB_TESTS_PASSED`（退出码 `0`）。
-4. `godot --headless --path game --script ../tools/godot/test_phase4_rpg.gd` → `PHASE4_RPG_TESTS_PASSED`（退出码 `0`，覆盖 8 职业×3 阶武器严格绑定与战力递增、同近战跨职武器互斥、男女/通用服饰配饰校验、`↑`/`↓` 数值对比、一键买装与限定装备防误卖）。
-5. `godot --headless --path game --script ../tools/godot/test_scenes_smoke.gd` → `SCENE_SMOKE_TESTS_PASSED`（退出码 `0`，全量实例化全部 6 大场景并验证装备百货 5 个页签、职业徽章、队伍可装备提示与 `↑`/`↓` 渲染）。
-6. 实机 Vulkan GPU 截屏复核（存放在对话 scratch 目录未污染仓库）：逐张核验主城底栏、装备百货武器页（`↑` 升级 / `↓` 降级）、装备百货男女服饰页、职业沙龙武器路线树与同伴档案装备整备页共 8 张 `2534×1500` 实机截图，并针对首轮复核发现的主城第 3 名干员底栏溢出与滚动条右边距偏紧完成精修与复拍验收。
+1. `python tools/generate_galgame_art.py` → `ALL_GALGAME_SVGS_GENERATED`，共生成全部 30 枚职业徽章与 5 张场景背景（退出码 `0`）。
+2. `godot --headless --path game --import --quit` → `IMPORT_EXIT=0`（全部 21 个全局类与 34 张 SVG 零报错导入）。
+3. `godot --headless --path game --script ../tools/godot/test_combat_core.gd` → `ALL_TESTS_PASSED`（退出码 `0`）。
+4. `godot --headless --path game --script ../tools/godot/test_meta_hub.gd` → `META_HUB_TESTS_PASSED`（退出码 `0`）。
+5. `godot --headless --path game --script ../tools/godot/test_phase4_rpg.gd` → `PHASE4_RPG_TESTS_PASSED`（退出码 `0`，覆盖 10 武器系×T1~T4 严格递增、跨职互斥、男女服饰与 JLv.10 宗师冠冕）。
+6. `godot --headless --path game --script ../tools/godot/test_phase6_systems.gd` → `PHASE6_SYSTEMS_TESTS_PASSED`（退出码 `0`，覆盖 30 职业完整树与 30 徽章存在性、JLv.5 晋升解锁与武器系无缝继承、14 套特质共鸣战斗生效、升级增量快照精度、周历/时段/士气/周日野餐/限时委托与 `SAVE_VERSION = 5` 存档往返）。
+7. `godot --headless --path game --script ../tools/godot/test_scenes_smoke.gd` → `SCENE_SMOKE_TESTS_PASSED`（退出码 `0`，全量实例化 6 大场景并验证装备百货、日程委托弹窗与 `LevelUpOverlay` 渲染）。
+8. 实机 Vulkan GPU 截屏两轮复核（存放在对话 scratch 目录未污染仓库）：逐张核验 5 张 `2534×1500` 实机截图（主城周历委托板、火纹式升级属性弹窗、职业沙龙 30 职业分叉树、晋升重装特勤教官与 T1→T4 武器继承、同伴档案 3 套特质共鸣激活），针对首轮复核发现的特质共鸣描述换行、职业沙龙 2 列路线图零溢出与主城顶栏留白完成精修并二轮复拍验收通过。
 
-## 本轮修改文件清单（Phase 5.8 + 5.9）
+## 本轮修改文件清单（Phase 6）
 
-- `game/scripts/core/item_data.gd`：新增 `GenderReq`、`required_job_key`、`gear_tier`、`gender_req`、回售价与综合战力评分辅助方法。
-- `game/scripts/core/unit_data.gd`：新增 `gender` 字段与性别显示辅助，更新转职属性预览按严格职业武器匹配。
-- `game/scripts/core/job_catalog.gd`：补充角色性别档案与 8 职业专属武器系名称 `get_job_weapon_style()`。
-- `game/scripts/core/item_catalog.gd`：重构为 8 职业×3 阶商店武器 + 3 头目限定武器 + 18 件男女/通用服饰配饰，新增 `compare_equip_for_unit()`、`get_party_equip_info()`、`get_weapons_for_job()` 等单一数据源对比接口。
-- `game/scripts/core/game_state.gd`：升级 `SAVE_VERSION = 4`、严格职业武器转职换装/补发、`buy_and_equip_item()`、`sell_item()`、跨页筛选传递状态、后台预热 `armory_shop.tscn` 与旧存档装备安全迁移；含 Phase 5.8 高分屏窗口自适应与 `[F11]` 全屏。
-- `game/scripts/core/dungeon_catalog.gd`：更新迷宫流动摊主库存以涵盖职业武器与男女服饰。
-- `game/scripts/ui/ui_theme.gd`：新增品阶/性别/涨跌色与 `make_delta_pills_row()`、`add_town_nav_buttons()` 跨页共享导航组件。
-- `game/scenes/armory_shop.tscn` + `game/scripts/ui/armory_shop.gd`（新增）：独立全屏【商店街装备百货】页面。
-- `game/scripts/ui/character_page.gd`：接入统一顶部导航、角色性别展示、一键直跳商店按钮与装备仓库 `↑`/`↓` 智能排序对比。
-- `game/scripts/ui/class_hall.gd`：接入统一顶部导航、职业专属武器路线（T1→T4）可视化条与带职业筛选一键跳转商店。
-- `game/scripts/ui/hub_controller.gd`：主城导航/地图钉直达全屏装备百货，底栏新增性别标、当前武器与一键「购装」入口，头目简报补全限定装备职业/性别标签。
-- `game/scripts/dungeon/dungeon_controller.gd`：迷宫 8 折流动小摊与休息站整备接入职业/性别标签与 `↑`/`↓` 数值对比。
-- `tools/godot/test_phase4_rpg.gd` & `tools/godot/test_scenes_smoke.gd`：新增完整如龙 7/8 职业武器、性别装备与装备百货 UI 自动化校验。
-- `game/assets/art/portrait_linche.jpg` & `game/assets/art/portrait_suwan.jpg` & `game/project.godot`：Phase 5.8 全员 Galgame 立绘统一与 HiDPI 窗口配置。
-- `docs/DECISIONS.md` & `docs/HANDOFF.md`：追加 ADR-009 并更新交接状态板。
+- `tools/generate_galgame_art.py` & `game/assets/art/jobs/job_*.svg`（新增 22 枚职业徽章，总计 30 枚）。
+- `game/scripts/core/synergy_catalog.gd`（新增）：10 类特质标签与 14 套 Troubleshooter 式特质共鸣套装。
+- `game/scripts/core/calendar_catalog.gd`（新增）：七日节律、昼夜三时段、4 种每日天气、士气节律与限时都市委托模板。
+- `game/scripts/ui/level_up_overlay.gd`（新增）：全局可复用火纹式升级属性增量庆典弹窗（含双色增长条、评级印章与进阶/技能解锁提示）。
+- `game/scripts/core/job_data.gd` & `job_catalog.gd`：扩展为 30 职业 DAG 分叉进阶树（10 基础 + 20 进阶）、`JLv.1→10` 渐进曲线与晋升校验。
+- `game/scripts/core/skill_catalog.gd` & `mastery_data.gd` & `mastery_catalog.gd`：扩充至 104 主动技能与 79 项带标签特质。
+- `game/scripts/core/item_catalog.gd`：扩充至 10 武器系 × T1~T4（40 把商店武器 + 3 限定），进阶职业按武器系无缝继承母职业武器。
+- `game/scripts/core/unit_data.gd` & `unit_state.gd` & `combat_resolver.gd`：新增 `add_exp_detailed` / `add_job_exp_detailed` 差分快照、特质共鸣与天气/士气战斗接入。
+- `game/scripts/core/game_state.gd`：升级 `SAVE_VERSION = 5`，完整接入周历/昼夜/士气/茶话会/周日野餐/限时委托、晋升认证与升级弹窗队列。
+- `game/scripts/battle/battle_controller.gd` & `scripts/ui/battle_hud.gd` & `scripts/dungeon/dungeon_controller.gd` & `scripts/ui/hub_controller.gd` & `scripts/ui/class_hall.gd` & `scripts/ui/character_page.gd` & `scripts/ui/armory_shop.gd` & `scripts/ui/ui_theme.gd`：全面接入升级弹窗、30 职业分叉树、特质共鸣栏、折扣特卖与周历委托板。
+- `tools/godot/test_phase6_systems.gd`（新增）& `test_meta_hub.gd` & `test_phase4_rpg.gd` & `test_scenes_smoke.gd`：全量自动化回归测试。
+- `docs/DECISIONS.md` & `docs/HANDOFF.md`：追加 ADR-010 并更新交接状态板。
 
 ## 环境与工具链状态
 
@@ -173,3 +186,4 @@
      - 7 张 `2534×1500` Vulkan GPU 实机截屏人工逐张复核，并针对首轮复核发现的武士刀/消防斧坐标对齐、军械库 4 轨短标签与军火商已装套件高亮状态完成二轮精修与复拍确认。
 - **2026-12-19（Phase 5.8 `game/` 全员立绘 Galgame 画风统一 + 高分屏窗口自适应）**：以新版 `portrait_kyle.jpg` 为画风参考，使用 Nano Banana 重绘 `portrait_linche.jpg` 与 `portrait_suwan.jpg`（均为 `1024×1024` JPEG，日系晴空暖阳街景与现代日常休闲穿搭，移除旧版赛博发光夹克、光刀、战术目镜与背带）；同时为 `game/` 开启 HiDPI 锐利渲染、启动按屏幕可用区域 `88%` 自动居中放大（`2534×1500`）与全局 `[F11]` 全屏切换，通过 Windows Godot 4.8 重导、全部 4 组无头测试及高分屏实机截屏复核。
 - **2026-12-19（Phase 5.9 `game/` 如龙 7/8 式严格职业武器树 + 男女/通用服饰配饰 + 全屏装备百货与多页直达跳转）**：重构武器系统为 8 职业严格绑定（每职业 T1 入门→T2 进阶→T3 专业共 24 把商店武器 + 3 把头目 T4 传世武器），服饰与配饰扩充至 18 件并严格区分男女/通用（凯尔♂、林澈♂、苏晚♀）；新增独立全屏【商店街装备百货】（`armory_shop.tscn/.gd`），显式标注武器职业、当前队伍可装备成员及相对已装备的绿色 `↑`/红色 `↓` 数值对比，支持一键购买并装备与闲置回售；统一四大主城页面顶部导航栏与快捷键并新增职业沙龙专属武器路线树及带职业筛选直跳商店；同步升级迷宫流动摊/休息站与档案页装备仓库，全量 4 组 Godot 无头测试与 8 张实机 Vulkan GPU 截屏复核全部通过。
+- **2026-12-26（Phase 6 `game/` 火纹式升级属性增量弹窗 + 30 职业分叉进阶树 `JLv.1→10` + Troubleshooter 14 套特质共鸣 + 晴空周历/昼夜/士气/限时委托行动经济）**：新增全局 `LevelUpOverlay` 精准展示六维增长条与解锁项；将职业体系扩容至 10 基础职业 + 20 分叉进阶子职业（30 职业/104 技能/79 特质/30 徽章/40 把 10 系 T1→T4 武器无缝传承）并将职业等级拉长至 `JLv.10`（JLv.5 晋升解锁与突破、JLv.10 宗师冠冕）；实装 14 套特质共鸣套装与完整晴空七日节律、昼夜差异、每日天气、小队士气与限时委托板（`SAVE_VERSION = 5`），全部 5 组 Godot 无头测试与二轮 5 张 `2534×1500` Vulkan GPU 实机截屏复核全部零报错通过。

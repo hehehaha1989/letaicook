@@ -10,40 +10,29 @@ const SHOP_CONSUMABLE_IDS: Array[String] = [
 	"aed_patch",
 ]
 
-# 8 jobs x 3 shop tiers (T1 入门 -> T2 进阶 -> T3 专业), strictly bound to required_job_key (Like a Dragon 7/8 style)
+# 10 base weapon families x 4 shop tiers (T1 入门 -> T2 进阶 -> T3 专业 -> T4 宗师神兵)
+# Tier-2 promoted subclasses seamlessly inherit their parent job's weapon family!
 const SHOP_WEAPON_IDS: Array[String] = [
-	# 1. riot_guard (社区安保队长)
-	"baton_std",
-	"heavy_tonfa",
-	"rg_titanium_baton",
-	# 2. street_blade (剑道社主将)
-	"sb_practice_shinai",
-	"carbon_katana",
-	"sb_master_bokuto",
-	# 3. tactical_sniper (射箭馆教练)
-	"tactical_carbine",
-	"longshot_rifle",
-	"ts_olympic_bow",
-	# 4. paramedic (急诊护士)
-	"pm_first_aid_pouch",
-	"trauma_kit_pro",
-	"pm_clinic_case",
-	# 5. netrunner (全栈程序员)
-	"cyber_deck_v1",
-	"emp_gauntlet",
-	"nr_workstation_pro",
-	# 6. demolitionist (舞台特效师)
-	"dm_confetti_tube",
-	"breach_launcher",
-	"dm_pyro_cannon",
-	# 7. street_brawler (拳击健身教练)
-	"brawler_wraps",
-	"brawler_pro_gloves",
-	"brawler_gold_gloves",
-	# 8. fixer (咖啡馆主理人)
-	"fx_pour_kettle",
-	"fx_espresso_shaker",
-	"fx_golden_portafilter",
+	# 1. riot_guard family (防暴棍盾)
+	"baton_std", "heavy_tonfa", "rg_titanium_baton", "rg_master_aegis",
+	# 2. street_blade family (剑道竹剑)
+	"sb_practice_shinai", "carbon_katana", "sb_master_bokuto", "sb_master_muramasa",
+	# 3. tactical_sniper family (竞技长弓)
+	"tactical_carbine", "longshot_rifle", "ts_olympic_bow", "ts_master_apollo",
+	# 4. paramedic family (急诊医疗具)
+	"pm_first_aid_pouch", "trauma_kit_pro", "pm_clinic_case", "pm_master_lifeline",
+	# 5. netrunner family (移动开发终端)
+	"cyber_deck_v1", "emp_gauntlet", "nr_workstation_pro", "nr_master_quantum",
+	# 6. demolitionist family (舞台声光筒)
+	"dm_confetti_tube", "breach_launcher", "dm_pyro_cannon", "dm_master_festival",
+	# 7. street_brawler family (拳击格斗套)
+	"brawler_wraps", "brawler_pro_gloves", "brawler_gold_gloves", "br_master_titan",
+	# 8. fixer family (手冲咖啡器)
+	"fx_pour_kettle", "fx_espresso_shaker", "fx_golden_portafilter", "fx_master_roast",
+	# 9. drone_pilot family (航拍操控台 · 新增)
+	"dp_mini_controller", "dp_pro_gimbal", "dp_cine_console", "dp_master_swarm",
+	# 10. parkour_coach family (跑酷飞爪护具 · 新增)
+	"pk_grip_gloves", "pk_carbon_grapnel", "pk_pro_parkour_kit", "pk_master_wings",
 ]
 
 const UNIQUE_WEAPON_IDS: Array[String] = [
@@ -253,6 +242,8 @@ static func get_item(id: String) -> ItemData:
 			return _make_weapon("heavy_tonfa", "实木重型防暴警棍", "加装臂护的实木重棍，攻守兼备：ATK+5, DEF+3, HP+4", "riot_guard", 2, ItemData.Rarity.RARE, 260, JobData.WeaponCategory.MELEE, 1, 1, 4, 0, 5, 3)
 		"rg_titanium_baton":
 			return _make_weapon("rg_titanium_baton", "钛金防暴盾棍套装", "警备博览会定制防暴套装，稳如泰山：ATK+7, DEF+5, HP+8, 命中+8%", "riot_guard", 3, ItemData.Rarity.RARE, 440, JobData.WeaponCategory.MELEE, 1, 1, 8, 0, 7, 5, 0, 0, 0, 8)
+		"rg_master_aegis":
+			return _make_weapon("rg_master_aegis", "晴空特勤·壁垒复合盾棍", "进阶宗师器材：ATK+10, DEF+7, HP+12, MP+4, 命中+12% | 附带【厚实防护】", "riot_guard", 4, ItemData.Rarity.RARE, 660, JobData.WeaponCategory.MELEE, 1, 1, 12, 4, 10, 7, 0, 0, 0, 12, 0, 0, 0, "fortress_plate")
 
 		# ======================================================================
 		# 2. 剑道社主将 (street_blade) — 剑道竹剑系 (T1 -> T2 -> T3)
@@ -263,6 +254,8 @@ static func get_item(id: String) -> ItemData:
 			return _make_weapon("carbon_katana", "比赛用碳纤竹剑", "市赛规格超轻碳纤竹剑，破空出剑极快：ATK+4, SPD+2, 暴击+10%", "street_blade", 2, ItemData.Rarity.RARE, 220, JobData.WeaponCategory.MELEE, 1, 1, 0, 0, 4, 0, 2, 0, 0, 0, 10)
 		"sb_master_bokuto":
 			return _make_weapon("sb_master_bokuto", "黑檀铭文真传木刀", "百年道场师范手削重木刀，斩击凌厉：ATK+7, SPD+4, SKL+2, 暴击+16%", "street_blade", 3, ItemData.Rarity.RARE, 440, JobData.WeaponCategory.MELEE, 1, 1, 0, 0, 7, 0, 4, 2, 0, 6, 16)
+		"sb_master_muramasa":
+			return _make_weapon("sb_master_muramasa", "名工手打·星风居合剑", "进阶宗师器材：ATK+10, SPD+5, SKL+4, 命中+10%, 暴击+24% | 附带【满格状态】", "street_blade", 4, ItemData.Rarity.RARE, 660, JobData.WeaponCategory.MELEE, 1, 1, 0, 0, 10, 0, 5, 4, 0, 10, 24, 0, 0, "overclock")
 
 		# ======================================================================
 		# 3. 射箭馆教练 (tactical_sniper) — 竞技长弓系 (T1 -> T2 -> T3 -> T4)
@@ -273,6 +266,8 @@ static func get_item(id: String) -> ItemData:
 			return _make_weapon("longshot_rifle", "竞技复合长弓", "射程2-4 | 滑轮省力竞技长弓，射程更远：ATK+5, SKL+2, 命中+8%, 暴击+12%", "tactical_sniper", 2, ItemData.Rarity.RARE, 260, JobData.WeaponCategory.RANGED, 2, 4, 0, 0, 5, 0, 0, 2, 0, 8, 12)
 		"ts_olympic_bow":
 			return _make_weapon("ts_olympic_bow", "碳翼世锦赛反曲弓", "射程2-4 | 全碳纤维减震竞技弓，指哪打哪：ATK+7, SKL+4, SPD+1, 命中+12%, 暴击+18%", "tactical_sniper", 3, ItemData.Rarity.RARE, 460, JobData.WeaponCategory.RANGED, 2, 4, 0, 0, 7, 0, 1, 4, 0, 12, 18)
+		"ts_master_apollo":
+			return _make_weapon("ts_master_apollo", "国手定制·逐日碳翼长弓", "射程2-4 | 进阶宗师长弓：ATK+10, SKL+6, SPD+2, MP+4, 命中+16%, 暴击+24%", "tactical_sniper", 4, ItemData.Rarity.RARE, 680, JobData.WeaponCategory.RANGED, 2, 4, 0, 4, 10, 0, 2, 6, 0, 16, 24)
 		"boss_neon_sniper":
 			return _make_weapon("boss_neon_sniper", "★ 省赛金奖手工竞技弓", "射程2-4 | 传世限定弓：ATK+9, SKL+5, SPD+2, MP+4, 命中+15%, 暴击+22% | 附带【竞技校标】", "tactical_sniper", 4, ItemData.Rarity.UNIQUE, 0, JobData.WeaponCategory.RANGED, 2, 4, 0, 4, 9, 0, 2, 5, 0, 15, 22, 0, 0, "precision_optics")
 
@@ -285,6 +280,8 @@ static func get_item(id: String) -> ItemData:
 			return _make_weapon("trauma_kit_pro", "护士专用急救腰包", "射程1-2 | 分仓齐全的速取护理腰包：ATK+3, SKL+3, MP+9, 每回合回蓝+1", "paramedic", 2, ItemData.Rarity.RARE, 230, JobData.WeaponCategory.TACTICAL, 1, 2, 0, 9, 3, 0, 0, 3, 0, 4, 0, 0, 1)
 		"pm_clinic_case":
 			return _make_weapon("pm_clinic_case", "院长级移动诊疗箱", "射程1-2 | 急救室全套便携理疗箱：ATK+5, SKL+5, MP+14, HP+5, 每回合回蓝+2", "paramedic", 3, ItemData.Rarity.RARE, 420, JobData.WeaponCategory.TACTICAL, 1, 2, 5, 14, 5, 1, 0, 5, 0, 8, 0, 0, 2)
+		"pm_master_lifeline":
+			return _make_weapon("pm_master_lifeline", "白衣仁心·全能救护仪", "射程1-2 | 进阶宗师医疗具：ATK+7, SKL+7, MP+18, HP+8, DEF+2, 回蓝+3", "paramedic", 4, ItemData.Rarity.RARE, 640, JobData.WeaponCategory.TACTICAL, 1, 2, 8, 18, 7, 2, 1, 7, 0, 10, 0, 0, 3)
 
 		# ======================================================================
 		# 5. 全栈程序员 (netrunner) — 移动开发终端系 (T1 -> T2 -> T3 -> T4)
@@ -295,6 +292,8 @@ static func get_item(id: String) -> ItemData:
 			return _make_weapon("emp_gauntlet", "客制化机械键盘终端", "射程1-2 | 热插拔铝坨坨便携终端，指令飞快：ATK+4, SPD+2, MP+9, 命中+10%, 回蓝+1", "netrunner", 2, ItemData.Rarity.RARE, 245, JobData.WeaponCategory.TACTICAL, 1, 2, 0, 9, 4, 0, 2, 2, 0, 10, 0, 0, 1)
 		"nr_workstation_pro":
 			return _make_weapon("nr_workstation_pro", "双屏移动开发工作站", "射程1-3 | 折叠副屏旗舰本，远程调试无延迟：ATK+6, SKL+4, SPD+3, MP+14, 命中+12%, 回蓝+2", "netrunner", 3, ItemData.Rarity.RARE, 450, JobData.WeaponCategory.TACTICAL, 1, 3, 0, 14, 6, 0, 3, 4, 0, 12, 6, 0, 2)
+		"nr_master_quantum":
+			return _make_weapon("nr_master_quantum", "晴空智算·三屏旗舰终端", "射程1-3 | 进阶宗师终端：ATK+9, SKL+6, SPD+4, MP+18, 命中+16%, 回蓝+3", "netrunner", 4, ItemData.Rarity.RARE, 670, JobData.WeaponCategory.TACTICAL, 1, 3, 0, 18, 9, 1, 4, 6, 0, 16, 10, 0, 3)
 		"boss_aegis_core":
 			return _make_weapon("boss_aegis_core", "★ 金质城市极客超算本", "射程1-3 | 传世限定终端：ATK+8, MP+16, SPD+4, SKL+4, DEF+1, 命中+15%, 回蓝+3 | 附带【满格状态】", "netrunner", 4, ItemData.Rarity.UNIQUE, 0, JobData.WeaponCategory.TACTICAL, 1, 3, 0, 16, 8, 1, 4, 4, 0, 15, 10, 0, 3, "overclock")
 
@@ -307,6 +306,8 @@ static func get_item(id: String) -> ItemData:
 			return _make_weapon("breach_launcher", "便携舞台气爆发射筒", "射程1-2 | 大口径高气压舞台特效筒：ATK+6, HP+4, MP+3", "demolitionist", 2, ItemData.Rarity.RARE, 250, JobData.WeaponCategory.RANGED, 1, 2, 4, 3, 6)
 		"dm_pyro_cannon":
 			return _make_weapon("dm_pyro_cannon", "音乐节压轴烟火炮", "射程1-2 | 演唱会级多管声光炮，震慑全场：ATK+9, HP+6, MP+6, 暴击+10%", "demolitionist", 3, ItemData.Rarity.RARE, 450, JobData.WeaponCategory.RANGED, 1, 2, 6, 6, 9, 1, 0, 0, 0, 6, 10)
+		"dm_master_festival":
+			return _make_weapon("dm_master_festival", "盛夏祭典·全息礼花阵列", "射程1-3 | 进阶宗师声光炮：ATK+12, HP+8, MP+10, SKL+3, 命中+10%, 暴击+16%", "demolitionist", 4, ItemData.Rarity.RARE, 670, JobData.WeaponCategory.RANGED, 1, 3, 8, 10, 12, 2, 0, 3, 0, 10, 16)
 
 		# ======================================================================
 		# 7. 拳击健身教练 (street_brawler) — 拳击格斗套系 (T1 -> T2 -> T3 -> T4)
@@ -317,6 +318,8 @@ static func get_item(id: String) -> ItemData:
 			return _make_weapon("brawler_pro_gloves", "俱乐部比赛真皮拳套", "牛皮手工缝制标准拳套，拳风凌厉：ATK+5, HP+5, SPD+2, 暴击+8%", "street_brawler", 2, ItemData.Rarity.RARE, 240, JobData.WeaponCategory.MELEE, 1, 1, 5, 0, 5, 1, 2, 0, 0, 0, 8)
 		"brawler_gold_gloves":
 			return _make_weapon("brawler_gold_gloves", "金腰带重磅拳击手套", "职业赛级配重真皮手套，重拳制敌：ATK+8, HP+8, DEF+2, SPD+3, 暴击+14%", "street_brawler", 3, ItemData.Rarity.RARE, 440, JobData.WeaponCategory.MELEE, 1, 1, 8, 0, 8, 2, 3, 0, 0, 5, 14)
+		"br_master_titan":
+			return _make_weapon("br_master_titan", "不败拳王·定制重击拳套", "进阶宗师拳套：ATK+11, HP+12, DEF+3, SPD+4, 命中+10%, 暴击+20%", "street_brawler", 4, ItemData.Rarity.RARE, 660, JobData.WeaponCategory.MELEE, 1, 1, 12, 0, 11, 3, 4, 0, 0, 10, 20)
 		"boss_tyrant_gauntlet":
 			return _make_weapon("boss_tyrant_gauntlet", "★ 冠军签名传世真皮拳套", "传世限定拳套：ATK+10, HP+10, DEF+3, SPD+2, 命中+10%, 暴击+15% | 附带【冠军发力】", "street_brawler", 4, ItemData.Rarity.UNIQUE, 0, JobData.WeaponCategory.MELEE, 1, 1, 10, 0, 10, 3, 2, 0, 0, 10, 15, 0, 0, "heavy_caliber")
 
@@ -329,6 +332,32 @@ static func get_item(id: String) -> ItemData:
 			return _make_weapon("fx_espresso_shaker", "大师镀铜拉花雪克壶", "射程1-2 | 摇曳生姿的特调镀铜雪克壶：ATK+4, SPD+3, MP+8, 回避+8%", "fixer", 2, ItemData.Rarity.RARE, 235, JobData.WeaponCategory.TACTICAL, 1, 2, 0, 8, 4, 0, 3, 1, 0, 0, 0, 8)
 		"fx_golden_portafilter":
 			return _make_weapon("fx_golden_portafilter", "意式金杯定制萃取手柄", "射程1-2 | 咖啡大赛金杯定制实木手柄：ATK+6, SPD+4, SKL+3, MP+12, 回避+12%, 回蓝+1", "fixer", 3, ItemData.Rarity.RARE, 430, JobData.WeaponCategory.TACTICAL, 1, 2, 0, 12, 6, 0, 4, 3, 0, 6, 0, 12, 1)
+		"fx_master_roast":
+			return _make_weapon("fx_master_roast", "世界冠军·瑰夏金杯手冲组", "射程1-2 | 进阶宗师咖啡器：ATK+8, SPD+6, SKL+5, MP+16, 回避+16%, 回蓝+2", "fixer", 4, ItemData.Rarity.RARE, 650, JobData.WeaponCategory.TACTICAL, 1, 2, 0, 16, 8, 0, 6, 5, 0, 10, 8, 16, 2)
+
+		# ======================================================================
+		# 9. 无人机摄影师 (drone_pilot) — 航拍操控台系 (T1 -> T4)
+		# ======================================================================
+		"dp_mini_controller":
+			return _make_weapon("dp_mini_controller", "入门折叠航拍遥控器", "射程2-3 | 轻巧稳控的迷你航拍台：ATK+3, SKL+1, MP+4, 命中+6%", "drone_pilot", 1, ItemData.Rarity.COMMON, 100, JobData.WeaponCategory.RANGED, 2, 3, 0, 4, 3, 0, 0, 1, 0, 6)
+		"dp_pro_gimbal":
+			return _make_weapon("dp_pro_gimbal", "三轴云台高清图传台", "射程2-4 | 专业航拍双频图传操控台：ATK+5, SKL+3, SPD+1, MP+8, 命中+10%, 暴击+10%", "drone_pilot", 2, ItemData.Rarity.RARE, 250, JobData.WeaponCategory.RANGED, 2, 4, 0, 8, 5, 0, 1, 3, 0, 10, 10)
+		"dp_cine_console":
+			return _make_weapon("dp_cine_console", "电影级八旋翼指挥台", "射程2-4 | 影视航拍级碳纤维多机操控台：ATK+7, SKL+5, SPD+3, MP+12, 命中+14%, 暴击+16%, 回蓝+1", "drone_pilot", 3, ItemData.Rarity.RARE, 450, JobData.WeaponCategory.RANGED, 2, 4, 0, 12, 7, 0, 3, 5, 0, 14, 16, 0, 1)
+		"dp_master_swarm":
+			return _make_weapon("dp_master_swarm", "晴空天网·蜂群编队中枢", "射程2-4 | 进阶宗师操控台：ATK+10, SKL+7, SPD+4, MP+16, 命中+18%, 暴击+20%, 回蓝+2", "drone_pilot", 4, ItemData.Rarity.RARE, 670, JobData.WeaponCategory.RANGED, 2, 4, 0, 16, 10, 0, 4, 7, 0, 18, 20, 0, 2)
+
+		# ======================================================================
+		# 10. 街头跑酷教练 (parkour_coach) — 跑酷飞爪护具系 (T1 -> T4)
+		# ======================================================================
+		"pk_grip_gloves":
+			return _make_weapon("pk_grip_gloves", "防滑抓墙跑酷手套", "街头跑酷入门防磨手套：ATK+2, SPD+2, 回避+6%", "parkour_coach", 1, ItemData.Rarity.COMMON, 95, JobData.WeaponCategory.MELEE, 1, 1, 0, 0, 2, 0, 2, 0, 0, 0, 0, 6)
+		"pk_carbon_grapnel":
+			return _make_weapon("pk_carbon_grapnel", "碳纤护腕与轻量飞爪", "高弹性极限跑酷护具：ATK+5, SPD+3, SKL+1, 暴击+10%, 回避+12%", "parkour_coach", 2, ItemData.Rarity.RARE, 240, JobData.WeaponCategory.MELEE, 1, 1, 0, 0, 5, 0, 3, 1, 0, 4, 10, 12)
+		"pk_pro_parkour_kit":
+			return _make_weapon("pk_pro_parkour_kit", "极限锦标赛全套护具", "国际跑酷赛定制碳板护具组：ATK+7, SPD+5, SKL+3, 暴击+16%, 回避+16%", "parkour_coach", 3, ItemData.Rarity.RARE, 440, JobData.WeaponCategory.MELEE, 1, 1, 4, 0, 7, 1, 5, 3, 0, 8, 16, 16)
+		"pk_master_wings":
+			return _make_weapon("pk_master_wings", "疾风之翼·城市飞跃套装", "进阶宗师护具：ATK+10, SPD+6, SKL+4, MOV+1, 暴击+20%, 回避+20% | 附带【灵巧闪身】", "parkour_coach", 4, ItemData.Rarity.RARE, 660, JobData.WeaponCategory.MELEE, 1, 1, 6, 0, 10, 2, 6, 4, 1, 10, 20, 20, 0, "evasive_step")
 
 		# ======================================================================
 		# 服饰 (ARMOR) — 区分 男女通用 / ♂ 仅限男性 / ♀ 仅限女性
@@ -385,7 +414,8 @@ static func get_item(id: String) -> ItemData:
 
 
 static func get_basic_weapon_id(job_key: String) -> String:
-	match job_key:
+	var fam: String = JobCatalog.get_weapon_family_for_job(job_key)
+	match fam:
 		"riot_guard":
 			return "baton_std"
 		"street_blade":
@@ -402,6 +432,10 @@ static func get_basic_weapon_id(job_key: String) -> String:
 			return "brawler_wraps"
 		"fixer":
 			return "fx_pour_kettle"
+		"drone_pilot":
+			return "dp_mini_controller"
+		"parkour_coach":
+			return "pk_grip_gloves"
 	return "baton_std"
 
 
@@ -426,21 +460,23 @@ static func get_shop_consumables() -> Array[ItemData]:
 
 
 static func get_shop_weapons(job_key_filter: String = "") -> Array[ItemData]:
+	var fam_filter: String = JobCatalog.get_weapon_family_for_job(job_key_filter) if job_key_filter != "" else ""
 	var list: Array[ItemData] = []
 	for id in SHOP_WEAPON_IDS:
 		var it: ItemData = get_item(id)
 		if it != null:
-			if job_key_filter == "" or it.required_job_key == job_key_filter:
+			if fam_filter == "" or JobCatalog.get_weapon_family_for_job(it.required_job_key) == fam_filter:
 				list.append(it)
 	return list
 
 
 static func get_weapons_for_job(job_key: String, include_unique: bool = true) -> Array[ItemData]:
-	var list: Array[ItemData] = get_shop_weapons(job_key)
+	var fam: String = JobCatalog.get_weapon_family_for_job(job_key)
+	var list: Array[ItemData] = get_shop_weapons(fam)
 	if include_unique:
 		for uid in UNIQUE_WEAPON_IDS:
 			var it: ItemData = get_item(uid)
-			if it != null and it.required_job_key == job_key:
+			if it != null and JobCatalog.get_weapon_family_for_job(it.required_job_key) == fam:
 				list.append(it)
 	list.sort_custom(func(a: ItemData, b: ItemData) -> bool:
 		if a.gear_tier != b.gear_tier:
@@ -500,10 +536,12 @@ static func can_unit_equip(unit: UnitData, item: ItemData) -> Dictionary:
 		return {"ok": false, "reason": "不可装备"}
 	if item.item_type == ItemData.ItemType.WEAPON:
 		if item.required_job_key != "":
-			if unit.job_key != item.required_job_key:
-				var req_jd: JobData = JobCatalog.get_job(item.required_job_key)
-				var jname: String = req_jd.display_name if req_jd != null else item.required_job_key
-				return {"ok": false, "reason": "限【%s】职业" % jname}
+			var unit_fam: String = JobCatalog.get_weapon_family_for_job(unit.job_key)
+			var req_fam: String = JobCatalog.get_weapon_family_for_job(item.required_job_key)
+			if unit_fam != req_fam:
+				var req_jd: JobData = JobCatalog.get_job(req_fam)
+				var jname: String = req_jd.display_name if req_jd != null else req_fam
+				return {"ok": false, "reason": "限【%s系】职业" % jname}
 		else:
 			var jd: JobData = JobCatalog.get_job(unit.job_key)
 			if jd != null and item.weapon_category != jd.weapon_category:

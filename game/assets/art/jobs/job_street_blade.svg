@@ -8,7 +8,8 @@
   </defs>
   <rect width="256" height="256" rx="36" fill="#FFFDF9"/>
   <circle cx="128" cy="128" r="114" fill="url(#bg)" stroke="#68C2E8" stroke-width="9"/>
-  <circle cx="128" cy="128" r="102" fill="none" stroke="#E8D8BE" stroke-width="3"/>
+  <circle cx="128" cy="128" r="101" fill="none" stroke="#E8D8BE" stroke-width="3"/>
+  
   
   <path d="M 76 176 Q 128 158 184 172" fill="none" stroke="#7AD3F6" stroke-width="10" stroke-linecap="round" opacity="0.65"/>
   <g stroke="#4D4442" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">

@@ -25,10 +25,15 @@ enum Trigger {
 @export var unlock_job_lv: int = 1
 @export var dp_cost: int = 30
 @export var mp_regen_per_turn: int = 0
+@export var hp_regen_per_turn: int = 0
+@export var shield_per_turn: int = 0
 @export var mp_on_attack: int = 0
 @export var mp_cost_reduction: int = 0
 @export var heal_bonus_pct: int = 0
 @export var lifesteal_pct: float = 0.0
 @export var low_hp_atk_bonus: int = 0
 @export var aoe_dmg_bonus: int = 0
-
+@export var ignore_def_pct: float = 0.0
+@export var credits_bonus_pct: int = 0
+@export var bp_bonus_pct: int = 0
+@export var tags: Array[String] = []

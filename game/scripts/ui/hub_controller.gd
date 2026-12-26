@@ -6,6 +6,7 @@ enum ModalMode {
 	PART_TIME,
 	SUPPLY_SHOP,
 	DUNGEON_BRIEF,
+	CALENDAR_BOUNTY,
 }
 
 enum ShopTab {
@@ -33,6 +34,8 @@ var _modal_backdrop: ColorRect
 var _modal_title: Label
 var _modal_banner: TextureRect
 var _modal_body: VBoxContainer
+var _bounty_nav_btn: Button
+var _level_up_overlay: LevelUpOverlay
 
 
 func _ready() -> void:
@@ -40,7 +43,18 @@ func _ready() -> void:
 	if gs != null and not gs.roster.is_empty():
 		_selected_unit_idx = clampi(int(gs.selected_hub_unit_idx), 0, gs.roster.size() - 1)
 	_build_ui()
+	_level_up_overlay = LevelUpOverlay.new()
+	add_child(_level_up_overlay)
 	_refresh_all()
+	_flush_pending_level_ups()
+
+
+func _flush_pending_level_ups() -> void:
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null and _level_up_overlay != null and gs.has_pending_level_ups():
+		var recs: Array[Dictionary] = gs.pop_pending_level_up_records()
+		if not recs.is_empty():
+			_level_up_overlay.show_records(recs)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -59,6 +73,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					_open_modal(ModalMode.TRAINING_GYM)
 				KEY_5:
 					_open_modal(ModalMode.PART_TIME)
+				KEY_6:
+					_open_modal(ModalMode.CALENDAR_BOUNTY)
 
 
 func _open_character_page(unit_idx: int = -1, open_equip_tab: bool = false) -> void:
@@ -88,7 +104,7 @@ func _open_armory_shop(unit_idx: int = -1, job_filter: String = "") -> void:
 		if unit_idx >= 0:
 			gs.selected_hub_unit_idx = unit_idx
 		gs.shop_initial_tab = 0
-		gs.shop_filter_job_key = job_filter
+		gs.shop_filter_job_key = JobCatalog.get_weapon_family_for_job(job_filter) if job_filter != "" else ""
 		gs.change_scene_fast("res://scenes/armory_shop.tscn")
 	else:
 		get_tree().change_scene_to_file("res://scenes/armory_shop.tscn")
@@ -116,37 +132,43 @@ func _build_ui() -> void:
 	top_hbox.add_theme_constant_override("separation", 10)
 	top_bar.add_child(top_hbox)
 
-	var title_lbl := UITheme.make_label("晴空物语 · 都市行动地图", 17, UITheme.TEXT_PRIMARY)
+	var title_lbl := UITheme.make_label("晴空物语", 16, UITheme.TEXT_PRIMARY)
 	top_hbox.add_child(title_lbl)
 
 	_top_pills_box = HBoxContainer.new()
-	_top_pills_box.add_theme_constant_override("separation", 8)
+	_top_pills_box.add_theme_constant_override("separation", 6)
 	_top_pills_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_hbox.add_child(_top_pills_box)
 
 	var nav_char := Button.new()
-	nav_char.text = "同伴档案 [1]"
-	UITheme.style_button(nav_char, UITheme.CYAN, false, 13, 10, 6)
+	nav_char.text = "档案 [1]"
+	UITheme.style_button(nav_char, UITheme.CYAN, false, 12, 9, 5)
 	nav_char.pressed.connect(func() -> void: _open_character_page(_selected_unit_idx))
 	top_hbox.add_child(nav_char)
 
 	var nav_class := Button.new()
-	nav_class.text = "✦ 职业沙龙 [2]"
-	UITheme.style_button(nav_class, UITheme.CRIMSON, true, 13, 12, 6)
+	nav_class.text = "✦ 职业 [2]"
+	UITheme.style_button(nav_class, UITheme.CRIMSON, true, 12, 10, 5)
 	nav_class.pressed.connect(func() -> void: _open_class_hall(_selected_unit_idx))
 	top_hbox.add_child(nav_class)
 
 	var nav_shop := Button.new()
-	nav_shop.text = "🛍 装备百货 [3]"
-	UITheme.style_button(nav_shop, UITheme.VIOLET, true, 13, 12, 6)
+	nav_shop.text = "🛍 百货 [3]"
+	UITheme.style_button(nav_shop, UITheme.VIOLET, true, 12, 10, 5)
 	nav_shop.pressed.connect(func() -> void: _open_armory_shop(_selected_unit_idx))
 	top_hbox.add_child(nav_shop)
 
 	var nav_dojo := Button.new()
-	nav_dojo.text = "健身道馆 [4]"
-	UITheme.style_button(nav_dojo, UITheme.EMERALD, false, 13, 10, 6)
+	nav_dojo.text = "道馆 [4]"
+	UITheme.style_button(nav_dojo, UITheme.EMERALD, false, 12, 9, 5)
 	nav_dojo.pressed.connect(func() -> void: _open_modal(ModalMode.TRAINING_GYM))
 	top_hbox.add_child(nav_dojo)
+
+	_bounty_nav_btn = Button.new()
+	_bounty_nav_btn.text = "📋 日程 [6]"
+	UITheme.style_button(_bounty_nav_btn, UITheme.GOLD, true, 12, 10, 5)
+	_bounty_nav_btn.pressed.connect(func() -> void: _open_modal(ModalMode.CALENDAR_BOUNTY))
+	top_hbox.add_child(_bounty_nav_btn)
 
 	_resume_dng_btn = Button.new()
 	_resume_dng_btn.text = "▶ 继续探索"
@@ -257,10 +279,18 @@ func _refresh_all() -> void:
 		return
 
 	_clear_children(_top_pills_box)
-	_top_pills_box.add_child(UITheme.make_badge(gs.get_time_string(), UITheme.CYAN, 12))
-	_top_pills_box.add_child(UITheme.make_badge("活动经费 %d" % gs.credits, UITheme.GOLD, 12))
-	_top_pills_box.add_child(UITheme.make_badge("小队均级 Lv.%.1f" % gs.get_squad_avg_level(), UITheme.EMERALD, 12))
-	_top_pills_box.add_child(UITheme.make_badge("区域探索 %d/3" % gs.completed_dungeon_ids.size(), UITheme.VIOLET, 12))
+	var wd: Dictionary = gs.get_weekday_info()
+	var wi: Dictionary = gs.get_weather_info()
+	var mi: Dictionary = gs.get_morale_info()
+	_top_pills_box.add_child(UITheme.make_badge(gs.get_time_string(), wd["accent"], 11))
+	_top_pills_box.add_child(UITheme.make_badge("%s %s" % [str(wi["icon"]), str(wi["name"])], wi["accent"], 11))
+	_top_pills_box.add_child(UITheme.make_badge(str(mi["label"]), mi["color"], 11))
+	_top_pills_box.add_child(UITheme.make_badge("经费 %d" % gs.credits, UITheme.GOLD, 11))
+
+	if _bounty_nav_btn != null:
+		var claimable: int = gs.get_claimable_bounty_count()
+		_bounty_nav_btn.text = ("📋 领奖(%d) [6]" % claimable) if claimable > 0 else "📋 日程 [6]"
+		UITheme.style_button(_bounty_nav_btn, UITheme.CRIMSON if claimable > 0 else UITheme.GOLD, true, 12, 10, 5)
 
 	_resume_dng_btn.visible = gs.is_in_dungeon()
 	_notice_label.text = "▸ " + gs.last_notice
@@ -331,29 +361,38 @@ func _rebuild_map_pins(gs: Node) -> void:
 	)
 	_add_map_pin(
 		"✦ 市民职业沙龙",
-		"8大都市职业 · 角色特化 · 技能路线图",
-		"转职页", UITheme.CRIMSON,
+		"30大职业分叉进阶树 · JLv.1~10 路线图",
+		"30职业", UITheme.CRIMSON,
 		Vector2(0.43, 0.25), UITheme.CRIMSON,
 		func() -> void: _open_class_hall(_selected_unit_idx)
 	)
 	_add_map_pin(
 		"🥋 综合健身道馆",
 		"个人 BP 永久强化 · 独立通胀 · 演练",
-		"成长", UITheme.EMERALD,
-		Vector2(0.18, 0.54), UITheme.EMERALD,
+		"周二85折" if int(gs.get_weekday_info().get("bp_discount_pct", 0)) > 0 else "成长", UITheme.EMERALD,
+		Vector2(0.18, 0.50), UITheme.EMERALD,
 		func() -> void: _open_modal(ModalMode.TRAINING_GYM)
+	)
+	var claim_n: int = gs.get_claimable_bounty_count()
+	_add_map_pin(
+		"📋 晴空日程与委托板",
+		"%s · 茶话会提振士气 · 限时悬赏" % str(gs.get_weekday_info()["title"]),
+		("可领 %d 奖!" % claim_n) if claim_n > 0 else str(gs.get_weekday_info()["short"]),
+		UITheme.CRIMSON if claim_n > 0 else UITheme.GOLD,
+		Vector2(0.18, 0.70), UITheme.GOLD,
+		func() -> void: _open_modal(ModalMode.CALENDAR_BOUNTY)
 	)
 	_add_map_pin(
 		"🛍 商店街装备百货",
-		"8职业专属武器 · 男女服饰 · ↑↓数值对比",
-		"商店页", UITheme.VIOLET,
+		"10职业武器系(T1→T4) · 男女服饰 · ↑↓对比",
+		"85折特卖" if bool(gs.get_time_slot_info().get("evening_deals", false)) else "商店页", UITheme.VIOLET,
 		Vector2(0.45, 0.45), UITheme.VIOLET,
 		func() -> void: _open_armory_shop(_selected_unit_idx)
 	)
 	_add_map_pin(
 		"☕ 中心商业广场",
 		"兼职打工 · 赚取经费与双轨经验",
-		"打工", UITheme.GOLD,
+		"经费加成" if (int(gs.get_time_slot_info().get("part_time_credits_pct", 0)) + int(gs.get_weekday_info().get("part_time_credits_pct", 0))) > 0 else "打工", UITheme.GOLD,
 		Vector2(0.44, 0.66), UITheme.GOLD,
 		func() -> void: _open_modal(ModalMode.PART_TIME)
 	)
@@ -598,23 +637,29 @@ func _rebuild_modal_content(gs: Node) -> void:
 				sv.add_child(b)
 
 			var drill_btn := Button.new()
-			drill_btn.text = "🎯 社团模拟切磋（+60 EXP / +50 职业EXP & DP · 推进1时段）— 60 经费 (当前 %d)" % gs.credits
+			var drill_pct: int = int(gs.get_time_slot_info().get("drill_exp_pct", 0))
+			var drill_tag: String = "（☀白天加成 +%d%%!）" % drill_pct if drill_pct > 0 else ""
+			drill_btn.text = "🎯 社团模拟切磋%s（+60 EXP / +50 职EXP & DP · 耗1时段）— 60 经费 (当前 %d)" % [drill_tag, gs.credits]
 			drill_btn.disabled = gs.credits < 60
 			UITheme.style_button(drill_btn, UITheme.CYAN, false, 13, 14, 9)
 			drill_btn.pressed.connect(func() -> void:
 				gs.drill_unit_with_credits(u)
 				_refresh_all()
+				_flush_pending_level_ups()
 			)
 			_modal_body.add_child(drill_btn)
 
 		ModalMode.PART_TIME:
 			_set_modal_banner("")
-			_modal_title.text = "☕ 中心商业广场 — 兼职打工（赚取经费 · 双轨 EXP · DP）"
+			var pt_bonus: int = int(gs.get_time_slot_info().get("part_time_credits_pct", 0)) + int(gs.get_weekday_info().get("part_time_credits_pct", 0))
+			var pt_head_note: String = "【当前经费加成 +%d%%！】" % pt_bonus if pt_bonus > 0 else ""
+			_modal_title.text = "☕ 中心商业广场 — 兼职打工 %s" % pt_head_note
 			var u: UnitData = _add_agent_selector(gs)
-			_modal_body.add_child(UITheme.make_label("当前带队伙伴：%s（每次打工推进 1 时段，全员同步获取 EXP、当前职业 EXP 与 DP）" % u.unit_name, 13, UITheme.GOLD.darkened(0.15)))
+			_modal_body.add_child(UITheme.make_label("当前带队伙伴：%s（消耗 1 时段，全员同步获取 EXP、当前职业 EXP 与 DP；升级时自动弹出属性变动页！）" % u.unit_name, 13, UITheme.GOLD.darkened(0.15), true))
 
 			for job in gs.get_part_time_jobs():
 				var jid: String = str(job["id"])
+				var eff_cred: int = int(round(float(job["credits"]) * (1.0 + float(pt_bonus) / 100.0)))
 				var card := PanelContainer.new()
 				card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_CARD, UITheme.GOLD, 10, 1, 4, 14, 10))
 				_modal_body.add_child(card)
@@ -631,18 +676,147 @@ func _rebuild_modal_content(gs: Node) -> void:
 				hr.add_theme_constant_override("separation", 6)
 				lv.add_child(hr)
 				hr.add_child(UITheme.make_label(str(job["title"]), 15, UITheme.TEXT_PRIMARY))
-				hr.add_child(UITheme.make_badge("+%d 经费" % int(job["credits"]), UITheme.GOLD, 11))
+				hr.add_child(UITheme.make_badge("+%d 经费" % eff_cred, UITheme.GOLD, 11))
 				hr.add_child(UITheme.make_badge("+%d EXP / +%d 职EXP" % [int(job["exp"]), int(job["job_exp"])], UITheme.CYAN, 11))
 				lv.add_child(UITheme.make_label(str(job["desc"]), 12, UITheme.TEXT_SECONDARY, true))
 
 				var btn := Button.new()
-				btn.text = "开始打工"
+				btn.text = "开始打工 (-1时段)"
 				UITheme.style_button(btn, UITheme.GOLD, true, 13, 16, 8)
 				btn.pressed.connect(func() -> void:
 					gs.do_part_time_job(jid, u)
 					_refresh_all()
+					_flush_pending_level_ups()
 				)
 				row.add_child(btn)
+
+		ModalMode.CALENDAR_BOUNTY:
+			_set_modal_banner("")
+			var wd: Dictionary = gs.get_weekday_info()
+			var ts: Dictionary = gs.get_time_slot_info()
+			var wi: Dictionary = gs.get_weather_info()
+			var mi: Dictionary = gs.get_morale_info()
+			_modal_title.text = "📋 晴空周历 · 都市行动日程与限时委托（%s）" % gs.get_time_string()
+
+			# 1. Today's Active Environment & Squad Morale Card
+			var env_card := PanelContainer.new()
+			env_card.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.BG_CARD, wd["accent"], 10, 1, 5, 14, 10))
+			_modal_body.add_child(env_card)
+			var ev := VBoxContainer.new()
+			ev.add_theme_constant_override("separation", 6)
+			env_card.add_child(ev)
+
+			var er1 := HFlowContainer.new()
+			er1.add_theme_constant_override("h_separation", 8)
+			er1.add_theme_constant_override("v_separation", 4)
+			ev.add_child(er1)
+			er1.add_child(UITheme.make_badge("今日主题：%s · %s" % [str(wd["short"]), str(wd["title"])], wd["accent"], 12))
+			er1.add_child(UITheme.make_badge("当前时段：%s %s（%s）" % [str(ts["icon"]), str(ts["name"]), str(ts["tag"])], ts["accent"], 12))
+			er1.add_child(UITheme.make_badge("天气：%s %s" % [str(wi["icon"]), str(wi["name"])], wi["accent"], 12))
+			er1.add_child(UITheme.make_badge("小队士气：%s (连轴 %d/3)" % [str(mi["label"]), gs.consecutive_work_slots], mi["color"], 12))
+
+			ev.add_child(UITheme.make_label("▸ %s  |  %s  |  %s" % [str(wd["desc"]), str(wi["desc"]), str(mi["desc"])], 12, UITheme.TEXT_SECONDARY, true))
+
+			# Action Strip: Club Tea Party + Sunday Free Picnic + Rest Until Tomorrow
+			var act_row := HBoxContainer.new()
+			act_row.add_theme_constant_override("separation", 10)
+			ev.add_child(act_row)
+
+			var tea_btn := Button.new()
+			var tea_pct: int = int(ts.get("tea_dp_pct", 0))
+			var tea_dp: int = int(round(30.0 * (1.0 + float(tea_pct) / 100.0)))
+			tea_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tea_btn.text = "🍰 社团茶话会（耗1时段 · 士气→干劲十足 · 全员+%dDP/+20EXP/+25职EXP）" % tea_dp
+			UITheme.style_button(tea_btn, UITheme.EMERALD, true, 12, 12, 8)
+			var focus_u: UnitData = gs.roster[_selected_unit_idx] if not gs.roster.is_empty() else null
+			tea_btn.pressed.connect(func() -> void:
+				gs.host_club_tea_party(focus_u)
+				_refresh_all()
+				_flush_pending_level_ups()
+			)
+			act_row.add_child(tea_btn)
+
+			if gs.can_do_sunday_picnic():
+				var pic_btn := Button.new()
+				pic_btn.text = "🌸 周日免费晴空野餐 (+20DP +便当)"
+				UITheme.style_button(pic_btn, UITheme.CRIMSON, true, 12, 12, 8)
+				pic_btn.pressed.connect(func() -> void:
+					gs.do_sunday_picnic()
+					_refresh_all()
+				)
+				act_row.add_child(pic_btn)
+
+			var rest_btn := Button.new()
+			rest_btn.text = "🛌 休整至次日清晨"
+			UITheme.style_button(rest_btn, UITheme.CYAN, false, 12, 12, 8)
+			rest_btn.pressed.connect(func() -> void:
+				gs.rest_until_next_day()
+				_refresh_all()
+			)
+			act_row.add_child(rest_btn)
+
+			# 2. 7-Day Weekly Schedule Strip
+			_modal_body.add_child(UITheme.make_section_header("晴空七日都市节律（提前规划每天的最优行动！）", UITheme.CYAN))
+			var week_row := HBoxContainer.new()
+			week_row.add_theme_constant_override("separation", 6)
+			_modal_body.add_child(week_row)
+			var cur_widx: int = int(wd["index"])
+			for w_item in CalendarCatalog.WEEKDAYS:
+				var is_today: bool = int(w_item["index"]) == cur_widx
+				var wc := PanelContainer.new()
+				wc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				var wbg: Color = UITheme.soft_tint(w_item["accent"], 0.86) if is_today else UITheme.BG_CARD
+				wc.add_theme_stylebox_override("panel", UITheme.make_panel(wbg, w_item["accent"] if is_today else UITheme.BORDER_SOFT, 8, 2 if is_today else 1, 0, 7, 6))
+				week_row.add_child(wc)
+				var wv := VBoxContainer.new()
+				wv.add_theme_constant_override("separation", 2)
+				wc.add_child(wv)
+				wv.add_child(UITheme.make_label(("▸ " if is_today else "") + str(w_item["short"]), 12, w_item["accent"] if is_today else UITheme.TEXT_PRIMARY))
+				wv.add_child(UITheme.make_label(str(w_item["title"]), 11, UITheme.TEXT_PRIMARY, true))
+				wv.add_child(UITheme.make_label(str(w_item["desc"]), 10, UITheme.TEXT_SECONDARY, true))
+
+			# 3. Active Timed Urban Bounties
+			_modal_body.add_child(UITheme.make_section_header("限时都市委托板（逾期自动轮换新委托，绝不卡死存档）", UITheme.GOLD))
+			for b in gs.active_bounties:
+				var buid: String = str(b.get("uid", ""))
+				var prog_v: int = int(b.get("progress", 0))
+				var tgt_v: int = int(b.get("target", 1))
+				var rem_days: int = maxi(0, int(b.get("deadline_day", gs.day)) - gs.day)
+				var ready: bool = prog_v >= tgt_v
+				var bc := PanelContainer.new()
+				bc.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.soft_tint(UITheme.EMERALD, 0.90) if ready else UITheme.BG_CARD, UITheme.EMERALD if ready else UITheme.GOLD, 10, 2 if ready else 1, 4, 14, 10))
+				_modal_body.add_child(bc)
+				var br := HBoxContainer.new()
+				br.add_theme_constant_override("separation", 12)
+				bc.add_child(br)
+				var blv := VBoxContainer.new()
+				blv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				blv.add_theme_constant_override("separation", 4)
+				br.add_child(blv)
+
+				var bh := HFlowContainer.new()
+				bh.add_theme_constant_override("h_separation", 6)
+				blv.add_child(bh)
+				bh.add_child(UITheme.make_label("📌 " + str(b.get("title", "")), 15, UITheme.TEXT_PRIMARY))
+				bh.add_child(UITheme.make_badge("进度 %d / %d" % [prog_v, tgt_v], UITheme.EMERALD if ready else UITheme.CYAN, 11))
+				bh.add_child(UITheme.make_badge("剩 %d 天截止" % rem_days, UITheme.CRIMSON if rem_days <= 1 else UITheme.GOLD, 11))
+
+				blv.add_child(UITheme.make_label(str(b.get("desc", "")), 12, UITheme.TEXT_SECONDARY, true))
+				var rew_it: ItemData = ItemCatalog.get_item(str(b.get("reward_item_id", "")))
+				var rew_txt: String = "赏金：+%d 经费 · 全员各 +%d BP / +%d DP" % [int(b.get("reward_credits", 0)), int(b.get("reward_bp", 0)), int(b.get("reward_dp", 0))]
+				if rew_it != null:
+					rew_txt += " · 附赠【%s】" % rew_it.display_name
+				blv.add_child(UITheme.make_label(rew_txt, 12, UITheme.GOLD.darkened(0.20), true))
+
+				var cbtn := Button.new()
+				cbtn.text = "✦ 领取赏金" if ready else "进行中 (%d/%d)" % [prog_v, tgt_v]
+				cbtn.disabled = not ready
+				UITheme.style_button(cbtn, UITheme.EMERALD if ready else UITheme.TEXT_MUTED, ready, 13, 14, 8)
+				cbtn.pressed.connect(func() -> void:
+					gs.claim_bounty(buid)
+					_refresh_all()
+				)
+				br.add_child(cbtn)
 
 		ModalMode.SUPPLY_SHOP:
 			_set_modal_banner("res://assets/art/bg_armory.svg")

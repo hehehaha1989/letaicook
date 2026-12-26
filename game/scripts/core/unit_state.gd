@@ -9,6 +9,7 @@ var grid_pos: Vector2i = Vector2i.ZERO
 var has_acted: bool = false
 var refreshed_this_turn: bool = false
 var status_effects: Array[Dictionary] = []
+var battle_weather_mods: Dictionary = {}
 
 
 func _init(p_data: UnitData = null, p_pos: Vector2i = Vector2i.ZERO, p_hp: int = -1, p_mp: int = -1) -> void:
@@ -100,10 +101,23 @@ func tick_statuses() -> void:
 func apply_turn_start_regen() -> int:
 	if data == null or not is_alive():
 		return 0
-	var regen: int = 1 + data.get_item_mp_regen()
+	var mp_regen: int = 1 + data.get_item_mp_regen() + int(battle_weather_mods.get("mp_regen", 0))
+	var hp_regen: int = 0
+	var sh_gain: int = 0
 	for m in data.get_all_active_masteries():
-		regen += m.mp_regen_per_turn
-	return restore_mp(regen)
+		mp_regen += m.mp_regen_per_turn
+		hp_regen += m.hp_regen_per_turn
+		sh_gain += m.shield_per_turn
+	for syn in data.get_active_synergies():
+		var eff: Dictionary = syn.get("effects", {})
+		mp_regen += int(eff.get("mp_regen_per_turn", 0))
+		hp_regen += int(eff.get("hp_regen_per_turn", 0))
+		sh_gain += int(eff.get("shield_per_turn", 0))
+	if hp_regen > 0:
+		heal_hp(hp_regen)
+	if sh_gain > 0:
+		shield = mini(24, maxi(shield, sh_gain) if shield >= sh_gain else shield + sh_gain)
+	return restore_mp(mp_regen)
 
 
 func get_status_tags() -> String:

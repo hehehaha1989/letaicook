@@ -14,6 +14,7 @@ static func _collect_bonuses(unit: UnitState, is_initiating: bool, is_counter: b
 		"lifesteal_pct": 0.0,
 		"heal_bonus_pct": 0,
 		"aoe_dmg_bonus": 0,
+		"ignore_def_pct": 0.0,
 		"names": [],
 	}
 	var all_masteries: Array[MasteryData] = unit.data.get_all_active_masteries()
@@ -45,10 +46,61 @@ static func _collect_bonuses(unit: UnitState, is_initiating: bool, is_counter: b
 			bonuses["lifesteal_pct"] = float(bonuses["lifesteal_pct"]) + m.lifesteal_pct
 			bonuses["heal_bonus_pct"] = int(bonuses["heal_bonus_pct"]) + m.heal_bonus_pct
 			bonuses["aoe_dmg_bonus"] = int(bonuses["aoe_dmg_bonus"]) + m.aoe_dmg_bonus
+			bonuses["ignore_def_pct"] = float(bonuses["ignore_def_pct"]) + m.ignore_def_pct
 			if is_low_hp and m.low_hp_atk_bonus > 0:
 				bonuses["atk"] = int(bonuses["atk"]) + m.low_hp_atk_bonus
 			var names: Array = bonuses["names"]
 			names.append(m.display_name)
+
+	# Troubleshooter-style Mastery Set Synergies!
+	for syn in unit.data.get_active_synergies():
+		var eff: Dictionary = syn.get("effects", {})
+		var triggered: bool = false
+		for k in ["atk", "def", "hit", "crit", "avo", "spd", "mp_on_attack", "heal_bonus_pct", "aoe_dmg_bonus"]:
+			var v: int = int(eff.get(k, 0))
+			if v != 0:
+				bonuses[k] = int(bonuses[k]) + v
+				triggered = true
+		if float(eff.get("lifesteal_pct", 0.0)) > 0.0:
+			bonuses["lifesteal_pct"] = float(bonuses["lifesteal_pct"]) + float(eff["lifesteal_pct"])
+			triggered = true
+		if float(eff.get("ignore_def_pct", 0.0)) > 0.0:
+			bonuses["ignore_def_pct"] = float(bonuses["ignore_def_pct"]) + float(eff["ignore_def_pct"])
+			triggered = true
+		if is_initiating:
+			if int(eff.get("atk_on_attack", 0)) != 0:
+				bonuses["atk"] = int(bonuses["atk"]) + int(eff["atk_on_attack"])
+				triggered = true
+			if int(eff.get("crit_on_attack", 0)) != 0:
+				bonuses["crit"] = int(bonuses["crit"]) + int(eff["crit_on_attack"])
+				triggered = true
+			if int(eff.get("hit_on_attack", 0)) != 0:
+				bonuses["hit"] = int(bonuses["hit"]) + int(eff["hit_on_attack"])
+				triggered = true
+		else:
+			if int(eff.get("def_on_defend", 0)) != 0:
+				bonuses["def"] = int(bonuses["def"]) + int(eff["def_on_defend"])
+				triggered = true
+		if is_counter and int(eff.get("atk_on_counter", 0)) != 0:
+			bonuses["atk"] = int(bonuses["atk"]) + int(eff["atk_on_counter"])
+			triggered = true
+		if distance >= 2:
+			if int(eff.get("ranged_hit", 0)) != 0:
+				bonuses["hit"] = int(bonuses["hit"]) + int(eff["ranged_hit"])
+				triggered = true
+			if int(eff.get("ranged_atk", 0)) != 0:
+				bonuses["atk"] = int(bonuses["atk"]) + int(eff["ranged_atk"])
+				triggered = true
+		if triggered:
+			var names: Array = bonuses["names"]
+			names.append("✦" + str(syn.get("name", "共鸣")))
+
+	# Calendar Weather / Morale Battle Modifiers
+	if not unit.battle_weather_mods.is_empty():
+		bonuses["hit"] = int(bonuses["hit"]) + int(unit.battle_weather_mods.get("hit_bonus", 0))
+		bonuses["avo"] = int(bonuses["avo"]) + int(unit.battle_weather_mods.get("avo_bonus", 0))
+		bonuses["crit"] = int(bonuses["crit"]) + int(unit.battle_weather_mods.get("crit_bonus", 0))
+
 	return bonuses
 
 
@@ -77,7 +129,7 @@ static func _compute_strike_stats(
 	var mult: float = skill.power_mult if skill != null else 1.0
 	var flat_dmg: int = skill.flat_power if skill != null else 0
 	var aoe_bonus: int = int(atk_bonus["aoe_dmg_bonus"]) if (skill != null and skill.aoe_radius > 0) else 0
-	var ign_def_pct: float = skill.ignore_def_pct if skill != null else 0.0
+	var ign_def_pct: float = clampf((skill.ignore_def_pct if skill != null else 0.0) + float(atk_bonus["ignore_def_pct"]), 0.0, 0.90)
 	var eff_target_def: int = int(round(float(target_def) * (1.0 - ign_def_pct))) + terrain_def
 
 	var raw_dmg: int = int(round(float(striker_atk) * mult)) + flat_dmg + aoe_bonus - eff_target_def
@@ -289,6 +341,8 @@ static func get_effective_mp_cost(unit: UnitState, skill: SkillData) -> int:
 	var reduction: int = 0
 	for m in unit.data.get_all_active_masteries():
 		reduction += m.mp_cost_reduction
+	for syn in unit.data.get_active_synergies():
+		reduction += int((syn.get("effects", {}) as Dictionary).get("mp_cost_reduction", 0))
 	return maxi(1, skill.mp_cost - reduction) if skill.mp_cost > 0 else 0
 
 
@@ -359,6 +413,8 @@ static func _compute_heal_amount(caster: UnitState, skill: SkillData) -> int:
 	var bonus_pct: int = 0
 	for m in caster.data.get_all_active_masteries():
 		bonus_pct += m.heal_bonus_pct
+	for syn in caster.data.get_active_synergies():
+		bonus_pct += int((syn.get("effects", {}) as Dictionary).get("heal_bonus_pct", 0))
 	return maxi(1, int(round(float(base) * (1.0 + float(bonus_pct) / 100.0))))
 
 
@@ -506,6 +562,8 @@ static func resolve_skill(
 			else:
 				gained_hp = t.heal_hp(heal_v)
 			var gained_mp: int = t.restore_mp(skill.mp_restore)
+			if skill.shield_amount > 0:
+				t.shield += skill.shield_amount
 			if skill.status_effect != "":
 				t.apply_status(skill.status_effect, skill.status_value, skill.status_turns)
 			steps.append({
@@ -517,6 +575,7 @@ static func resolve_skill(
 				"damage": 0,
 				"heal": gained_hp,
 				"mp_gain": gained_mp,
+				"shield_gain": skill.shield_amount,
 			})
 		else:
 			var gained_hp: int = t.heal_hp(skill.flat_power) if skill.flat_power > 0 else 0

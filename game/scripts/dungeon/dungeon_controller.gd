@@ -170,6 +170,15 @@ var _last_event_result: Dictionary = {}
 var _last_terminal_result: Dictionary = {}
 var _is_walking: bool = false
 var _prep_unit_idx: int = 0
+var _level_up_overlay: LevelUpOverlay
+
+
+func _flush_pending_level_ups() -> void:
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null and _level_up_overlay != null and gs.has_pending_level_ups():
+		var recs: Array[Dictionary] = gs.pop_pending_level_up_records()
+		if not recs.is_empty():
+			_level_up_overlay.show_records(recs)
 
 
 func _ready() -> void:
@@ -182,7 +191,10 @@ func _ready() -> void:
 	dungeon_def = DungeonCatalog.get_dungeon_def(str(run_state.get("dungeon_id", "dungeon_subway")))
 
 	_build_ui()
+	_level_up_overlay = LevelUpOverlay.new()
+	add_child(_level_up_overlay)
 	_refresh_ui()
+	_flush_pending_level_ups()
 
 	var banner: String = str(gs.last_notice)
 	if banner != "":
@@ -524,6 +536,7 @@ func _handle_tile_entry(pos: Vector2i, explicit: bool = false) -> bool:
 		_log_label.text = gs.last_notice
 		_open_modal(DungeonModal.TERMINAL_RESULT)
 		_refresh_ui()
+		_flush_pending_level_ups()
 		return true
 
 	if ch == "E" and not cleared.has(tk):
@@ -767,6 +780,7 @@ func _rebuild_modal_body() -> void:
 					_log_label.text = gs.last_notice
 					_open_modal(DungeonModal.EVENT_RESULT)
 					_refresh_ui()
+					_flush_pending_level_ups()
 				)
 				_modal_body.add_child(btn)
 
@@ -1032,11 +1046,13 @@ func _rebuild_modal_body() -> void:
 			j_grid.add_theme_constant_override("v_separation", 8)
 			_modal_body.add_child(j_grid)
 			for jd in JobCatalog.get_available_jobs_for_unit(u.id):
+				if jd.is_promoted() and not u.visited_jobs.has(jd.id):
+					continue
 				var jb := Button.new()
-				jb.text = "%s (JLv.%d)" % [jd.display_name, u.get_job_level(jd.id)]
+				jb.text = "%s%s (JLv.%d)" % ["👑" if jd.is_promoted() else "", jd.display_name, u.get_job_level(jd.id)]
 				var is_cur: bool = (u.job_key == jd.id)
 				jb.disabled = is_cur
-				UITheme.style_button(jb, UITheme.CYAN, is_cur, 13, 10, 7)
+				UITheme.style_button(jb, UITheme.GOLD if jd.is_promoted() else UITheme.CYAN, is_cur, 12, 8, 6)
 				var jid: String = jd.id
 				jb.pressed.connect(func() -> void:
 					gs.switch_unit_job(u, jid)

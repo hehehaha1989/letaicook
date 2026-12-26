@@ -7,7 +7,7 @@ enum Team {
 }
 
 const EXP_PER_LEVEL: int = 100
-const JOB_EXP_PER_LEVEL: int = 80
+const JOB_EXP_PER_LEVEL: int = 80 # Legacy constant; actual JLv.1->10 uses JobCatalog.get_job_exp_for_level()
 const MAX_SLOT_CAP: int = 6
 
 @export var id: String = ""
@@ -31,12 +31,13 @@ const MAX_SLOT_CAP: int = 6
 @export var visual_key: String = "unit_vanguard"
 @export var masteries: Array[MasteryData] = []
 
-# Phase 4 & 5 RPG progression & loadout fields
+# Phase 4-6 RPG progression & loadout fields
 @export var dp: int = 0
 @export var bp: int = 50
 @export var job_levels: Dictionary = {}
 @export var job_exps: Dictionary = {}
 @export var visited_jobs: Array[String] = []
+@export var jlv5_milestones: Array[String] = []
 @export var mastered_jobs: Array[String] = []
 @export var learned_skill_ids: Array[String] = []
 @export var equipped_skill_ids: Array[String] = []
@@ -227,6 +228,17 @@ func get_item_mp_regen() -> int:
 	return val
 
 
+func get_eff_stats_snapshot() -> Dictionary:
+	return {
+		"hp": get_eff_max_hp(),
+		"mp": get_eff_max_mp(),
+		"atk": get_eff_atk(),
+		"def": get_eff_def(),
+		"spd": get_eff_spd(),
+		"skl": get_eff_skl(),
+	}
+
+
 func get_effective_growth_rates(jkey_override: String = "") -> Dictionary:
 	var key: String = jkey_override if jkey_override != "" else job_key
 	var prof: Dictionary = JobCatalog.get_character_profile(id)
@@ -238,12 +250,13 @@ func get_effective_growth_rates(jkey_override: String = "") -> Dictionary:
 	var out: Dictionary = {}
 	for sk in JobCatalog.STAT_KEYS:
 		var total: int = int(base_g.get(sk, 60)) + int(j_g.get(sk, 0)) + int(aff_g.get(sk, 0))
-		out[sk] = clampi(total, 15, 160)
+		out[sk] = clampi(total, 15, 175)
 	return out
 
 
 func get_stats_preview_for_job(target_job_key: String, replacement_weapon_id: String = "") -> Dictionary:
 	var j: JobData = _get_job_data(target_job_key)
+	var target_fam: String = JobCatalog.get_weapon_family_for_job(target_job_key)
 	var items: Array[ItemData] = []
 	var has_compatible_weapon: bool = false
 	for item_id in [weapon_id, armor_id, accessory_id]:
@@ -254,7 +267,7 @@ func get_stats_preview_for_job(target_job_key: String, replacement_weapon_id: St
 			continue
 		if it.item_type == ItemData.ItemType.WEAPON:
 			if it.required_job_key != "":
-				if it.required_job_key != target_job_key:
+				if JobCatalog.get_weapon_family_for_job(it.required_job_key) != target_fam:
 					continue
 			elif j != null and it.weapon_category != j.weapon_category:
 				continue
@@ -263,7 +276,7 @@ func get_stats_preview_for_job(target_job_key: String, replacement_weapon_id: St
 	if not has_compatible_weapon and replacement_weapon_id != "":
 		var rw: ItemData = ItemCatalog.get_item(replacement_weapon_id)
 		if rw != null and rw.item_type == ItemData.ItemType.WEAPON:
-			var rw_ok: bool = (rw.required_job_key == target_job_key) if rw.required_job_key != "" else (j == null or rw.weapon_category == j.weapon_category)
+			var rw_ok: bool = (JobCatalog.get_weapon_family_for_job(rw.required_job_key) == target_fam) if rw.required_job_key != "" else (j == null or rw.weapon_category == j.weapon_category)
 			if rw_ok:
 				items.append(rw)
 
@@ -322,6 +335,10 @@ func get_all_active_masteries() -> Array[MasteryData]:
 	return list
 
 
+func get_active_synergies() -> Array[Dictionary]:
+	return SynergyCatalog.compute_active_synergies(get_all_active_masteries())
+
+
 func get_equipped_skills() -> Array[SkillData]:
 	var list: Array[SkillData] = []
 	var ids: Array[String] = equipped_skill_ids if team == Team.TEAM_ALLY else enemy_skill_ids
@@ -344,6 +361,14 @@ func get_job_exp(jkey: String) -> int:
 	if jkey == "":
 		return 0
 	return int(job_exps.get(jkey, 0))
+
+
+func get_job_exp_needed(jkey: String = "") -> int:
+	var key: String = jkey if jkey != "" else job_key
+	var jlv: int = get_job_level(key)
+	if jlv <= 0:
+		jlv = 1
+	return JobCatalog.get_job_exp_for_level(jlv)
 
 
 func get_slot_expand_dp_cost(is_skill_slot: bool) -> int:
@@ -376,9 +401,21 @@ func _apply_stat_delta(stat_key: String, delta: int) -> void:
 			skl += delta
 
 
-func add_exp(amount: int) -> int:
+func add_exp_detailed(amount: int) -> Dictionary:
+	var old_lv: int = level
+	var old_dp: int = dp
+	var stat_before: Dictionary = get_eff_stats_snapshot()
+	var stat_deltas: Dictionary = {"hp": 0, "mp": 0, "atk": 0, "def": 0, "spd": 0, "skl": 0}
 	if amount <= 0:
-		return 0
+		return {
+			"levels_gained": 0,
+			"old_level": old_lv,
+			"new_level": level,
+			"stat_before": stat_before,
+			"stat_after": stat_before.duplicate(),
+			"stat_deltas": stat_deltas,
+			"dp_gained": 0,
+		}
 	if team == Team.TEAM_ALLY:
 		dp += maxi(1, int(amount / 10))
 	exp += amount
@@ -393,6 +430,8 @@ func add_exp(amount: int) -> int:
 		var rates: Dictionary = get_effective_growth_rates()
 		max_hp += 1
 		max_mp += 1
+		stat_deltas["hp"] = int(stat_deltas["hp"]) + 1
+		stat_deltas["mp"] = int(stat_deltas["mp"]) + 1
 		for sk in JobCatalog.STAT_KEYS:
 			var rate: int = int(rates.get(sk, 60))
 			var cur_acc: int = int(growth_accum.get(sk, 0)) + rate
@@ -400,55 +439,135 @@ func add_exp(amount: int) -> int:
 			growth_accum[sk] = cur_acc % 100
 			if gained > 0:
 				var mult: int = 2 if (sk == "hp" or sk == "mp") else 1
-				_apply_stat_delta(sk, gained * mult)
-	return levels_gained
+				var inc: int = gained * mult
+				_apply_stat_delta(sk, inc)
+				stat_deltas[sk] = int(stat_deltas[sk]) + inc
+	return {
+		"levels_gained": levels_gained,
+		"old_level": old_lv,
+		"new_level": level,
+		"stat_before": stat_before,
+		"stat_after": get_eff_stats_snapshot(),
+		"stat_deltas": stat_deltas,
+		"dp_gained": dp - old_dp,
+	}
 
 
-func add_job_exp(amount: int) -> int:
+func add_exp(amount: int) -> int:
+	return int(add_exp_detailed(amount).get("levels_gained", 0))
+
+
+func add_job_exp_detailed(amount: int) -> Dictionary:
+	var old_jlv: int = get_job_level(job_key)
+	var old_dp: int = dp
+	var stat_before: Dictionary = get_eff_stats_snapshot()
+	var stat_deltas: Dictionary = {"hp": 0, "mp": 0, "atk": 0, "def": 0, "spd": 0, "skl": 0}
+	var unlocked_skills: Array[String] = []
+	var unlocked_masteries: Array[String] = []
+	var unlocked_promotions: Array[String] = []
+	var jlv5_triggered: bool = false
+	var master_seal_triggered: bool = false
+
 	if amount <= 0 or job_key == "":
-		return 0
+		return {
+			"jlevels_gained": 0,
+			"job_key": job_key,
+			"old_jlv": old_jlv,
+			"new_jlv": old_jlv,
+			"stat_before": stat_before,
+			"stat_after": stat_before.duplicate(),
+			"stat_deltas": stat_deltas,
+			"dp_gained": 0,
+			"unlocked_skills": unlocked_skills,
+			"unlocked_masteries": unlocked_masteries,
+			"unlocked_promotions": unlocked_promotions,
+			"jlv5_triggered": false,
+			"master_seal_triggered": false,
+		}
+
 	if not visited_jobs.has(job_key):
 		visited_jobs.append(job_key)
 	if not job_levels.has(job_key):
 		job_levels[job_key] = 1
+		old_jlv = 1
 	if not job_exps.has(job_key):
 		job_exps[job_key] = 0
 
 	if team == Team.TEAM_ALLY:
 		dp += maxi(1, int(amount / 8))
 
+	var j: JobData = _get_job_data()
+	var max_jlv: int = j.max_job_level if j != null else JobData.MAX_JOB_LEVEL
+	var g_stat: String = j.growth_stat if j != null else "atk"
+	var cur_jlv: int = int(job_levels[job_key])
 	var cur_exp: int = int(job_exps[job_key]) + amount
 	var j_levels_gained: int = 0
-	var j: JobData = _get_job_data()
-	var g_stat: String = j.growth_stat if j != null else "atk"
 
-	while cur_exp >= JOB_EXP_PER_LEVEL:
-		cur_exp -= JOB_EXP_PER_LEVEL
-		var new_jlv: int = int(job_levels[job_key]) + 1
-		job_levels[job_key] = new_jlv
+	while cur_jlv < max_jlv:
+		var need: int = JobCatalog.get_job_exp_for_level(cur_jlv)
+		if need <= 0 or cur_exp < need:
+			break
+		cur_exp -= need
+		cur_jlv += 1
+		job_levels[job_key] = cur_jlv
 		j_levels_gained += 1
 		if team == Team.TEAM_ALLY:
 			dp += 20
-		match g_stat:
-			"hp":
-				max_hp += 2
-			"mp":
-				max_mp += 2
-			"atk":
-				atk += 1
-			"def":
-				def += 1
-			"spd":
-				spd += 1
-			"skl":
-				skl += 1
-			_:
-				atk += 1
-		# JLv.4 Master Seal permanent bonus (once per job)
-		if new_jlv >= 4 and j != null and not mastered_jobs.has(job_key):
-			mastered_jobs.append(job_key)
-			for msk in j.master_bonus_stats.keys():
-				_apply_stat_delta(str(msk), int(j.master_bonus_stats[msk]))
+		var j_inc: int = 2 if (g_stat == "hp" or g_stat == "mp") else 1
+		_apply_stat_delta(g_stat, j_inc)
+		stat_deltas[g_stat] = int(stat_deltas[g_stat]) + j_inc
 
+		# Collect newly unlockable skills & masteries at this JLv
+		for sk in SkillCatalog.get_skills_for_job(job_key):
+			if sk.unlock_job_lv == cur_jlv and not learned_skill_ids.has(sk.id):
+				unlocked_skills.append(sk.display_name)
+		for m in MasteryCatalog.get_masteries_for_job(job_key):
+			if m.unlock_job_lv == cur_jlv and not learned_mastery_ids.has(m.id):
+				unlocked_masteries.append(m.display_name)
+
+		# JLv.5 Milestone + Promotion Branch Unlock
+		if cur_jlv >= JobData.PROMOTION_PARENT_JLV and j != null and not jlv5_milestones.has(job_key):
+			jlv5_milestones.append(job_key)
+			jlv5_triggered = true
+			for msk in j.jlv5_bonus_stats.keys():
+				var dv: int = int(j.jlv5_bonus_stats[msk])
+				_apply_stat_delta(str(msk), dv)
+				stat_deltas[str(msk)] = int(stat_deltas.get(str(msk), 0)) + dv
+			if not j.is_promoted():
+				for bkey in j.branch_job_keys:
+					var bjd: JobData = JobCatalog.get_job(bkey)
+					if bjd != null:
+						unlocked_promotions.append(bjd.display_name)
+
+		# JLv.10 Grandmaster Seal permanent bonus (once per job)
+		if cur_jlv >= max_jlv and j != null and not mastered_jobs.has(job_key):
+			mastered_jobs.append(job_key)
+			master_seal_triggered = true
+			for msk in j.master_bonus_stats.keys():
+				var dv: int = int(j.master_bonus_stats[msk])
+				_apply_stat_delta(str(msk), dv)
+				stat_deltas[str(msk)] = int(stat_deltas.get(str(msk), 0)) + dv
+
+	if cur_jlv >= max_jlv:
+		cur_exp = 0
 	job_exps[job_key] = cur_exp
-	return j_levels_gained
+
+	return {
+		"jlevels_gained": j_levels_gained,
+		"job_key": job_key,
+		"old_jlv": old_jlv,
+		"new_jlv": cur_jlv,
+		"stat_before": stat_before,
+		"stat_after": get_eff_stats_snapshot(),
+		"stat_deltas": stat_deltas,
+		"dp_gained": dp - old_dp,
+		"unlocked_skills": unlocked_skills,
+		"unlocked_masteries": unlocked_masteries,
+		"unlocked_promotions": unlocked_promotions,
+		"jlv5_triggered": jlv5_triggered,
+		"master_seal_triggered": master_seal_triggered,
+	}
+
+
+func add_job_exp(amount: int) -> int:
+	return int(add_job_exp_detailed(amount).get("jlevels_gained", 0))

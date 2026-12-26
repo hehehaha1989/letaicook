@@ -179,6 +179,23 @@ func _start_new_battle() -> void:
 	_spawn_unit_views()
 
 	var buff_labels: PackedStringArray = []
+	if gs != null:
+		var cal_mods: Dictionary = gs.get_battle_calendar_modifiers()
+		for t in cal_mods.get("tags", []):
+			buff_labels.append(str(t))
+		var s_sh: int = int(cal_mods.get("start_shield", 0))
+		var s_mp_d: int = int(cal_mods.get("start_mp_delta", 0))
+		for u in units:
+			if not u.is_ally() or not u.is_alive():
+				continue
+			u.battle_weather_mods = cal_mods
+			if s_sh > 0:
+				u.shield += s_sh
+			if s_mp_d < 0:
+				u.mp = maxi(0, u.mp + s_mp_d)
+			var uv0: UnitView = unit_views.get(u)
+			if uv0 != null:
+				uv0.sync_from_state()
 	if gs != null and gs.is_in_dungeon():
 		var pending_buffs: Array[Dictionary] = gs.consume_dungeon_next_battle_buffs()
 		for b in pending_buffs:
@@ -1372,6 +1389,9 @@ func _check_battle_end() -> bool:
 			_reward_granted = true
 			if gs != null:
 				outcome = gs.record_dungeon_battle_victory(units, _current_encounter)
+				var lv_recs: Array[Dictionary] = gs.pop_pending_level_up_records()
+				if not lv_recs.is_empty():
+					hud.show_level_up_records(lv_recs)
 		hud.show_result(true, _turn_number, in_dng, outcome)
 		return true
 

@@ -52,14 +52,14 @@ func _init() -> void:
 	ok = _assert(gs.equipment_inventory.has("sb_practice_shinai"), "Unequipped street_blade weapon must return to equipment_inventory") and ok
 	ok = _assert(linche.visited_jobs.has("paramedic") and linche.get_job_level("paramedic") == 1, "Paramedic JLv should initialize to 1") and ok
 
-	# 1a. Like a Dragon 7/8 strict 8-job weapon progression + cross-job rejection (even same MELEE category!) + Gender gear rules
-	for jk in JobCatalogScript.JOB_ORDER:
+	# 1a. Like a Dragon 7/8 strict 10-family weapon progression (T1..T4) + cross-job rejection (even same MELEE category!) + Gender gear rules
+	for jk in JobCatalogScript.BASE_JOB_ORDER:
 		var shop_ws: Array[ItemData] = ItemCatalogScript.get_shop_weapons(jk)
-		ok = _assert(shop_ws.size() == 3, "Job %s must have exactly 3 shop weapon tiers (T1/T2/T3), got %d" % [jk, shop_ws.size()]) and ok
-		if shop_ws.size() == 3:
-			ok = _assert(shop_ws[0].gear_tier == 1 and shop_ws[1].gear_tier == 2 and shop_ws[2].gear_tier == 3, "Job %s weapon tiers must be 1,2,3" % jk) and ok
-			ok = _assert(shop_ws[0].get_power_score() < shop_ws[1].get_power_score() and shop_ws[1].get_power_score() < shop_ws[2].get_power_score(), "Job %s weapon power must strictly increase T1 < T2 < T3" % jk) and ok
-			ok = _assert(shop_ws[0].required_job_key == jk and shop_ws[1].required_job_key == jk and shop_ws[2].required_job_key == jk, "Job %s weapons must bind strictly to %s" % [jk, jk]) and ok
+		ok = _assert(shop_ws.size() == 4, "Base job %s must have 4 shop weapon tiers (T1/T2/T3/T4), got %d" % [jk, shop_ws.size()]) and ok
+		if shop_ws.size() == 4:
+			ok = _assert(shop_ws[0].gear_tier == 1 and shop_ws[1].gear_tier == 2 and shop_ws[2].gear_tier == 3 and shop_ws[3].gear_tier == 4, "Job %s weapon tiers must be 1,2,3,4" % jk) and ok
+			ok = _assert(shop_ws[0].get_power_score() < shop_ws[1].get_power_score() and shop_ws[1].get_power_score() < shop_ws[2].get_power_score() and shop_ws[2].get_power_score() < shop_ws[3].get_power_score(), "Job %s weapon power must strictly increase T1 < T2 < T3 < T4" % jk) and ok
+			ok = _assert(shop_ws[0].required_job_key == jk and shop_ws[1].required_job_key == jk and shop_ws[2].required_job_key == jk and shop_ws[3].required_job_key == jk, "Job %s weapons must bind strictly to %s" % [jk, jk]) and ok
 
 	var gs_w = GameStateScript.new()
 	gs_w.reset_to_defaults(false)
@@ -122,11 +122,11 @@ func _init() -> void:
 	var s_g: Dictionary = suwan.get_effective_growth_rates("paramedic")
 	ok = _assert(int(k_g["def"]) > int(l_g["def"]) and int(l_g["spd"]) > int(k_g["spd"]) and int(s_g["skl"]) > int(k_g["skl"]), "Personal growth rates must distinguish characters even on same generic job") and ok
 
-	# JLv.4 Master Seal test
+	# JLv.5 Milestone + JLv.10 Grandmaster Seal test
 	var def_pre_master: int = kyle.def
-	kyle.add_job_exp(250) # JLv 1 -> 4
-	ok = _assert(kyle.get_job_level("riot_guard") >= 4 and kyle.mastered_jobs.has("riot_guard"), "Kyle should reach JLv.4 and master riot_guard") and ok
-	ok = _assert(kyle.def >= def_pre_master + 5, "Mastering riot_guard grants JLv growth + permanent master bonus") and ok
+	kyle.add_job_exp(1200) # JLv 1 -> 10 (total 1095 JEXP needed)
+	ok = _assert(kyle.get_job_level("riot_guard") == 10 and kyle.jlv5_milestones.has("riot_guard") and kyle.mastered_jobs.has("riot_guard"), "Kyle should reach JLv.10, hit JLv.5 milestone and master riot_guard") and ok
+	ok = _assert(kyle.def >= def_pre_master + 13, "Mastering riot_guard to JLv.10 grants JLv growth + JLv.5 + JLv.10 permanent bonus") and ok
 
 	# Enemy danger zone calculation test
 	var demo_enc = DungeonCatalogScript.build_encounter("sub_enc_1")

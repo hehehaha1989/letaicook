@@ -111,6 +111,24 @@ func _init() -> void:
 				print("FAIL: Dojo BP upgrade button missing explicit gain label: " + eg)
 				ok = false
 
+		# Verify Hub CALENDAR_BOUNTY modal & LevelUpOverlay render cleanly
+		hub_inst._open_modal(hub_inst.ModalMode.CALENDAR_BOUNTY)
+		await process_frame
+		if hub_inst._modal_body.get_child_count() < 3:
+			print("FAIL: Hub CALENDAR_BOUNTY modal body incomplete")
+			ok = false
+		var lv_u: UnitData = gs.roster[0]
+		var exp_d: Dictionary = lv_u.add_exp_detailed(100)
+		var jexp_d: Dictionary = lv_u.add_job_exp_detailed(70)
+		var lv_rec: Dictionary = gs._build_unit_level_up_record(lv_u, exp_d, jexp_d, "冒烟测试")
+		hub_inst._level_up_overlay.show_records([lv_rec])
+		await process_frame
+		if not hub_inst._level_up_overlay.is_showing():
+			print("FAIL: LevelUpOverlay did not open on show_records")
+			ok = false
+		hub_inst._level_up_overlay.close_overlay()
+		gs.reset_to_defaults(true)
+
 	# Verify Dungeon RANDOM_EVENT ("奇") modal builds cleanly
 	if dungeon_inst != null:
 		dungeon_inst._pending_event_id = "vending_machine"
