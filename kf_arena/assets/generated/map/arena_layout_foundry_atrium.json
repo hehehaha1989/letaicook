@@ -1,0 +1,1054 @@
+{
+  "map_id": "foundry_atrium",
+  "bounds": {
+    "min_x": -42.0,
+    "max_x": 42.0,
+    "min_z": -42.0,
+    "max_z": 42.0
+  },
+  "player_spawn": [
+    0.0,
+    1.0,
+    17.0
+  ],
+  "trader_pod": {
+    "pos": [
+      0.0,
+      0.0,
+      -34.5
+    ],
+    "interact_radius": 4.8
+  },
+  "lighting": {
+    "bg": [
+      0.08,
+      0.1,
+      0.15
+    ],
+    "ambient": [
+      0.52,
+      0.58,
+      0.7
+    ],
+    "ambient_energy": 0.82,
+    "fog": [
+      0.09,
+      0.12,
+      0.17
+    ],
+    "fog_density": 0.0045,
+    "sun_color": [
+      1.0,
+      0.9,
+      0.76
+    ],
+    "sun_energy": 1.18,
+    "sun_rot": [
+      -52.0,
+      32.0,
+      0.0
+    ],
+    "lights": [
+      {
+        "pos": [
+          0.0,
+          5.2,
+          2.0
+        ],
+        "color": [
+          0.22,
+          0.88,
+          1.0
+        ],
+        "energy": 3.6,
+        "range": 26.0
+      },
+      {
+        "pos": [
+          0.0,
+          4.5,
+          -32.0
+        ],
+        "color": [
+          0.22,
+          0.95,
+          0.88
+        ],
+        "energy": 3.0,
+        "range": 18.0
+      },
+      {
+        "pos": [
+          -33.0,
+          6.2,
+          0.0
+        ],
+        "color": [
+          1.0,
+          0.45,
+          0.14
+        ],
+        "energy": 3.8,
+        "range": 28.0
+      },
+      {
+        "pos": [
+          33.0,
+          6.2,
+          0.0
+        ],
+        "color": [
+          0.88,
+          0.92,
+          1.0
+        ],
+        "energy": 3.0,
+        "range": 28.0
+      },
+      {
+        "pos": [
+          0.0,
+          5.5,
+          28.0
+        ],
+        "color": [
+          1.0,
+          0.65,
+          0.28
+        ],
+        "energy": 2.6,
+        "range": 24.0
+      }
+    ]
+  },
+  "sectors": [
+    {
+      "id": "north",
+      "label": "\u5317\u4fa7\u8865\u7ed9\u6e7e",
+      "gates": [
+        "gate_north_w",
+        "gate_north_e"
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    },
+    {
+      "id": "west",
+      "label": "\u897f\u4fa7\u7194\u7089\u9ad8\u53f0",
+      "gates": [
+        "gate_west_low",
+        "gate_west_deck"
+      ],
+      "dir": [
+        -1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "south",
+      "label": "\u5357\u4fa7\u8d27\u8fd0\u88c5\u5378\u573a",
+      "gates": [
+        "gate_south_w",
+        "gate_south_e"
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": "east",
+      "label": "\u4e1c\u4fa7\u9ad8\u67b6\u5929\u6865",
+      "gates": [
+        "gate_east_low",
+        "gate_east_deck"
+      ],
+      "dir": [
+        1.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "quadrants": [
+    {
+      "label": "NORTH CROSS-BRIDGE \u00b7 2F",
+      "min_y": 2.4,
+      "min_z": -19.0,
+      "max_z": -11.0
+    },
+    {
+      "label": "EAST SNIPER CATWALK \u00b7 2F",
+      "min_y": 2.4,
+      "min_x": 22.0
+    },
+    {
+      "label": "WEST FURNACE OVERLOOK \u00b7 2F",
+      "min_y": 2.4,
+      "max_x": -22.0
+    },
+    {
+      "label": "NORTH TRADER HANGAR",
+      "max_z": -22.0
+    },
+    {
+      "label": "SOUTH FREIGHT YARD",
+      "min_z": 20.0
+    },
+    {
+      "label": "CENTRAL FUSION COURTYARD"
+    }
+  ],
+  "box_colliders": [
+    {
+      "name": "WallNorth",
+      "center": [
+        0.0,
+        3.7,
+        -42.0
+      ],
+      "size": [
+        85.8,
+        7.4,
+        1.8
+      ],
+      "kind": "wall",
+      "minimap": true
+    },
+    {
+      "name": "WallSouth",
+      "center": [
+        0.0,
+        3.7,
+        42.0
+      ],
+      "size": [
+        85.8,
+        7.4,
+        1.8
+      ],
+      "kind": "wall",
+      "minimap": true
+    },
+    {
+      "name": "WallEast",
+      "center": [
+        42.0,
+        3.7,
+        -0.0
+      ],
+      "size": [
+        1.8,
+        7.4,
+        85.8
+      ],
+      "kind": "wall",
+      "minimap": true
+    },
+    {
+      "name": "WallWest",
+      "center": [
+        -42.0,
+        3.7,
+        -0.0
+      ],
+      "size": [
+        1.8,
+        7.4,
+        85.8
+      ],
+      "kind": "wall",
+      "minimap": true
+    },
+    {
+      "name": "CornerTower_0",
+      "center": [
+        -39.0,
+        4.4,
+        -39.0
+      ],
+      "size": [
+        3.8,
+        8.8,
+        3.8
+      ],
+      "kind": "pillar",
+      "minimap": true
+    },
+    {
+      "name": "CornerTower_1",
+      "center": [
+        39.0,
+        4.4,
+        -39.0
+      ],
+      "size": [
+        3.8,
+        8.8,
+        3.8
+      ],
+      "kind": "pillar",
+      "minimap": true
+    },
+    {
+      "name": "CornerTower_2",
+      "center": [
+        -39.0,
+        4.4,
+        39.0
+      ],
+      "size": [
+        3.8,
+        8.8,
+        3.8
+      ],
+      "kind": "pillar",
+      "minimap": true
+    },
+    {
+      "name": "CornerTower_3",
+      "center": [
+        39.0,
+        4.4,
+        39.0
+      ],
+      "size": [
+        3.8,
+        8.8,
+        3.8
+      ],
+      "kind": "pillar",
+      "minimap": true
+    },
+    {
+      "name": "EastCatwalkDeck",
+      "center": [
+        33.0,
+        3.15,
+        -0.0
+      ],
+      "size": [
+        14.0,
+        0.5,
+        36.0
+      ],
+      "kind": "platform",
+      "minimap": true
+    },
+    {
+      "name": "WestOverlookDeck",
+      "center": [
+        -33.0,
+        3.15,
+        -0.0
+      ],
+      "size": [
+        14.0,
+        0.5,
+        36.0
+      ],
+      "kind": "platform",
+      "minimap": true
+    },
+    {
+      "name": "NorthCrossBridge",
+      "center": [
+        0.0,
+        3.15,
+        -15.0
+      ],
+      "size": [
+        52.0,
+        0.5,
+        6.0
+      ],
+      "kind": "platform",
+      "minimap": true
+    },
+    {
+      "name": "DeckCol_0",
+      "center": [
+        27.0,
+        1.45,
+        15.0
+      ],
+      "size": [
+        1.1,
+        2.9,
+        1.1
+      ],
+      "kind": "pillar",
+      "minimap": false
+    },
+    {
+      "name": "DeckCol_1",
+      "center": [
+        27.0,
+        1.45,
+        -0.0
+      ],
+      "size": [
+        1.1,
+        2.9,
+        1.1
+      ],
+      "kind": "pillar",
+      "minimap": false
+    },
+    {
+      "name": "DeckCol_2",
+      "center": [
+        27.0,
+        1.45,
+        -15.0
+      ],
+      "size": [
+        1.1,
+        2.9,
+        1.1
+      ],
+      "kind": "pillar",
+      "minimap": false
+    },
+    {
+      "name": "DeckCol_3",
+      "center": [
+        -27.0,
+        1.45,
+        15.0
+      ],
+      "size": [
+        1.1,
+        2.9,
+        1.1
+      ],
+      "kind": "pillar",
+      "minimap": false
+    },
+    {
+      "name": "DeckCol_4",
+      "center": [
+        -27.0,
+        1.45,
+        -0.0
+      ],
+      "size": [
+        1.1,
+        2.9,
+        1.1
+      ],
+      "kind": "pillar",
+      "minimap": false
+    },
+    {
+      "name": "DeckCol_5",
+      "center": [
+        -27.0,
+        1.45,
+        -15.0
+      ],
+      "size": [
+        1.1,
+        2.9,
+        1.1
+      ],
+      "kind": "pillar",
+      "minimap": false
+    },
+    {
+      "name": "DeckCol_6",
+      "center": [
+        -11.0,
+        1.45,
+        -15.0
+      ],
+      "size": [
+        1.1,
+        2.9,
+        1.1
+      ],
+      "kind": "pillar",
+      "minimap": false
+    },
+    {
+      "name": "DeckCol_7",
+      "center": [
+        11.0,
+        1.45,
+        -15.0
+      ],
+      "size": [
+        1.1,
+        2.9,
+        1.1
+      ],
+      "kind": "pillar",
+      "minimap": false
+    },
+    {
+      "name": "DeckCover_0",
+      "center": [
+        26.5,
+        3.98,
+        -0.0
+      ],
+      "size": [
+        0.6,
+        1.16,
+        7.2
+      ],
+      "kind": "cover",
+      "minimap": false
+    },
+    {
+      "name": "DeckCover_1",
+      "center": [
+        26.5,
+        3.98,
+        10.5
+      ],
+      "size": [
+        0.6,
+        1.16,
+        4.4
+      ],
+      "kind": "cover",
+      "minimap": false
+    },
+    {
+      "name": "DeckCover_2",
+      "center": [
+        -26.5,
+        3.98,
+        -0.0
+      ],
+      "size": [
+        0.6,
+        1.16,
+        7.2
+      ],
+      "kind": "cover",
+      "minimap": false
+    },
+    {
+      "name": "DeckCover_3",
+      "center": [
+        -26.5,
+        3.98,
+        10.5
+      ],
+      "size": [
+        0.6,
+        1.16,
+        4.4
+      ],
+      "kind": "cover",
+      "minimap": false
+    },
+    {
+      "name": "ReactorCore",
+      "center": [
+        0.0,
+        3.2,
+        2.0
+      ],
+      "size": [
+        7.2,
+        6.4,
+        7.2
+      ],
+      "kind": "pillar",
+      "minimap": true
+    },
+    {
+      "name": "CoverN",
+      "center": [
+        0.0,
+        0.625,
+        -7.2
+      ],
+      "size": [
+        6.8,
+        1.25,
+        0.85
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "CoverS",
+      "center": [
+        0.0,
+        0.625,
+        11.5
+      ],
+      "size": [
+        6.8,
+        1.25,
+        0.85
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "CoverE",
+      "center": [
+        10.5,
+        0.625,
+        2.0
+      ],
+      "size": [
+        0.85,
+        1.25,
+        6.8
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "CoverW",
+      "center": [
+        -10.5,
+        0.625,
+        2.0
+      ],
+      "size": [
+        0.85,
+        1.25,
+        6.8
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "MidPillar_0",
+      "center": [
+        -18.5,
+        2.8,
+        -6.5
+      ],
+      "size": [
+        2.4,
+        5.6,
+        2.4
+      ],
+      "kind": "pillar",
+      "minimap": true
+    },
+    {
+      "name": "MidPillar_1",
+      "center": [
+        -18.5,
+        2.8,
+        13.5
+      ],
+      "size": [
+        2.4,
+        5.6,
+        2.4
+      ],
+      "kind": "pillar",
+      "minimap": true
+    },
+    {
+      "name": "MidPillar_2",
+      "center": [
+        18.5,
+        2.8,
+        -6.5
+      ],
+      "size": [
+        2.4,
+        5.6,
+        2.4
+      ],
+      "kind": "pillar",
+      "minimap": true
+    },
+    {
+      "name": "MidPillar_3",
+      "center": [
+        18.5,
+        2.8,
+        13.5
+      ],
+      "size": [
+        2.4,
+        5.6,
+        2.4
+      ],
+      "kind": "pillar",
+      "minimap": true
+    },
+    {
+      "name": "CargoBlueW",
+      "center": [
+        -11.5,
+        1.45,
+        26.5
+      ],
+      "size": [
+        8.2,
+        2.9,
+        3.0
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "CargoRustE",
+      "center": [
+        11.5,
+        1.45,
+        26.5
+      ],
+      "size": [
+        8.2,
+        2.9,
+        3.0
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "CargoMid",
+      "center": [
+        0.0,
+        1.4,
+        32.5
+      ],
+      "size": [
+        7.6,
+        2.8,
+        2.8
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "CrateNW",
+      "center": [
+        -16.0,
+        0.75,
+        -26.0
+      ],
+      "size": [
+        3.2,
+        1.5,
+        2.4
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "CrateNE",
+      "center": [
+        16.0,
+        0.75,
+        -26.0
+      ],
+      "size": [
+        3.2,
+        1.5,
+        2.4
+      ],
+      "kind": "cover",
+      "minimap": true
+    }
+  ],
+  "ramps": [
+    {
+      "name": "RampNE",
+      "center": [
+        29.5,
+        1.5036,
+        -22.5
+      ],
+      "size": [
+        5.2,
+        0.42,
+        9.6208
+      ],
+      "rot_deg": [
+        -20.695,
+        0.0,
+        0.0
+      ],
+      "top_pos": [
+        29.5,
+        3.4,
+        -18.0
+      ],
+      "bottom_pos": [
+        29.5,
+        0.0,
+        -27.0
+      ]
+    },
+    {
+      "name": "RampSE",
+      "center": [
+        29.5,
+        1.5036,
+        22.5
+      ],
+      "size": [
+        5.2,
+        0.42,
+        9.6208
+      ],
+      "rot_deg": [
+        20.695,
+        0.0,
+        0.0
+      ],
+      "top_pos": [
+        29.5,
+        3.4,
+        18.0
+      ],
+      "bottom_pos": [
+        29.5,
+        0.0,
+        27.0
+      ]
+    },
+    {
+      "name": "RampNW",
+      "center": [
+        -29.5,
+        1.5036,
+        -22.5
+      ],
+      "size": [
+        5.2,
+        0.42,
+        9.6208
+      ],
+      "rot_deg": [
+        -20.695,
+        0.0,
+        0.0
+      ],
+      "top_pos": [
+        -29.5,
+        3.4,
+        -18.0
+      ],
+      "bottom_pos": [
+        -29.5,
+        0.0,
+        -27.0
+      ]
+    },
+    {
+      "name": "RampSW",
+      "center": [
+        -29.5,
+        1.5036,
+        22.5
+      ],
+      "size": [
+        5.2,
+        0.42,
+        9.6208
+      ],
+      "rot_deg": [
+        20.695,
+        0.0,
+        0.0
+      ],
+      "top_pos": [
+        -29.5,
+        3.4,
+        18.0
+      ],
+      "bottom_pos": [
+        -29.5,
+        0.0,
+        27.0
+      ]
+    }
+  ],
+  "spawn_gates": [
+    {
+      "id": "gate_north_w",
+      "pos": [
+        -18.0,
+        0.0,
+        -40.5
+      ],
+      "facing_yaw": 0.0
+    },
+    {
+      "id": "gate_north_e",
+      "pos": [
+        18.0,
+        0.0,
+        -40.5
+      ],
+      "facing_yaw": 0.0
+    },
+    {
+      "id": "gate_south_w",
+      "pos": [
+        -18.0,
+        0.0,
+        40.5
+      ],
+      "facing_yaw": 3.1416
+    },
+    {
+      "id": "gate_south_e",
+      "pos": [
+        18.0,
+        0.0,
+        40.5
+      ],
+      "facing_yaw": 3.1416
+    },
+    {
+      "id": "gate_west_low",
+      "pos": [
+        -40.5,
+        0.0,
+        26.0
+      ],
+      "facing_yaw": 1.5708
+    },
+    {
+      "id": "gate_west_deck",
+      "pos": [
+        -40.5,
+        3.4,
+        -0.0
+      ],
+      "facing_yaw": 1.5708
+    },
+    {
+      "id": "gate_east_low",
+      "pos": [
+        40.5,
+        0.0,
+        26.0
+      ],
+      "facing_yaw": -1.5708
+    },
+    {
+      "id": "gate_east_deck",
+      "pos": [
+        40.5,
+        3.4,
+        -0.0
+      ],
+      "facing_yaw": -1.5708
+    }
+  ],
+  "pickup_pads": [
+    {
+      "id": "ammo_mid_w",
+      "pos": [
+        -8.0,
+        0.0,
+        -4.0
+      ],
+      "type": "ammo"
+    },
+    {
+      "id": "ammo_east_deck",
+      "pos": [
+        35.0,
+        3.4,
+        -6.0
+      ],
+      "type": "ammo"
+    },
+    {
+      "id": "ammo_west_deck",
+      "pos": [
+        -35.0,
+        3.4,
+        -6.0
+      ],
+      "type": "ammo"
+    },
+    {
+      "id": "ammo_south_yard",
+      "pos": [
+        0.0,
+        0.0,
+        25.0
+      ],
+      "type": "ammo"
+    },
+    {
+      "id": "med_mid_e",
+      "pos": [
+        8.0,
+        0.0,
+        6.0
+      ],
+      "type": "medkit"
+    },
+    {
+      "id": "med_bridge",
+      "pos": [
+        0.0,
+        3.4,
+        -15.0
+      ],
+      "type": "medkit"
+    },
+    {
+      "id": "med_east_deck",
+      "pos": [
+        35.0,
+        3.4,
+        8.0
+      ],
+      "type": "medkit"
+    },
+    {
+      "id": "med_west_deck",
+      "pos": [
+        -35.0,
+        3.4,
+        8.0
+      ],
+      "type": "medkit"
+    }
+  ],
+  "jump_pads": [
+    {
+      "id": "jpad_east",
+      "pos": [
+        22.5,
+        0.0,
+        2.0
+      ],
+      "vel": [
+        4.5,
+        11.8,
+        0.0
+      ]
+    },
+    {
+      "id": "jpad_west",
+      "pos": [
+        -22.5,
+        0.0,
+        2.0
+      ],
+      "vel": [
+        -4.5,
+        11.8,
+        0.0
+      ]
+    }
+  ]
+}

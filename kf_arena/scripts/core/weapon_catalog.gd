@@ -6,7 +6,7 @@ extends RefCounted
 ## Also implements Freelancer Hybrid Mastery (sitting cleanly between Specialist & Off-Perk!).
 
 const WEAPON_ORDER: Array[String] = [
-	# Signature starters (8)
+	# Signature starters (10)
 	"med_dart_pistol",
 	"hand_flamer",
 	"pocket_shotgun",
@@ -15,16 +15,20 @@ const WEAPON_ORDER: Array[String] = [
 	"heavy_revolver",
 	"katana_blade",
 	"tactical_carbine_pistol",
+	"rivet_wrench_gun",
+	"selfie_power_stick",
 	# Extra sidearms (2)
 	"desert_cannon",
 	"auto_machine_pistol",
 	# SMGs (2)
 	"vector_smg",
 	"med_smg",
-	# Assault Rifles & Arc Rifle (3)
+	# Assault Rifles, Arc Rifle & LMG (5)
 	"tactical_ar",
 	"incendiary_carbine",
 	"arc_tesla_rifle",
+	"smart_pulse_lmg",
+	"boombox_woofer",
 	# Shotguns (2)
 	"pump_shotgun",
 	"auto_shotgun",
@@ -159,6 +163,46 @@ static func get_all_weapons() -> Dictionary:
 			"preferred_perks": ["freelancer"], "signature_perk": "freelancer",
 			"off_perk_penalties": {"dmg_mult": 0.78, "heal_mult": 0.50, "note": "非佣兵：伤害78%、微针自疗减半"},
 			"desc": "自由佣兵专属副手；高精度速射且右键自带微针应急自疗。",
+		},
+		"rivet_wrench_gun": {
+			"id": "rivet_wrench_gun", "name": "气动铆钉扳手枪", "category": "sidearm", "slot": "secondary",
+			"price": 450, "ammo_price": 36, "damage": 56.0, "fire_rate": 3.4, "mag_size": 12, "max_reserve": 108,
+			"reload_time": 1.45, "pellets": 1, "spread_deg": 1.1, "recoil_pitch": 1.6, "headshot_mult": 1.85,
+			"range": 54.0, "penetration": 1.6, "fire_mode": "hitscan", "alt_fire": "turret_link",
+			"heal_amount": 0.0, "heal_cooldown": 1.5, "blast_radius": 0.0, "burn_dps": 0.0, "cryo_slow": 0.0, "chain_arcs": 0,
+			"preferred_perks": ["engineer"], "signature_perk": "engineer",
+			"off_perk_penalties": {"dmg_mult": 0.60, "reload_mult": 1.50, "note": "非机工：铆钉伤害60%、换弹慢1.5倍、无法远程超频炮塔"},
+			"desc": "堡垒机工专属副手；高穿甲重型铆钉，右键发射纳米光束修理/超频炮塔或标记集火目标！",
+		},
+		"selfie_power_stick": {
+			"id": "selfie_power_stick", "name": "钛合金补光自拍杆", "category": "sidearm", "slot": "secondary",
+			"price": 420, "ammo_price": 24, "damage": 48.0, "fire_rate": 4.8, "mag_size": 18, "max_reserve": 180,
+			"reload_time": 1.15, "pellets": 1, "spread_deg": 1.4, "recoil_pitch": 0.55, "headshot_mult": 1.80,
+			"range": 42.0, "penetration": 1.2, "fire_mode": "kinetic_flash", "alt_fire": "stride_burst",
+			"heal_amount": 0.0, "heal_cooldown": 3.0, "blast_radius": 4.5, "burn_dps": 0.0, "cryo_slow": 0.0, "chain_arcs": 0,
+			"preferred_perks": ["strider"], "signature_perk": "strider",
+			"off_perk_penalties": {"dmg_mult": 0.55, "fr_mult": 0.72, "note": "非暴走：伤害55%、射速慢28%、无步数增幅与闪光爆破"},
+			"desc": "暴走万步王专属【打破世界观】神兵！射出炫目补光脉冲并随移速增伤；右键消耗 80 步引爆 360° 朋友圈闪光波！",
+		},
+		"smart_pulse_lmg": {
+			"id": "smart_pulse_lmg", "name": "智能协同轻机枪", "category": "ar", "slot": "primary",
+			"price": 1680, "ammo_price": 72, "damage": 35.0, "fire_rate": 11.4, "mag_size": 60, "max_reserve": 360,
+			"reload_time": 2.35, "pellets": 1, "spread_deg": 1.85, "recoil_pitch": 0.92, "headshot_mult": 1.75,
+			"range": 68.0, "penetration": 1.4, "fire_mode": "hitscan", "alt_fire": "ads_zoom",
+			"heal_amount": 0.0, "heal_cooldown": 0.0, "blast_radius": 0.0, "burn_dps": 0.0, "cryo_slow": 0.0, "chain_arcs": 0,
+			"preferred_perks": ["engineer", "breacher"], "signature_perk": "",
+			"off_perk_penalties": {},
+			"desc": "60 发弹鼓战术轻机枪，每次击杀为周围友方炮塔补充弹药并延长超频时间！",
+		},
+		"boombox_woofer": {
+			"id": "boombox_woofer", "name": "广场舞低音炮", "category": "ar", "slot": "primary",
+			"price": 1560, "ammo_price": 62, "damage": 84.0, "fire_rate": 2.8, "mag_size": 16, "max_reserve": 128,
+			"reload_time": 1.75, "pellets": 1, "spread_deg": 2.4, "recoil_pitch": 1.2, "headshot_mult": 1.45,
+			"range": 34.0, "penetration": 5.0, "fire_mode": "sonic_wave", "alt_fire": "ads_zoom",
+			"heal_amount": 0.0, "heal_cooldown": 0.0, "blast_radius": 4.2, "burn_dps": 0.0, "cryo_slow": 0.0, "chain_arcs": 0,
+			"preferred_perks": ["strider", "demo"], "signature_perk": "",
+			"off_perk_penalties": {},
+			"desc": "【打破世界观】80年代复古霓虹录音机！轰出 4.2m 穿透型广场舞重低音声波，震晕机核并随你的移动速度增伤！",
 		},
 		"desert_cannon": {
 			"id": "desert_cannon", "name": "赤隼大口径手炮", "category": "sidearm", "slot": "secondary",

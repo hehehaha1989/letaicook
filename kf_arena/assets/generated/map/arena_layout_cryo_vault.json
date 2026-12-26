@@ -1,0 +1,926 @@
+{
+  "map_id": "cryo_vault",
+  "bounds": {
+    "min_x": -46.0,
+    "max_x": 46.0,
+    "min_z": -46.0,
+    "max_z": 46.0
+  },
+  "player_spawn": [
+    0.0,
+    1.0,
+    18.5
+  ],
+  "trader_pod": {
+    "pos": [
+      0.0,
+      0.0,
+      -38.0
+    ],
+    "interact_radius": 4.8
+  },
+  "lighting": {
+    "bg": [
+      0.07,
+      0.14,
+      0.22
+    ],
+    "ambient": [
+      0.62,
+      0.8,
+      0.96
+    ],
+    "ambient_energy": 0.92,
+    "fog": [
+      0.1,
+      0.2,
+      0.3
+    ],
+    "fog_density": 0.0042,
+    "sun_color": [
+      0.8,
+      0.94,
+      1.0
+    ],
+    "sun_energy": 1.25,
+    "sun_rot": [
+      -48.0,
+      -35.0,
+      0.0
+    ],
+    "lights": [
+      {
+        "pos": [
+          0.0,
+          6.2,
+          0.0
+        ],
+        "color": [
+          0.22,
+          0.92,
+          1.0
+        ],
+        "energy": 4.5,
+        "range": 32.0
+      },
+      {
+        "pos": [
+          29.0,
+          6.5,
+          -25.0
+        ],
+        "color": [
+          0.45,
+          0.95,
+          1.0
+        ],
+        "energy": 3.0,
+        "range": 26.0
+      },
+      {
+        "pos": [
+          -29.0,
+          6.5,
+          -25.0
+        ],
+        "color": [
+          0.45,
+          0.95,
+          1.0
+        ],
+        "energy": 3.0,
+        "range": 26.0
+      },
+      {
+        "pos": [
+          29.0,
+          6.5,
+          25.0
+        ],
+        "color": [
+          0.35,
+          0.82,
+          1.0
+        ],
+        "energy": 3.0,
+        "range": 26.0
+      },
+      {
+        "pos": [
+          -29.0,
+          6.5,
+          25.0
+        ],
+        "color": [
+          0.35,
+          0.82,
+          1.0
+        ],
+        "energy": 3.0,
+        "range": 26.0
+      }
+    ]
+  },
+  "sectors": [
+    {
+      "id": "north",
+      "label": "\u5317\u6781\u51bb\u5e93\u5165\u53e3",
+      "gates": [
+        "cryo_n_w",
+        "cryo_n_e"
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    },
+    {
+      "id": "west",
+      "label": "\u897f\u7ffc\u6db2\u6c2e\u56de\u8def",
+      "gates": [
+        "cryo_w_n",
+        "cryo_w_s"
+      ],
+      "dir": [
+        -1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "south",
+      "label": "\u5357\u4fa7\u51b7\u94fe\u88c5\u5378\u6e7e",
+      "gates": [
+        "cryo_s_w",
+        "cryo_s_e"
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": "east",
+      "label": "\u4e1c\u7ffc\u5bd2\u971c\u9ad8\u53f0",
+      "gates": [
+        "cryo_e_n",
+        "cryo_e_s"
+      ],
+      "dir": [
+        1.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "quadrants": [
+    {
+      "label": "CRYO MEZZANINE \u00b7 2F",
+      "min_y": 2.3
+    },
+    {
+      "label": "NORTH CRYO TRADER BAY",
+      "max_z": -24.0
+    },
+    {
+      "label": "SOUTH SUB-ZERO DOCK",
+      "min_z": 24.0
+    },
+    {
+      "label": "WEST COOLANT MANIFOLD",
+      "max_x": -18.0
+    },
+    {
+      "label": "EAST FROST CHAMBER",
+      "min_x": 18.0
+    },
+    {
+      "label": "CENTRAL CRYO SILO"
+    }
+  ],
+  "box_colliders": [
+    {
+      "name": "WallNorth",
+      "center": [
+        0.0,
+        4.1,
+        -46.0
+      ],
+      "size": [
+        93.8,
+        8.2,
+        1.8
+      ],
+      "kind": "wall",
+      "minimap": true
+    },
+    {
+      "name": "WallSouth",
+      "center": [
+        0.0,
+        4.1,
+        46.0
+      ],
+      "size": [
+        93.8,
+        8.2,
+        1.8
+      ],
+      "kind": "wall",
+      "minimap": true
+    },
+    {
+      "name": "WallEast",
+      "center": [
+        46.0,
+        4.1,
+        -0.0
+      ],
+      "size": [
+        1.8,
+        8.2,
+        93.8
+      ],
+      "kind": "wall",
+      "minimap": true
+    },
+    {
+      "name": "WallWest",
+      "center": [
+        -46.0,
+        4.1,
+        -0.0
+      ],
+      "size": [
+        1.8,
+        8.2,
+        93.8
+      ],
+      "kind": "wall",
+      "minimap": true
+    },
+    {
+      "name": "MezzNE",
+      "center": [
+        29.0,
+        2.96,
+        -25.0
+      ],
+      "size": [
+        20.0,
+        0.48,
+        20.0
+      ],
+      "kind": "platform",
+      "minimap": true
+    },
+    {
+      "name": "MezzNE_Col",
+      "center": [
+        21.5,
+        1.36,
+        -17.5
+      ],
+      "size": [
+        1.5,
+        2.72,
+        1.5
+      ],
+      "kind": "pillar",
+      "minimap": false
+    },
+    {
+      "name": "MezzNW",
+      "center": [
+        -29.0,
+        2.96,
+        -25.0
+      ],
+      "size": [
+        20.0,
+        0.48,
+        20.0
+      ],
+      "kind": "platform",
+      "minimap": true
+    },
+    {
+      "name": "MezzNW_Col",
+      "center": [
+        -21.5,
+        1.36,
+        -17.5
+      ],
+      "size": [
+        1.5,
+        2.72,
+        1.5
+      ],
+      "kind": "pillar",
+      "minimap": false
+    },
+    {
+      "name": "MezzSE",
+      "center": [
+        29.0,
+        2.96,
+        25.0
+      ],
+      "size": [
+        20.0,
+        0.48,
+        20.0
+      ],
+      "kind": "platform",
+      "minimap": true
+    },
+    {
+      "name": "MezzSE_Col",
+      "center": [
+        21.5,
+        1.36,
+        17.5
+      ],
+      "size": [
+        1.5,
+        2.72,
+        1.5
+      ],
+      "kind": "pillar",
+      "minimap": false
+    },
+    {
+      "name": "MezzSW",
+      "center": [
+        -29.0,
+        2.96,
+        25.0
+      ],
+      "size": [
+        20.0,
+        0.48,
+        20.0
+      ],
+      "kind": "platform",
+      "minimap": true
+    },
+    {
+      "name": "MezzSW_Col",
+      "center": [
+        -21.5,
+        1.36,
+        17.5
+      ],
+      "size": [
+        1.5,
+        2.72,
+        1.5
+      ],
+      "kind": "pillar",
+      "minimap": false
+    },
+    {
+      "name": "EastCryoBridge",
+      "center": [
+        34.0,
+        2.96,
+        -0.0
+      ],
+      "size": [
+        8.0,
+        0.48,
+        30.0
+      ],
+      "kind": "platform",
+      "minimap": true
+    },
+    {
+      "name": "WestCryoBridge",
+      "center": [
+        -34.0,
+        2.96,
+        -0.0
+      ],
+      "size": [
+        8.0,
+        0.48,
+        30.0
+      ],
+      "kind": "platform",
+      "minimap": true
+    },
+    {
+      "name": "CryoSilo",
+      "center": [
+        0.0,
+        3.8,
+        -0.0
+      ],
+      "size": [
+        7.6,
+        7.6,
+        7.6
+      ],
+      "kind": "pillar",
+      "minimap": true
+    },
+    {
+      "name": "CryoProp_0",
+      "center": [
+        0.0,
+        0.65,
+        -11.5
+      ],
+      "size": [
+        7.2,
+        1.3,
+        0.9
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "CryoProp_1",
+      "center": [
+        0.0,
+        0.65,
+        11.5
+      ],
+      "size": [
+        7.2,
+        1.3,
+        0.9
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "CryoProp_2",
+      "center": [
+        11.5,
+        0.65,
+        -0.0
+      ],
+      "size": [
+        0.9,
+        1.3,
+        7.2
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "CryoProp_3",
+      "center": [
+        -11.5,
+        0.65,
+        -0.0
+      ],
+      "size": [
+        0.9,
+        1.3,
+        7.2
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "CryoProp_4",
+      "center": [
+        20.0,
+        1.9,
+        -9.5
+      ],
+      "size": [
+        3.2,
+        3.8,
+        3.2
+      ],
+      "kind": "pillar",
+      "minimap": true
+    },
+    {
+      "name": "CryoProp_5",
+      "center": [
+        -20.0,
+        1.9,
+        -9.5
+      ],
+      "size": [
+        3.2,
+        3.8,
+        3.2
+      ],
+      "kind": "pillar",
+      "minimap": true
+    },
+    {
+      "name": "CryoProp_6",
+      "center": [
+        20.0,
+        1.9,
+        9.5
+      ],
+      "size": [
+        3.2,
+        3.8,
+        3.2
+      ],
+      "kind": "pillar",
+      "minimap": true
+    },
+    {
+      "name": "CryoProp_7",
+      "center": [
+        -20.0,
+        1.9,
+        9.5
+      ],
+      "size": [
+        3.2,
+        3.8,
+        3.2
+      ],
+      "kind": "pillar",
+      "minimap": true
+    },
+    {
+      "name": "CryoTank_0",
+      "center": [
+        31.0,
+        4.6,
+        -27.0
+      ],
+      "size": [
+        3.0,
+        2.8,
+        3.0
+      ],
+      "kind": "cover",
+      "minimap": false
+    },
+    {
+      "name": "CryoTank_1",
+      "center": [
+        -31.0,
+        4.6,
+        -27.0
+      ],
+      "size": [
+        3.0,
+        2.8,
+        3.0
+      ],
+      "kind": "cover",
+      "minimap": false
+    },
+    {
+      "name": "CryoTank_2",
+      "center": [
+        31.0,
+        4.6,
+        27.0
+      ],
+      "size": [
+        3.0,
+        2.8,
+        3.0
+      ],
+      "kind": "cover",
+      "minimap": false
+    },
+    {
+      "name": "CryoTank_3",
+      "center": [
+        -31.0,
+        4.6,
+        27.0
+      ],
+      "size": [
+        3.0,
+        2.8,
+        3.0
+      ],
+      "kind": "cover",
+      "minimap": false
+    }
+  ],
+  "ramps": [
+    {
+      "name": "CryoRampNE",
+      "center": [
+        14.75,
+        1.4035,
+        -23.0
+      ],
+      "size": [
+        9.0824,
+        0.42,
+        5.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        20.63
+      ],
+      "top_pos": [
+        19.0,
+        3.2,
+        -23.0
+      ],
+      "bottom_pos": [
+        10.5,
+        0.0,
+        -23.0
+      ]
+    },
+    {
+      "name": "CryoRampNW",
+      "center": [
+        -14.75,
+        1.4035,
+        -23.0
+      ],
+      "size": [
+        9.0824,
+        0.42,
+        5.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -20.63
+      ],
+      "top_pos": [
+        -19.0,
+        3.2,
+        -23.0
+      ],
+      "bottom_pos": [
+        -10.5,
+        0.0,
+        -23.0
+      ]
+    },
+    {
+      "name": "CryoRampSE",
+      "center": [
+        14.75,
+        1.4035,
+        23.0
+      ],
+      "size": [
+        9.0824,
+        0.42,
+        5.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        20.63
+      ],
+      "top_pos": [
+        19.0,
+        3.2,
+        23.0
+      ],
+      "bottom_pos": [
+        10.5,
+        0.0,
+        23.0
+      ]
+    },
+    {
+      "name": "CryoRampSW",
+      "center": [
+        -14.75,
+        1.4035,
+        23.0
+      ],
+      "size": [
+        9.0824,
+        0.42,
+        5.0
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -20.63
+      ],
+      "top_pos": [
+        -19.0,
+        3.2,
+        23.0
+      ],
+      "bottom_pos": [
+        -10.5,
+        0.0,
+        23.0
+      ]
+    }
+  ],
+  "spawn_gates": [
+    {
+      "id": "cryo_n_w",
+      "pos": [
+        -13.0,
+        0.0,
+        -44.4
+      ],
+      "facing_yaw": 0.0
+    },
+    {
+      "id": "cryo_n_e",
+      "pos": [
+        13.0,
+        0.0,
+        -44.4
+      ],
+      "facing_yaw": 0.0
+    },
+    {
+      "id": "cryo_s_w",
+      "pos": [
+        -13.0,
+        0.0,
+        44.4
+      ],
+      "facing_yaw": 3.1416
+    },
+    {
+      "id": "cryo_s_e",
+      "pos": [
+        13.0,
+        0.0,
+        44.4
+      ],
+      "facing_yaw": 3.1416
+    },
+    {
+      "id": "cryo_w_n",
+      "pos": [
+        -44.4,
+        0.0,
+        -10.0
+      ],
+      "facing_yaw": 1.5708
+    },
+    {
+      "id": "cryo_w_s",
+      "pos": [
+        -44.4,
+        0.0,
+        10.0
+      ],
+      "facing_yaw": 1.5708
+    },
+    {
+      "id": "cryo_e_n",
+      "pos": [
+        44.4,
+        0.0,
+        -10.0
+      ],
+      "facing_yaw": -1.5708
+    },
+    {
+      "id": "cryo_e_s",
+      "pos": [
+        44.4,
+        0.0,
+        10.0
+      ],
+      "facing_yaw": -1.5708
+    }
+  ],
+  "pickup_pads": [
+    {
+      "id": "ammo_cryo_ne",
+      "pos": [
+        26.0,
+        3.2,
+        -22.0
+      ],
+      "type": "ammo"
+    },
+    {
+      "id": "ammo_cryo_sw",
+      "pos": [
+        -26.0,
+        3.2,
+        22.0
+      ],
+      "type": "ammo"
+    },
+    {
+      "id": "ammo_cryo_s",
+      "pos": [
+        0.0,
+        0.0,
+        22.0
+      ],
+      "type": "ammo"
+    },
+    {
+      "id": "ammo_cryo_w",
+      "pos": [
+        -24.0,
+        0.0,
+        -0.0
+      ],
+      "type": "ammo"
+    },
+    {
+      "id": "med_cryo_nw",
+      "pos": [
+        -26.0,
+        3.2,
+        -22.0
+      ],
+      "type": "medkit"
+    },
+    {
+      "id": "med_cryo_se",
+      "pos": [
+        26.0,
+        3.2,
+        22.0
+      ],
+      "type": "medkit"
+    },
+    {
+      "id": "med_cryo_e",
+      "pos": [
+        24.0,
+        0.0,
+        -0.0
+      ],
+      "type": "medkit"
+    },
+    {
+      "id": "med_cryo_n",
+      "pos": [
+        0.0,
+        0.0,
+        -20.0
+      ],
+      "type": "medkit"
+    }
+  ],
+  "jump_pads": [
+    {
+      "id": "cjpad_ne",
+      "pos": [
+        16.0,
+        0.0,
+        -15.0
+      ],
+      "vel": [
+        5.5,
+        11.4,
+        -5.5
+      ]
+    },
+    {
+      "id": "cjpad_nw",
+      "pos": [
+        -16.0,
+        0.0,
+        -15.0
+      ],
+      "vel": [
+        -5.5,
+        11.4,
+        -5.5
+      ]
+    },
+    {
+      "id": "cjpad_se",
+      "pos": [
+        16.0,
+        0.0,
+        15.0
+      ],
+      "vel": [
+        5.5,
+        11.4,
+        5.5
+      ]
+    },
+    {
+      "id": "cjpad_sw",
+      "pos": [
+        -16.0,
+        0.0,
+        15.0
+      ],
+      "vel": [
+        -5.5,
+        11.4,
+        5.5
+      ]
+    }
+  ]
+}

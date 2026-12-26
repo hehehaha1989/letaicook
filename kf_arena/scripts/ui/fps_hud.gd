@@ -30,6 +30,9 @@ var _hp_bar: ProgressBar = null
 var _stoic_box: HBoxContainer = null
 var _stoic_bar: ProgressBar = null
 var _stoic_lbl: Label = null
+var _class_meter_box: HBoxContainer = null
+var _class_meter_lbl: Label = null
+var _class_meter_bar: ProgressBar = null
 var _armor_big_lbl: Label = null
 var _armor_bar: ProgressBar = null
 var _gadget_icon: TextureRect = null
@@ -398,6 +401,24 @@ func _build_hud() -> void:
 	_stoic_bar.add_theme_stylebox_override("fill", UIStyle.make_bar_fill(UIStyle.ACCENT_AMBER))
 	_stoic_box.add_child(_stoic_bar)
 
+	# Dedicated V5 Class Mechanic Bar (Engineer Turret Rack / Strider Neon Pedometer!)
+	_class_meter_box = HBoxContainer.new()
+	_class_meter_box.add_theme_constant_override("separation", 6)
+	_class_meter_box.visible = false
+	bars_vb.add_child(_class_meter_box)
+	_class_meter_lbl = Label.new()
+	_class_meter_lbl.add_theme_font_size_override("font_size", 11)
+	_class_meter_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_GOLD)
+	_class_meter_box.add_child(_class_meter_lbl)
+	_class_meter_bar = ProgressBar.new()
+	_class_meter_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_class_meter_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_class_meter_bar.custom_minimum_size = Vector2(0, 8)
+	_class_meter_bar.show_percentage = false
+	_class_meter_bar.add_theme_stylebox_override("background", UIStyle.make_bar_bg())
+	_class_meter_bar.add_theme_stylebox_override("fill", UIStyle.make_bar_fill(Color(1.0, 0.28, 0.70)))
+	_class_meter_box.add_child(_class_meter_bar)
+
 	var arm_hb := HBoxContainer.new()
 	arm_hb.add_theme_constant_override("separation", 8)
 	bars_vb.add_child(arm_hb)
@@ -597,6 +618,14 @@ func spawn_damage_number(world_pos: Vector3, amount: float, is_hs: bool, tag: St
 		lbl.text = "%d ⚔" % val_i
 		lbl.add_theme_font_size_override("font_size", 18)
 		lbl.add_theme_color_override("font_color", Color(1.0, 0.36, 0.46))
+	elif tag == "TURRET":
+		lbl.text = "%d 🗼" % val_i
+		lbl.add_theme_font_size_override("font_size", 15)
+		lbl.add_theme_color_override("font_color", UIStyle.ACCENT_AMBER)
+	elif tag in ["STOMP", "RAM", "BASS"]:
+		lbl.text = "%d 👟" % val_i
+		lbl.add_theme_font_size_override("font_size", 18)
+		lbl.add_theme_color_override("font_color", Color(1.0, 0.30, 0.74))
 	else:
 		lbl.text = "%d" % val_i
 		lbl.add_theme_font_size_override("font_size", 16)
@@ -710,14 +739,8 @@ func _refresh_labels(delta: float) -> void:
 		return
 
 	var pos := player.global_position
-	if pos.y > 2.2:
-		_quadrant_lbl.text = "EAST CATWALK · 2F"
-	elif pos.z < -14.0:
-		_quadrant_lbl.text = "NORTH TRADER BAY"
-	elif pos.x < -11.0:
-		_quadrant_lbl.text = "WEST FURNACE ALLEY"
-	elif pos.z > 12.0:
-		_quadrant_lbl.text = "SOUTH CARGO DOCK"
+	if arena_builder != null and arena_builder.has_method("get_quadrant_label"):
+		_quadrant_lbl.text = arena_builder.get_quadrant_label(pos)
 	else:
 		_quadrant_lbl.text = "CENTRAL REACTOR"
 
@@ -776,11 +799,14 @@ func _refresh_labels(delta: float) -> void:
 	if _last_perk_id != economy.perk_id:
 		_last_perk_id = economy.perk_id
 		_perk_crest.texture = UIStyle.load_icon("res://assets/ui/perks/perk_%s.svg" % economy.perk_id)
-		_gadget_icon.texture = UIStyle.load_icon("res://assets/ui/icons/ico_%s.svg" % ("flask" if economy.perk_id == "demo" else "syringe"))
+		var g_ico := "flask" if economy.perk_id == "demo" else ("turret" if economy.perk_id == "engineer" else ("steps" if economy.perk_id == "strider" else "syringe"))
+		_gadget_icon.texture = UIStyle.load_icon("res://assets/ui/icons/ico_%s.svg" % g_ico)
 		var perk := PerkCatalog.get_perk(economy.perk_id)
 		var p_star := (" ★P%d" % economy.prestige_rank) if economy.prestige_rank > 0 else ""
 		_perk_lbl.text = "%s · LV.%d%s" % [String(perk["name"]), economy.perk_level, p_star]
 		_perk_lbl.add_theme_color_override("font_color", perk["color"])
+		if _class_meter_bar != null:
+			_class_meter_bar.add_theme_stylebox_override("fill", UIStyle.make_bar_fill(perk["color"]))
 
 	_hp_bar.max_value = player.max_hp
 	_hp_bar.value = player.hp
@@ -802,12 +828,32 @@ func _refresh_labels(delta: float) -> void:
 	else:
 		_stoic_box.visible = false
 
+	# Dedicated V5 Class Meter (Engineer Turrets / Strider Neon Pedometer!)
+	if _class_meter_box != null:
+		if economy.perk_id == "engineer":
+			_class_meter_box.visible = true
+			var act_t := player.get_active_turret_count()
+			var max_t := maxi(1, player.get_max_turret_count())
+			_class_meter_lbl.text = "🗼 炮塔 %d/%d%s" % [act_t, max_t, " · 工事光环✓" if player.near_turret_aura else ""]
+			_class_meter_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_AMBER)
+			_class_meter_bar.max_value = float(max_t)
+			_class_meter_bar.value = float(act_t)
+		elif economy.perk_id == "strider":
+			_class_meter_box.visible = true
+			var spd_bonus := int(round(player.get_stride_speed_dmg_bonus() * 100.0))
+			_class_meter_lbl.text = "👟 %d步 (总%d) · %.1fm/s (+%d%%伤)" % [player.stride_steps, player.total_steps_walked, player.current_move_speed, spd_bonus]
+			_class_meter_lbl.add_theme_color_override("font_color", Color(1.0, 0.34, 0.74))
+			_class_meter_bar.max_value = 300.0
+			_class_meter_bar.value = minf(300.0, float(player.stride_steps))
+		else:
+			_class_meter_box.visible = false
+
 	_armor_bar.max_value = maxf(1.0, economy.max_armor)
 	_armor_bar.value = economy.armor
 	_armor_big_lbl.text = "%d" % int(round(economy.armor))
 
 	var q_cd := player.get_syringe_cd()
-	var q_name := "酒壶" if economy.perk_id == "demo" else "针剂"
+	var q_name := "酒壶" if economy.perk_id == "demo" else ("炮塔" if economy.perk_id == "engineer" else ("打卡" if economy.perk_id == "strider" else "针剂"))
 	_syringe_lbl.text = "[Q] %s %s" % [q_name, ("%.1fs" % q_cd) if q_cd > 0.05 else "就绪"]
 	_syringe_lbl.add_theme_color_override("font_color", UIStyle.TEXT_DIM if q_cd > 0.05 else UIStyle.ACCENT_GOLD)
 
@@ -821,13 +867,15 @@ func _refresh_labels(delta: float) -> void:
 	# Diff-guarded Buff Pills (rebuilt ONLY when buff state changes — zero 60Hz widget churn!)
 	var od_sec := int(ceil(player.overdrive_timer))
 	var dodge := int(round(player.get_current_dodge_chance() * 100.0))
-	var buff_key := "%d|%d|%d|%d|%d|%d" % [
+	var buff_key := "%d|%d|%d|%d|%d|%d|%d|%d" % [
 		od_sec,
 		player.rack_stacks,
 		1 if player.inspire_timer > 0.0 else 0,
 		dodge,
 		1 if player._focus_active else 0,
 		1 if player.is_blocking else 0,
+		1 if player.near_turret_aura else 0,
+		int(ceil(player.stride_surge_timer)),
 	]
 	if buff_key != _last_buff_key:
 		_last_buff_key = buff_key
@@ -835,6 +883,10 @@ func _refresh_labels(delta: float) -> void:
 			c.queue_free()
 		if od_sec > 0:
 			_buffs_row.add_child(UIStyle.make_pill("⚡狂飙%ds" % od_sec, UIStyle.ACCENT_GOLD, 11))
+		if player.stride_surge_timer > 0.0:
+			_buffs_row.add_child(UIStyle.make_pill("👟暴走%ds" % int(ceil(player.stride_surge_timer)), Color(1.0, 0.30, 0.72), 11))
+		if player.near_turret_aura:
+			_buffs_row.add_child(UIStyle.make_pill("🗼工事光环", UIStyle.ACCENT_AMBER, 11))
 		if player.is_blocking:
 			_buffs_row.add_child(UIStyle.make_pill("🛡格挡", Color(1.0, 0.36, 0.46), 11))
 		if player.rack_stacks > 0:
@@ -920,6 +972,14 @@ func _refresh_labels(delta: float) -> void:
 	elif alt_m == "melee_parry":
 		_alt_lbl.text = "[右键] 刀刃格挡 (%s)" % ("格挡中!" if player.is_blocking else "-65%%减伤")
 		_alt_lbl.add_theme_color_override("font_color", Color(1.0, 0.36, 0.46))
+		_alt_lbl.visible = true
+	elif alt_m == "turret_link":
+		_alt_lbl.text = "[右键] 维修炮塔 / 标记集火"
+		_alt_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_AMBER)
+		_alt_lbl.visible = true
+	elif alt_m == "stride_burst":
+		_alt_lbl.text = "[右键] 朋友圈闪光波 (-80步)"
+		_alt_lbl.add_theme_color_override("font_color", Color(1.0, 0.34, 0.74))
 		_alt_lbl.visible = true
 	else:
 		_alt_lbl.visible = false

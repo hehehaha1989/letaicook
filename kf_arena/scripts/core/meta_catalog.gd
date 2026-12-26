@@ -88,6 +88,14 @@ static func get_class_relics() -> Dictionary:
 			"name": "全能战术芯片", "icon": "exchange", "max_lv": 5, "base_cost": 2, "cost_step": 2,
 			"desc": "每级：跨职武器适配率 +3% · 全武器装填再 +3%",
 		},
+		"engineer": {
+			"name": "量子蓝图核", "icon": "turret", "max_lv": 5, "base_cost": 2, "cost_step": 2,
+			"desc": "每级：炮塔伤害 +8% · 炮塔生命与备弹上限 +12%",
+		},
+		"strider": {
+			"name": "霓虹运动手环", "icon": "steps", "max_lv": 5, "base_cost": 2, "cost_step": 2,
+			"desc": "每级：基础移速 +3.5% · 步数转化与步威冲击伤害 +15%",
+		},
 	}
 
 static func get_class_relic(perk_id: String) -> Dictionary:

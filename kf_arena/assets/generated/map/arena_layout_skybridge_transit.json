@@ -1,0 +1,869 @@
+{
+  "map_id": "skybridge_transit",
+  "bounds": {
+    "min_x": -54.0,
+    "max_x": 54.0,
+    "min_z": -34.0,
+    "max_z": 34.0
+  },
+  "player_spawn": [
+    0.0,
+    4.2,
+    -0.0
+  ],
+  "trader_pod": {
+    "pos": [
+      0.0,
+      0.0,
+      -27.5
+    ],
+    "interact_radius": 4.8
+  },
+  "lighting": {
+    "bg": [
+      0.18,
+      0.12,
+      0.22
+    ],
+    "ambient": [
+      0.78,
+      0.56,
+      0.62
+    ],
+    "ambient_energy": 0.88,
+    "fog": [
+      0.22,
+      0.14,
+      0.2
+    ],
+    "fog_density": 0.0036,
+    "sun_color": [
+      1.0,
+      0.68,
+      0.4
+    ],
+    "sun_energy": 1.38,
+    "sun_rot": [
+      -24.0,
+      58.0,
+      0.0
+    ],
+    "lights": [
+      {
+        "pos": [
+          0.0,
+          6.2,
+          0.0
+        ],
+        "color": [
+          1.0,
+          0.62,
+          0.22
+        ],
+        "energy": 3.8,
+        "range": 34.0
+      },
+      {
+        "pos": [
+          -30.0,
+          5.5,
+          0.0
+        ],
+        "color": [
+          0.76,
+          0.38,
+          1.0
+        ],
+        "energy": 3.2,
+        "range": 28.0
+      },
+      {
+        "pos": [
+          30.0,
+          5.5,
+          0.0
+        ],
+        "color": [
+          0.76,
+          0.38,
+          1.0
+        ],
+        "energy": 3.2,
+        "range": 28.0
+      },
+      {
+        "pos": [
+          0.0,
+          4.8,
+          -26.0
+        ],
+        "color": [
+          0.22,
+          0.95,
+          0.9
+        ],
+        "energy": 3.2,
+        "range": 20.0
+      }
+    ]
+  },
+  "sectors": [
+    {
+      "id": "west",
+      "label": "\u897f\u7aef\u78c1\u8f68\u8fdb\u7ad9\u53e3",
+      "gates": [
+        "sky_w_n",
+        "sky_w_s"
+      ],
+      "dir": [
+        -1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "north",
+      "label": "\u5317\u7ebf\u7279\u5feb\u7ad9\u53f0",
+      "gates": [
+        "sky_n_w",
+        "sky_n_e"
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    },
+    {
+      "id": "east",
+      "label": "\u4e1c\u7aef\u78c1\u8f68\u53d1\u8f66\u53e3",
+      "gates": [
+        "sky_e_n",
+        "sky_e_s"
+      ],
+      "dir": [
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "south",
+      "label": "\u5357\u7ebf\u8d27\u8fd0\u6708\u53f0",
+      "gates": [
+        "sky_s_w",
+        "sky_s_e"
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    }
+  ],
+  "quadrants": [
+    {
+      "label": "CENTRAL SKYBRIDGE CONCOURSE \u00b7 2F",
+      "min_y": 2.3
+    },
+    {
+      "label": "NORTH EXPRESS TRACK",
+      "max_z": -12.0
+    },
+    {
+      "label": "SOUTH CARGO APRON",
+      "min_z": 12.0
+    },
+    {
+      "label": "WEST MAGLEV TERMINAL",
+      "max_x": -30.0
+    },
+    {
+      "label": "EAST MAGLEV TERMINAL",
+      "min_x": 30.0
+    },
+    {
+      "label": "SKYBRIDGE UNDERPASS"
+    }
+  ],
+  "box_colliders": [
+    {
+      "name": "WallNorth",
+      "center": [
+        0.0,
+        3.1,
+        -34.0
+      ],
+      "size": [
+        109.8,
+        6.2,
+        1.8
+      ],
+      "kind": "wall",
+      "minimap": true
+    },
+    {
+      "name": "WallSouth",
+      "center": [
+        0.0,
+        3.1,
+        34.0
+      ],
+      "size": [
+        109.8,
+        6.2,
+        1.8
+      ],
+      "kind": "wall",
+      "minimap": true
+    },
+    {
+      "name": "WallEast",
+      "center": [
+        54.0,
+        3.1,
+        -0.0
+      ],
+      "size": [
+        1.8,
+        6.2,
+        69.8
+      ],
+      "kind": "wall",
+      "minimap": true
+    },
+    {
+      "name": "WallWest",
+      "center": [
+        -54.0,
+        3.1,
+        -0.0
+      ],
+      "size": [
+        1.8,
+        6.2,
+        69.8
+      ],
+      "kind": "wall",
+      "minimap": true
+    },
+    {
+      "name": "CentralConcourse",
+      "center": [
+        0.0,
+        2.96,
+        -0.0
+      ],
+      "size": [
+        60.0,
+        0.48,
+        16.0
+      ],
+      "kind": "platform",
+      "minimap": true
+    },
+    {
+      "name": "ConcourseCol_0",
+      "center": [
+        -24.0,
+        1.36,
+        6.0
+      ],
+      "size": [
+        1.1,
+        2.72,
+        1.1
+      ],
+      "kind": "pillar",
+      "minimap": false
+    },
+    {
+      "name": "ConcourseCol_1",
+      "center": [
+        -24.0,
+        1.36,
+        -6.0
+      ],
+      "size": [
+        1.1,
+        2.72,
+        1.1
+      ],
+      "kind": "pillar",
+      "minimap": false
+    },
+    {
+      "name": "ConcourseCol_2",
+      "center": [
+        0.0,
+        1.36,
+        6.0
+      ],
+      "size": [
+        1.1,
+        2.72,
+        1.1
+      ],
+      "kind": "pillar",
+      "minimap": false
+    },
+    {
+      "name": "ConcourseCol_3",
+      "center": [
+        0.0,
+        1.36,
+        -6.0
+      ],
+      "size": [
+        1.1,
+        2.72,
+        1.1
+      ],
+      "kind": "pillar",
+      "minimap": false
+    },
+    {
+      "name": "ConcourseCol_4",
+      "center": [
+        24.0,
+        1.36,
+        6.0
+      ],
+      "size": [
+        1.1,
+        2.72,
+        1.1
+      ],
+      "kind": "pillar",
+      "minimap": false
+    },
+    {
+      "name": "ConcourseCol_5",
+      "center": [
+        24.0,
+        1.36,
+        -6.0
+      ],
+      "size": [
+        1.1,
+        2.72,
+        1.1
+      ],
+      "kind": "pillar",
+      "minimap": false
+    },
+    {
+      "name": "TrainNW",
+      "center": [
+        -26.0,
+        1.8,
+        -18.5
+      ],
+      "size": [
+        22.0,
+        3.5,
+        3.6
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "TrainNE",
+      "center": [
+        26.0,
+        1.8,
+        -18.5
+      ],
+      "size": [
+        22.0,
+        3.5,
+        3.6
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "TrainSW",
+      "center": [
+        -24.0,
+        1.8,
+        18.5
+      ],
+      "size": [
+        20.0,
+        3.5,
+        3.6
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "TrainSE",
+      "center": [
+        24.0,
+        1.8,
+        18.5
+      ],
+      "size": [
+        20.0,
+        3.5,
+        3.6
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "ConcourseCover_0",
+      "center": [
+        -14.0,
+        3.85,
+        -0.0
+      ],
+      "size": [
+        1.2,
+        1.3,
+        5.6
+      ],
+      "kind": "cover",
+      "minimap": false
+    },
+    {
+      "name": "ConcourseCover_1",
+      "center": [
+        14.0,
+        3.85,
+        -0.0
+      ],
+      "size": [
+        1.2,
+        1.3,
+        5.6
+      ],
+      "kind": "cover",
+      "minimap": false
+    },
+    {
+      "name": "ConcourseCover_2",
+      "center": [
+        -22.0,
+        3.85,
+        -5.8
+      ],
+      "size": [
+        4.4,
+        1.3,
+        0.8
+      ],
+      "kind": "cover",
+      "minimap": false
+    },
+    {
+      "name": "ConcourseCover_3",
+      "center": [
+        22.0,
+        3.85,
+        -5.8
+      ],
+      "size": [
+        4.4,
+        1.3,
+        0.8
+      ],
+      "kind": "cover",
+      "minimap": false
+    },
+    {
+      "name": "ConcourseCover_4",
+      "center": [
+        -22.0,
+        3.85,
+        5.8
+      ],
+      "size": [
+        4.4,
+        1.3,
+        0.8
+      ],
+      "kind": "cover",
+      "minimap": false
+    },
+    {
+      "name": "ConcourseCover_5",
+      "center": [
+        22.0,
+        3.85,
+        5.8
+      ],
+      "size": [
+        4.4,
+        1.3,
+        0.8
+      ],
+      "kind": "cover",
+      "minimap": false
+    },
+    {
+      "name": "SkyCargo_0",
+      "center": [
+        -44.0,
+        1.25,
+        -9.0
+      ],
+      "size": [
+        3.8,
+        2.5,
+        2.8
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "SkyCargo_1",
+      "center": [
+        -44.0,
+        1.25,
+        9.0
+      ],
+      "size": [
+        3.8,
+        2.5,
+        2.8
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "SkyCargo_2",
+      "center": [
+        44.0,
+        1.25,
+        -9.0
+      ],
+      "size": [
+        3.8,
+        2.5,
+        2.8
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "SkyCargo_3",
+      "center": [
+        44.0,
+        1.25,
+        9.0
+      ],
+      "size": [
+        3.8,
+        2.5,
+        2.8
+      ],
+      "kind": "cover",
+      "minimap": true
+    }
+  ],
+  "ramps": [
+    {
+      "name": "SkyRampE",
+      "center": [
+        34.5,
+        1.4021,
+        -0.0
+      ],
+      "size": [
+        9.552,
+        0.42,
+        6.2
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -19.573
+      ],
+      "top_pos": [
+        30.0,
+        3.2,
+        -0.0
+      ],
+      "bottom_pos": [
+        39.0,
+        0.0,
+        -0.0
+      ]
+    },
+    {
+      "name": "SkyRampW",
+      "center": [
+        -34.5,
+        1.4021,
+        -0.0
+      ],
+      "size": [
+        9.552,
+        0.42,
+        6.2
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        19.573
+      ],
+      "top_pos": [
+        -30.0,
+        3.2,
+        -0.0
+      ],
+      "bottom_pos": [
+        -39.0,
+        0.0,
+        -0.0
+      ]
+    },
+    {
+      "name": "SkyRampN",
+      "center": [
+        0.0,
+        1.4035,
+        -12.25
+      ],
+      "size": [
+        5.4,
+        0.42,
+        9.0824
+      ],
+      "rot_deg": [
+        -20.63,
+        0.0,
+        0.0
+      ],
+      "top_pos": [
+        0.0,
+        3.2,
+        -8.0
+      ],
+      "bottom_pos": [
+        0.0,
+        0.0,
+        -16.5
+      ]
+    },
+    {
+      "name": "SkyRampS",
+      "center": [
+        0.0,
+        1.4035,
+        12.25
+      ],
+      "size": [
+        5.4,
+        0.42,
+        9.0824
+      ],
+      "rot_deg": [
+        20.63,
+        0.0,
+        0.0
+      ],
+      "top_pos": [
+        0.0,
+        3.2,
+        8.0
+      ],
+      "bottom_pos": [
+        0.0,
+        0.0,
+        16.5
+      ]
+    }
+  ],
+  "spawn_gates": [
+    {
+      "id": "sky_w_n",
+      "pos": [
+        -52.4,
+        0.0,
+        -18.5
+      ],
+      "facing_yaw": 1.5708
+    },
+    {
+      "id": "sky_w_s",
+      "pos": [
+        -52.4,
+        0.0,
+        18.5
+      ],
+      "facing_yaw": 1.5708
+    },
+    {
+      "id": "sky_e_n",
+      "pos": [
+        52.4,
+        0.0,
+        -18.5
+      ],
+      "facing_yaw": -1.5708
+    },
+    {
+      "id": "sky_e_s",
+      "pos": [
+        52.4,
+        0.0,
+        18.5
+      ],
+      "facing_yaw": -1.5708
+    },
+    {
+      "id": "sky_n_w",
+      "pos": [
+        -14.0,
+        0.0,
+        -32.4
+      ],
+      "facing_yaw": 0.0
+    },
+    {
+      "id": "sky_n_e",
+      "pos": [
+        14.0,
+        0.0,
+        -32.4
+      ],
+      "facing_yaw": 0.0
+    },
+    {
+      "id": "sky_s_w",
+      "pos": [
+        -14.0,
+        0.0,
+        32.4
+      ],
+      "facing_yaw": 3.1416
+    },
+    {
+      "id": "sky_s_e",
+      "pos": [
+        14.0,
+        0.0,
+        32.4
+      ],
+      "facing_yaw": 3.1416
+    }
+  ],
+  "pickup_pads": [
+    {
+      "id": "ammo_sky_con_w",
+      "pos": [
+        -18.0,
+        3.2,
+        -0.0
+      ],
+      "type": "ammo"
+    },
+    {
+      "id": "ammo_sky_con_e",
+      "pos": [
+        18.0,
+        3.2,
+        -0.0
+      ],
+      "type": "ammo"
+    },
+    {
+      "id": "ammo_sky_w_apron",
+      "pos": [
+        -44.0,
+        0.0,
+        -0.0
+      ],
+      "type": "ammo"
+    },
+    {
+      "id": "ammo_sky_e_apron",
+      "pos": [
+        44.0,
+        0.0,
+        -0.0
+      ],
+      "type": "ammo"
+    },
+    {
+      "id": "med_sky_con_c",
+      "pos": [
+        0.0,
+        3.2,
+        -0.0
+      ],
+      "type": "medkit"
+    },
+    {
+      "id": "med_sky_n_gap",
+      "pos": [
+        0.0,
+        0.0,
+        -23.0
+      ],
+      "type": "medkit"
+    },
+    {
+      "id": "med_sky_s_gap",
+      "pos": [
+        0.0,
+        0.0,
+        24.5
+      ],
+      "type": "medkit"
+    },
+    {
+      "id": "med_sky_e_side",
+      "pos": [
+        38.0,
+        0.0,
+        10.5
+      ],
+      "type": "medkit"
+    }
+  ],
+  "jump_pads": [
+    {
+      "id": "sjpad_w",
+      "pos": [
+        -16.0,
+        0.0,
+        11.5
+      ],
+      "vel": [
+        0.0,
+        11.4,
+        -4.5
+      ]
+    },
+    {
+      "id": "sjpad_e",
+      "pos": [
+        16.0,
+        0.0,
+        11.5
+      ],
+      "vel": [
+        0.0,
+        11.4,
+        -4.5
+      ]
+    },
+    {
+      "id": "sjpad_n",
+      "pos": [
+        16.0,
+        0.0,
+        -11.5
+      ],
+      "vel": [
+        0.0,
+        11.4,
+        4.5
+      ]
+    }
+  ]
+}

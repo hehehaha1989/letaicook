@@ -39,16 +39,16 @@ func _build_layout() -> void:
 	root_vb.add_theme_constant_override("separation", 10)
 	add_child(root_vb)
 
-	# Category Filter Bar (24 weapons across 7 categories)
+	# Category Filter Bar (28 weapons across 7 categories)
 	var fhb := HBoxContainer.new()
 	fhb.add_theme_constant_override("separation", 6)
 	root_vb.add_child(fhb)
 	for fpair in [
-		["all", "ALL (24)"],
-		["sidearm", "副手 (9)"],
+		["all", "ALL (28)"],
+		["sidearm", "副手 (11)"],
 		["melee", "近战 MELEE (3)"],
 		["smg", "冲锋 (2)"],
-		["ar", "步枪 (3)"],
+		["ar", "步枪/机枪 (5)"],
 		["shotgun", "霰弹 (2)"],
 		["sniper", "狙击 (2)"],
 		["launcher", "重武 SPECIAL (3)"],
@@ -128,8 +128,8 @@ func _build_layout() -> void:
 	syn_hb.add_theme_constant_override("separation", 8)
 	syn_pc.add_child(syn_hb)
 	var syn_l := Label.new()
-	syn_l.text = "8职业适配："
-	syn_l.add_theme_font_size_override("font_size", 12)
+	syn_l.text = "10职业适配："
+	syn_l.add_theme_font_size_override("font_size", 11)
 	syn_l.add_theme_color_override("font_color", UIStyle.TEXT_DIM)
 	syn_hb.add_child(syn_l)
 	_synergy_row = HBoxContainer.new()
@@ -427,7 +427,7 @@ func _refresh_inspector() -> void:
 func _pick_neutral_ref_perk(raw_w: Dictionary) -> String:
 	var sig_p := String(raw_w.get("signature_perk", ""))
 	var pref_ps: Array = raw_w.get("preferred_perks", [])
-	for cand in ["medic", "breacher", "marksman", "demo", "pyro", "phantom", "berserker"]:
+	for cand in ["medic", "breacher", "marksman", "demo", "pyro", "phantom", "berserker", "engineer", "strider"]:
 		if cand != sig_p and not pref_ps.has(cand):
 			return cand
 	return "medic" if sig_p != "medic" else "breacher"

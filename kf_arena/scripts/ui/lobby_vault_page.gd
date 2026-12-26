@@ -109,7 +109,7 @@ func _build_layout() -> void:
 	var rh := HBoxContainer.new()
 	r_vb.add_child(rh)
 	var rhl := Label.new()
-	rhl.text = "CLASS TACTICAL RELICS // 8大职业独有机制圣物（零重复）"
+	rhl.text = "CLASS TACTICAL RELICS // 10大职业独有机制圣物（零重复）"
 	rhl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rhl.add_theme_font_size_override("font_size", 14)
 	rhl.add_theme_color_override("font_color", UIStyle.ACCENT_AMBER)
@@ -149,7 +149,7 @@ func refresh() -> void:
 			total_prestige += int(sm.get_perk_prestige(pid))
 		_career_card_lbl.text = (
 			"累计部署：%d 场  |  累计消灭：%d 台  |  最高波次：W%d  |  总转生：★%d\n"
-			+ "全局强化：%d / 80   |   职业圣物：%d / 40   |   局内按 [B] 或撤离自动 1000:1 兑核"
+			+ "全局强化：%d / 80   |   职业圣物：%d / 50   |   局内按 [B] 或撤离自动 1000:1 兑核"
 		) % [int(sm.total_runs), int(sm.total_kills), int(sm.best_wave), total_prestige, total_global, total_relics]
 
 	for c in _summary_pills.get_children():

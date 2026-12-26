@@ -48,8 +48,11 @@ func _draw() -> void:
 
 	if arena_builder == null:
 		return
-	var scale_x := (size.x - 20.0) / 56.0
-	var scale_z := (size.y - 20.0) / 56.0
+	var bnd: Dictionary = arena_builder.layout_data.get("bounds", {"min_x": -42.0, "max_x": 42.0, "min_z": -42.0, "max_z": 42.0})
+	var span_x := maxf(1.0, float(bnd.get("max_x", 42.0)) - float(bnd.get("min_x", -42.0)))
+	var span_z := maxf(1.0, float(bnd.get("max_z", 42.0)) - float(bnd.get("min_z", -42.0)))
+	var scale_x := (size.x - 20.0) / span_x
+	var scale_z := (size.y - 20.0) / span_z
 
 	# Draw static layout colliders
 	var boxes: Array = arena_builder.layout_data.get("box_colliders", [])
@@ -98,6 +101,25 @@ func _draw() -> void:
 		var pp := _world_to_map(pad["pos"] as Vector3)
 		var pcol := UIStyle.ACCENT_AMBER if String(pad["type"]) == "ammo" else UIStyle.ACCENT_MINT
 		draw_circle(pp, 2.8 + sin(_pulse) * 0.7, pcol)
+
+	# Jump Pads (violet kinetic rings)
+	for jp in arena_builder.jump_pad_nodes:
+		var jpos := _world_to_map(jp["pos"] as Vector3)
+		draw_arc(jpos, 3.8 + sin(_pulse * 1.4) * 0.8, 0.0, TAU, 12, Color(0.72, 0.36, 1.0, 0.85), 1.6)
+
+	# Friendly Deployable Sentry Turrets (amber triangles + faint fire-arc ring!)
+	if is_inside_tree():
+		for t in get_tree().get_nodes_in_group("turrets"):
+			if not is_instance_valid(t) or not (t is Node3D):
+				continue
+			var tp := _world_to_map((t as Node3D).global_position)
+			draw_arc(tp, 14.0, 0.0, TAU, 16, UIStyle.ACCENT_AMBER * Color(1, 1, 1, 0.22), 1.0)
+			var tpts := PackedVector2Array([
+				tp + Vector2(0, -5),
+				tp + Vector2(4.5, 4),
+				tp + Vector2(-4.5, 4),
+			])
+			draw_colored_polygon(tpts, UIStyle.ACCENT_AMBER)
 
 	# Trader Pod icon (cyan diamond)
 	var tpos := _world_to_map(arena_builder.trader_pos)

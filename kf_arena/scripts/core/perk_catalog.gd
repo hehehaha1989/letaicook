@@ -17,6 +17,8 @@ const PERK_ORDER: Array[String] = [
 	"marksman",
 	"berserker",
 	"freelancer",
+	"engineer",
+	"strider",
 ]
 
 static func xp_for_level(level: int) -> int:
@@ -339,6 +341,76 @@ static func get_all_perks() -> Dictionary:
 				],
 			},
 		},
+		"engineer": {
+			"id": "engineer", "name": "堡垒机工", "name_en": "Fortress Engineer",
+			"color": Color(1.0, 0.70, 0.14), "signature_weapon": "rivet_wrench_gun",
+			"tagline": "可部署自律机枪塔群与火力协同阵地（TF2 Engineer × Payday Sentry）",
+			"level_passive_desc": "每级：+1.5% 炮塔伤害，+1% 炮塔生命与备弹（最高 Lv.25）",
+			"core_features": [
+				"[Q] 部署自律机枪塔：最多同时架设 2 座双管机枪塔（360°索敌自动开火）",
+				"气动铆钉扳手枪：[右键] 远程修理/补弹/超频炮塔，或标记敌机令全塔集火 +35%",
+				"工事协同：身处炮塔 7m 范围内常驻 +15% 装填与 +10% 减伤",
+				"炮塔击杀同步计入你的现金、经验与 Overclock 充能",
+			],
+			"preferred_categories": ["sidearm", "ar", "shotgun"],
+			"talents": {
+				3: [
+					{"id": "eng_swarm_rack", "name": "三联微塔阵", "desc": "最大炮塔上限增至 3 座，[Q] 部署冷却缩短 30%"},
+					{"id": "eng_heavy_bastion", "name": "重装堡垒炮", "desc": "炮塔生命 +65%、单发伤害 +45%、备弹 +35% 并附带穿甲"},
+				],
+				7: [
+					{"id": "eng_ammo_fabricator", "name": "弹药再生仪", "desc": "靠近炮塔 7m 内获得 +20% 换弹/+15% 射速，每 5s 回复 5% 备弹"},
+					{"id": "eng_tesla_coil", "name": "电弧防御塔", "desc": "炮塔每 4 发自动释放链式闪电跳跃 2 名敌机并附加硬直"},
+				],
+				12: [
+					{"id": "eng_auto_repair", "name": "纳米自修甲", "desc": "炮塔自动每秒回复 +10 HP 与 +2 发备弹，并吸引周围敌机火力"},
+					{"id": "eng_rocket_pod", "name": "微型导弹巢", "desc": "炮塔每 6 发齐射一枚 3.8m 范围高爆微型火箭弹"},
+				],
+				18: [
+					{"id": "eng_shrapnel_destruct", "name": "过载自毁核", "desc": "炮塔损毁或被替换时触发 7.5m EMP 自爆（320 伤 + 2.5s 僵直）"},
+					{"id": "eng_kill_link", "name": "猎杀协同网", "desc": "玩家击杀为全塔补充 +15% 弹药；炮塔击杀赐予你 +5 护甲"},
+				],
+				25: [
+					{"id": "eng_overdrive_protocol", "name": "全塔超频协议", "desc": "Overclock / 极速狂飙期间所有炮塔无限弹药且射速翻倍 +40% 伤"},
+					{"id": "eng_aegis_dome", "name": "宙斯盾防线", "desc": "炮塔展开 6.5m 护盾力场：领域内减伤 -25% 并持续 +8 HP/s 自愈"},
+				],
+			},
+		},
+		"strider": {
+			"id": "strider", "name": "暴走万步王", "name_en": "Pedometer Strider",
+			"color": Color(1.0, 0.24, 0.68), "signature_weapon": "selfie_power_stick",
+			"tagline": "【打破世界观】日行万步微信霸榜！靠走路印钞回血与高速震地踩爆机核",
+			"level_passive_desc": "每级：+0.8% 移速，+1.5% 步威与动能增伤（最高 Lv.25）",
+			"core_features": [
+				"计步印钞机：每走满 100 步自动领 +$25 步数红包、+5 HP、+4 护甲与 +8% OC",
+				"速度即正义：基础移速 +18%，武器与步威伤害随当前瞬时移动速度线性飙升",
+				"[Q] 暴走打卡爆发：消耗至多 300 步，+45% 移速 5s 并按步数炸出 7m 健步震荡波",
+				"专属自拍杆：[右键] 朋友圈闪光灯爆破；搭配【广场舞低音炮】声波横扫全场",
+			],
+			"preferred_categories": ["sidearm", "smg", "ar", "melee"],
+			"talents": {
+				3: [
+					{"id": "str_carbon_shoes", "name": "碳板竞速跑鞋", "desc": "【移速流】基础移速 +22%、疾跑再 +18%、跳跃 +20%，且疾跑可开火"},
+					{"id": "str_heavy_anklets", "name": "负重沙袋暴走", "desc": "【步威流】每步行 4m 自动释放 5.5m 震地冲击波（65 伤+硬直，走路清怪！）"},
+				],
+				7: [
+					{"id": "str_aerodynamic", "name": "破风滑步", "desc": "【移速流】移速超过 9.5 m/s 时常驻 +28% 闪避与 +25% 射速/换弹"},
+					{"id": "str_step_bounty", "name": "万步红包翻倍", "desc": "【步威/资源】每 100 步奖励升至 +$60 / +10 HP / +8 护甲并自动补 20% 弹匣"},
+				],
+				12: [
+					{"id": "str_momentum_gun", "name": "多普勒动能弹", "desc": "【移速转威力】每 1 m/s 实时移速提供 +4.5% 全武器伤害与 +1.5 穿透"},
+					{"id": "str_earthquake_stride", "name": "广场舞震地步", "desc": "【步威流】震地步范围扩至 8.0m、基础伤升至 130 且无视 40% 重甲"},
+				],
+				18: [
+					{"id": "str_turbo_cardio", "name": "极限心率200", "desc": "【移速流】每次击杀 +8% 移速 5s（最多 5 层=+40%）并立得 +120 步"},
+					{"id": "str_sonic_ram", "name": "人肉战车撞击", "desc": "【步威流】高速掠过敌机 2.4m 内直接撞飞造成 90×速度倍率 动能伤害并回 +8 护甲"},
+				],
+				25: [
+					{"id": "str_flash_god", "name": "闪电侠·十万步", "desc": "【终极移速】超频/狂飙期间移速再 +60%、闪避 55%、计步效率翻 3 倍！"},
+					{"id": "str_ten_thousand_nova", "name": "微信榜一核爆", "desc": "【终极步威】每累计 500 步自动降下 12m 金色冠军奖杯冲击波（420 伤 +$150）"},
+				],
+			},
+		},
 	}
 
 static func get_perk(perk_id: String) -> Dictionary:
@@ -440,6 +512,44 @@ static func compute_perk_modifiers(
 		"hybrid_mastery_ratio": 0.0,
 		"sprint_shoot": false,
 		"ammo_save_on_hs": 0.0,
+		# Engineer turret modifiers
+		"turret_enabled": false,
+		"turret_max_count": 0,
+		"turret_deploy_cd": 10.0,
+		"turret_dmg_mult": 1.0,
+		"turret_hp_mult": 1.0,
+		"turret_ammo_mult": 1.0,
+		"turret_fire_rate_mult": 1.0,
+		"turret_armor_pierce": 0.0,
+		"turret_tesla": false,
+		"turret_rockets": false,
+		"turret_auto_repair": false,
+		"turret_shrapnel": false,
+		"turret_kill_link": false,
+		"turret_ammo_fab": false,
+		"turret_aegis_dome": false,
+		"turret_overdrive_proto": false,
+		# Strider kinetic locomotion modifiers
+		"strider_enabled": false,
+		"sprint_speed_bonus": 0.0,
+		"jump_vel_mult": 1.0,
+		"step_gain_mult": 1.0,
+		"step_cash_per_100": 25,
+		"step_hp_per_100": 5.0,
+		"step_armor_per_100": 4.0,
+		"step_mag_refill": 0.0,
+		"stride_stomp_enabled": false,
+		"stride_stomp_dist": 4.0,
+		"stride_stomp_radius": 5.5,
+		"stride_stomp_dmg": 65.0,
+		"stride_stomp_pierce": 0.15,
+		"stride_speed_dmg_per_ms": 0.02,
+		"stride_aero_dodge": 0.0,
+		"stride_aero_rate": 0.0,
+		"stride_cardio_kill_speed": 0.0,
+		"stride_sonic_ram": false,
+		"stride_flash_god": false,
+		"stride_nova_500": false,
 		"talents": selected_talents,
 	}
 
@@ -618,5 +728,78 @@ static func compute_perk_modifiers(
 				mods["dodge_base"] += 0.12; mods["explosive_fire_resist"] += 0.15
 			if has_talent(selected_talents, "fl_overdrive"):
 				mods["overdrive_duration"] = 12.0
+
+		"engineer":
+			mods["max_armor"] += 20.0
+			mods["turret_enabled"] = true
+			mods["turret_max_count"] = 2
+			mods["turret_deploy_cd"] = 9.0
+			mods["turret_dmg_mult"] = 1.0 + lv_steps * 0.015 + float(relic_lv) * 0.08
+			mods["turret_hp_mult"] = 1.0 + lv_steps * 0.01 + float(relic_lv) * 0.12
+			mods["turret_ammo_mult"] = 1.0 + lv_steps * 0.01 + float(relic_lv) * 0.12
+			mods["reload_speed_mult"] += 0.10
+			if has_talent(selected_talents, "eng_swarm_rack"):
+				mods["turret_max_count"] = 3
+				mods["turret_deploy_cd"] *= 0.70
+			if has_talent(selected_talents, "eng_heavy_bastion"):
+				mods["turret_hp_mult"] *= 1.65
+				mods["turret_dmg_mult"] *= 1.45
+				mods["turret_ammo_mult"] *= 1.35
+				mods["turret_armor_pierce"] = 0.35
+			if has_talent(selected_talents, "eng_ammo_fabricator"):
+				mods["turret_ammo_fab"] = true
+			if has_talent(selected_talents, "eng_tesla_coil"):
+				mods["turret_tesla"] = true
+			if has_talent(selected_talents, "eng_auto_repair"):
+				mods["turret_auto_repair"] = true
+			if has_talent(selected_talents, "eng_rocket_pod"):
+				mods["turret_rockets"] = true
+			if has_talent(selected_talents, "eng_shrapnel_destruct"):
+				mods["turret_shrapnel"] = true
+			if has_talent(selected_talents, "eng_kill_link"):
+				mods["turret_kill_link"] = true
+			if has_talent(selected_talents, "eng_overdrive_protocol"):
+				mods["turret_overdrive_proto"] = true
+			if has_talent(selected_talents, "eng_aegis_dome"):
+				mods["turret_aegis_dome"] = true
+
+		"strider":
+			mods["strider_enabled"] = true
+			mods["move_speed_mult"] += 0.18 + lv_steps * 0.008 + float(relic_lv) * 0.035
+			mods["step_gain_mult"] = 1.0 + float(relic_lv) * 0.15
+			mods["stride_stomp_dmg"] = 65.0 * (1.0 + lv_steps * 0.015 + float(relic_lv) * 0.15)
+			mods["stride_speed_dmg_per_ms"] = 0.02 + lv_steps * 0.001
+			mods["oc_player_speed_factor"] = 0.95
+			if has_talent(selected_talents, "str_carbon_shoes"):
+				mods["move_speed_mult"] += 0.22
+				mods["sprint_speed_bonus"] = 0.18
+				mods["jump_vel_mult"] = 1.20
+				mods["sprint_shoot"] = true
+			if has_talent(selected_talents, "str_heavy_anklets"):
+				mods["stride_stomp_enabled"] = true
+			if has_talent(selected_talents, "str_aerodynamic"):
+				mods["stride_aero_dodge"] = 0.28
+				mods["stride_aero_rate"] = 0.25
+			if has_talent(selected_talents, "str_step_bounty"):
+				mods["step_cash_per_100"] = 60
+				mods["step_hp_per_100"] = 10.0
+				mods["step_armor_per_100"] = 8.0
+				mods["step_mag_refill"] = 0.20
+			if has_talent(selected_talents, "str_momentum_gun"):
+				mods["stride_speed_dmg_per_ms"] = 0.045 + lv_steps * 0.0015
+				mods["penetration_bonus"] += 1.5
+			if has_talent(selected_talents, "str_earthquake_stride"):
+				mods["stride_stomp_enabled"] = true
+				mods["stride_stomp_radius"] = 8.0
+				mods["stride_stomp_dmg"] *= 2.0
+				mods["stride_stomp_pierce"] = 0.40
+			if has_talent(selected_talents, "str_turbo_cardio"):
+				mods["stride_cardio_kill_speed"] = 0.08
+			if has_talent(selected_talents, "str_sonic_ram"):
+				mods["stride_sonic_ram"] = true
+			if has_talent(selected_talents, "str_flash_god"):
+				mods["stride_flash_god"] = true
+			if has_talent(selected_talents, "str_ten_thousand_nova"):
+				mods["stride_nova_500"] = true
 
 	return mods

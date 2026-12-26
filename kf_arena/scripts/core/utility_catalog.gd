@@ -54,5 +54,6 @@ static func default_grenade_for_perk(perk_id: String) -> String:
 		"medic": return "med_gas_grenade"
 		"pyro": return "thermite_grenade"
 		"marksman": return "cryo_grenade"
-		"phantom", "berserker": return "emp_flash_grenade"
+		"phantom", "berserker", "engineer": return "emp_flash_grenade"
+		"strider": return "cryo_grenade"
 		_: return "frag_grenade"

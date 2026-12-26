@@ -14,6 +14,9 @@ var _turntable: WeaponTurntable3D = null
 var _squad_box: VBoxContainer = null
 var _weapon_banner_lbl: Label = null
 var _weapon_sub_lbl: Label = null
+var _map_list_box: VBoxContainer = null
+var _map_desc_lbl: Label = null
+var _deploy_btn: Button = null
 var _diff_btns: Dictionary = {}
 var _mode_btns: Dictionary = {}
 var _preload_lbl: Label = null
@@ -115,45 +118,45 @@ func _build_ui() -> void:
 	_weapon_sub_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_CYAN)
 	tag_vb.add_child(_weapon_sub_lbl)
 
-	# === RIGHT COLUMN: Mission Briefing & Deploy CTA ===
+	# === RIGHT COLUMN: 3-Map Selector, Mission Briefing & Deploy CTA ===
 	var right_vb := VBoxContainer.new()
-	right_vb.custom_minimum_size = Vector2(380, 0)
-	right_vb.add_theme_constant_override("separation", 10)
+	right_vb.custom_minimum_size = Vector2(410, 0)
+	right_vb.add_theme_constant_override("separation", 8)
 	hb.add_child(right_vb)
 
-	# Arena Briefing Card
+	# Interactive 3-Map Tactical Blueprint Selector Card
 	var map_pc := PanelContainer.new()
-	map_pc.add_theme_stylebox_override("panel", UIStyle.make_accent_card(UIStyle.ACCENT_AMBER, UIStyle.BG_CARD, 4, 14, 12))
+	map_pc.add_theme_stylebox_override("panel", UIStyle.make_accent_card(UIStyle.ACCENT_AMBER, UIStyle.BG_CARD, 4, 12, 10))
 	right_vb.add_child(map_pc)
 	var map_vb := VBoxContainer.new()
 	map_vb.add_theme_constant_override("separation", 6)
 	map_pc.add_child(map_vb)
 
+	var map_h_row := HBoxContainer.new()
+	map_vb.add_child(map_h_row)
 	var map_h := Label.new()
-	map_h.text = "OPERATION: THERMAL FOUNDRY"
-	map_h.add_theme_font_size_override("font_size", 17)
+	map_h.text = "ARENA SELECT // 作战地图选择 (3 张大型战场)"
+	map_h.add_theme_font_size_override("font_size", 14)
 	map_h.add_theme_color_override("font_color", UIStyle.ACCENT_AMBER)
-	map_vb.add_child(map_h)
+	map_h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_h_row.add_child(map_h)
 
-	var map_meta := HBoxContainer.new()
-	map_meta.add_theme_constant_override("separation", 6)
-	map_vb.add_child(map_meta)
-	map_meta.add_child(UIStyle.make_pill("56×56m 双层中庭", UIStyle.ACCENT_CYAN, 11))
-	map_meta.add_child(UIStyle.make_pill("6 破拆闸门", UIStyle.ACCENT_CRIMSON, 11))
-	map_meta.add_child(UIStyle.make_pill("东侧高架天桥", UIStyle.ACCENT_GOLD, 11))
+	_map_list_box = VBoxContainer.new()
+	_map_list_box.add_theme_constant_override("separation", 5)
+	map_vb.add_child(_map_list_box)
 
-	var th_lbl := Label.new()
-	th_lbl.text = "侦测敌方机核类型："
-	th_lbl.add_theme_font_size_override("font_size", 12)
-	th_lbl.add_theme_color_override("font_color", UIStyle.TEXT_DIM)
-	map_vb.add_child(th_lbl)
+	_map_desc_lbl = Label.new()
+	_map_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_map_desc_lbl.add_theme_font_size_override("font_size", 11)
+	_map_desc_lbl.add_theme_color_override("font_color", UIStyle.TEXT_DIM)
+	map_vb.add_child(_map_desc_lbl)
 
 	var th_row := HBoxContainer.new()
 	th_row.add_theme_constant_override("separation", 6)
 	map_vb.add_child(th_row)
 	for eid in ["drone_swarmer", "riot_walker", "plasma_spitter", "cloak_stalker", "furnace_charger", "colossus_boss"]:
 		var ecfg := EnemyCatalog.get_enemy(eid)
-		var ic := UIStyle.make_icon_rect(UIStyle.load_icon("res://assets/ui/enemies/enemy_icon_%s.svg" % eid), Vector2(46, 46))
+		var ic := UIStyle.make_icon_rect(UIStyle.load_icon("res://assets/ui/enemies/enemy_icon_%s.svg" % eid), Vector2(38, 38))
 		ic.tooltip_text = "%s (HP %.0f · $%d)" % [String(ecfg["name"]), float(ecfg["hp"]), int(ecfg["cash"])]
 		th_row.add_child(ic)
 
@@ -213,12 +216,19 @@ func _build_ui() -> void:
 	right_vb.add_child(_preload_lbl)
 
 	# Big Tactile Deploy CTA
-	var deploy_btn := Button.new()
-	deploy_btn.text = "▶  READY · DEPLOY TO FOUNDRY"
-	deploy_btn.custom_minimum_size = Vector2(0, 62)
-	UIStyle.style_cta_button(deploy_btn, UIStyle.ACCENT_AMBER, 19)
-	deploy_btn.pressed.connect(func(): deploy_requested.emit())
-	right_vb.add_child(deploy_btn)
+	_deploy_btn = Button.new()
+	_deploy_btn.text = "▶  READY · DEPLOY TO ARENA"
+	_deploy_btn.custom_minimum_size = Vector2(0, 58)
+	UIStyle.style_cta_button(_deploy_btn, UIStyle.ACCENT_AMBER, 18)
+	_deploy_btn.pressed.connect(func(): deploy_requested.emit())
+	right_vb.add_child(_deploy_btn)
+
+func _select_map(mid: String) -> void:
+	var sm := _sm()
+	if sm != null:
+		sm.selected_map = mid
+		sm.write_save()
+	refresh()
 
 func _select_diff(did: String) -> void:
 	var sm := _sm()
@@ -239,7 +249,7 @@ func _process(_delta: float) -> void:
 	if cache != null and _preload_lbl != null:
 		var prog: float = float(cache.get_preload_progress())
 		if prog >= 0.99:
-			_preload_lbl.text = "● 3D 场地与 24 武器缓存就绪 · 秒进战斗"
+			_preload_lbl.text = "● 3 大战场与 28 武器缓存就绪 · 秒进战斗"
 			_preload_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_MINT)
 		else:
 			_preload_lbl.text = "◌ 后台预热 3D 资产中... %d%%" % int(round(prog * 100.0))
@@ -341,7 +351,7 @@ func refresh() -> void:
 		shb.add_child(sl)
 		shb.add_child(UIStyle.make_pill("STANDBY", Color(0.45, 0.52, 0.62), 10))
 
-	# Quick 8-Perk Crest Switcher (4x2 grid in Ready Room!)
+	# Quick 10-Perk Crest Switcher (5x2 grid in Ready Room!)
 	var q_pc := PanelContainer.new()
 	q_pc.add_theme_stylebox_override("panel", UIStyle.make_panel(UIStyle.BG_PANEL, UIStyle.BORDER_SUBTLE, 1, 6, 10, 8))
 	_squad_box.add_child(q_pc)
@@ -349,12 +359,12 @@ func refresh() -> void:
 	q_vb.add_theme_constant_override("separation", 6)
 	q_pc.add_child(q_vb)
 	var ql := Label.new()
-	ql.text = "QUICK PERK SELECT // 快速切换 8 大出战职业"
+	ql.text = "QUICK PERK SELECT // 快速切换 10 大出战职业"
 	ql.add_theme_font_size_override("font_size", 11)
 	ql.add_theme_color_override("font_color", UIStyle.TEXT_DIM)
 	q_vb.add_child(ql)
 	var q_grid := GridContainer.new()
-	q_grid.columns = 4
+	q_grid.columns = 5
 	q_grid.add_theme_constant_override("h_separation", 6)
 	q_grid.add_theme_constant_override("v_separation", 6)
 	q_vb.add_child(q_grid)
@@ -377,6 +387,59 @@ func refresh() -> void:
 			refresh()
 		)
 		q_grid.add_child(qb)
+
+	# Rebuild 3-Map Tactical Blueprint Selector
+	var sel_map: String = String(sm.selected_map) if (sm != null and sm.get("selected_map") != null) else "foundry_atrium"
+	if _map_list_box != null:
+		for c in _map_list_box.get_children():
+			c.queue_free()
+		for map_id in MapCatalog.MAP_ORDER:
+			var mcfg := MapCatalog.get_map(map_id)
+			var mcol: Color = mcfg["accent"]
+			var is_m := (map_id == sel_map)
+			var mpc := PanelContainer.new()
+			mpc.add_theme_stylebox_override("panel", UIStyle.make_accent_card(
+				mcol if is_m else Color(0.24, 0.30, 0.40),
+				UIStyle.BG_CARD_HI if is_m else Color(0.055, 0.08, 0.12, 0.90),
+				4 if is_m else 2, 8, 5
+			))
+			_map_list_box.add_child(mpc)
+			var mbtn := Button.new()
+			mbtn.flat = true
+			mbtn.custom_minimum_size = Vector2(0, 56)
+			var mcap: String = map_id
+			mbtn.pressed.connect(func(): _select_map(mcap))
+			mpc.add_child(mbtn)
+
+			var mhb := HBoxContainer.new()
+			mhb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			mhb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			mhb.add_theme_constant_override("separation", 8)
+			mbtn.add_child(mhb)
+			mhb.add_child(UIStyle.make_icon_rect(UIStyle.load_icon(String(mcfg["blueprint_svg"])), Vector2(88, 48)))
+
+			var miv := VBoxContainer.new()
+			miv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			miv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			miv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			mhb.add_child(miv)
+			var mn := Label.new()
+			mn.text = ("%s " % ("★" if is_m else "◇")) + String(mcfg["name"])
+			mn.add_theme_font_size_override("font_size", 13)
+			mn.add_theme_color_override("font_color", mcol if is_m else Color.WHITE)
+			miv.add_child(mn)
+			var ms := Label.new()
+			ms.text = "%s · %s" % [String(mcfg["size_label"]), String((mcfg["tags"] as Array)[1])]
+			ms.add_theme_font_size_override("font_size", 10)
+			ms.add_theme_color_override("font_color", UIStyle.TEXT_DIM)
+			miv.add_child(ms)
+
+		var active_m := MapCatalog.get_map(sel_map)
+		if _map_desc_lbl != null:
+			_map_desc_lbl.text = String(active_m["desc"])
+		if _deploy_btn != null:
+			_deploy_btn.text = "▶  DEPLOY · %s" % String(active_m["name"])
+			UIStyle.style_cta_button(_deploy_btn, active_m["accent"], 18)
 
 	# Style Difficulty & Mode toggles
 	for did in _diff_btns.keys():

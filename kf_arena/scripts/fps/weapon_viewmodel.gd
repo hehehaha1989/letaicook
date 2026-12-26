@@ -154,6 +154,14 @@ func equip_model(weapon_id: String) -> void:
 			# Iconic upright first-person blade guard stance (KF2 / Ghostrunner style!)
 			_gun_node.position = Vector3(-0.02, -0.04, -0.08)
 			_gun_node.rotation_degrees = Vector3(54.0, -18.0, 14.0)
+		elif weapon_id == "selfie_power_stick":
+			# Comedic forward-tilted selfie stick showing glowing neon pink ring light & green step screen!
+			_gun_node.position = Vector3(0.02, -0.06, -0.10)
+			_gun_node.rotation_degrees = Vector3(32.0, -10.0, 6.0)
+		elif weapon_id == "boombox_woofer":
+			_gun_node.position = Vector3(0.06, -0.03, -0.08)
+			_gun_node.rotation_degrees = Vector3(6.0, -14.0, -3.0)
+			_gun_node.scale = Vector3.ONE * 0.85
 		add_child(_gun_node)
 	else:
 		_gun_node = Node3D.new()

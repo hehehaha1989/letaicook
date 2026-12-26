@@ -15,6 +15,7 @@ signal interact_requested
 signal trader_quick_requested
 signal pause_requested
 signal overclock_trigger_requested
+signal stride_oc_requested(amount: float)
 
 const BASE_MOVE_SPEED: float = 7.4
 const SPRINT_MULT: float = 1.42
@@ -68,6 +69,27 @@ var _grenade_cd: float = 0.0
 var time_since_damage: float = 99.0
 var is_breathing_regen: bool = false
 
+# Engineer Deployable Turret states
+var active_turrets: Array = []
+var near_turret_aura: bool = false
+var _turret_fab_timer: float = 5.0
+var _turret_link_cd: float = 0.0
+
+# Strider (暴走万步王) Kinetic Locomotion states
+var stride_steps: int = 0
+var total_steps_walked: int = 0
+var current_move_speed: float = 0.0
+var stride_surge_timer: float = 0.0
+var cardio_stacks: int = 0
+var cardio_timer: float = 0.0
+var _step_dist_accum: float = 0.0
+var _step_milestone_100: int = 0
+var _step_milestone_500: int = 0
+var _stomp_dist_accum: float = 0.0
+var _stride_burst_cd: float = 0.0
+var _last_flat_pos: Vector2 = Vector2.ZERO
+var _ram_icd_map: Dictionary = {}
+
 # Stats
 var shots_fired: int = 0
 var shots_hit: int = 0
@@ -104,11 +126,26 @@ func setup_player(p_economy: EconomyManager, p_sfx: SfxSynth, p_effects_root: No
 	max_hp = float(perk_mods["max_hp"])
 	hp = max_hp
 	reveal_enemies = bool(perk_mods["reveal_stealth_and_hp"])
-	_syringe_max_cd = 16.0 * float(perk_mods["syringe_cd_mult"])
+	_syringe_max_cd = float(perk_mods.get("turret_deploy_cd", 9.0)) if bool(perk_mods.get("turret_enabled", false)) else (10.0 if bool(perk_mods.get("strider_enabled", false)) else (16.0 * float(perk_mods["syringe_cd_mult"])))
 	is_dead = false
 	overdrive_timer = 0.0
 	is_blocking = false
 	_parry_fury_timer = 0.0
+	active_turrets.clear()
+	near_turret_aura = false
+	stride_steps = 150 if bool(perk_mods.get("strider_enabled", false)) else 0
+	total_steps_walked = 0
+	current_move_speed = 0.0
+	stride_surge_timer = 0.0
+	cardio_stacks = 0
+	cardio_timer = 0.0
+	_step_dist_accum = 0.0
+	_step_milestone_100 = 0
+	_step_milestone_500 = 0
+	_stomp_dist_accum = 0.0
+	_stride_burst_cd = 0.0
+	_ram_icd_map.clear()
+	_last_flat_pos = Vector2(position.x, position.z)
 	reset_wave_flags()
 	switch_to_weapon(economy.get_first_owned_weapon())
 
@@ -148,7 +185,29 @@ func get_current_dodge_chance() -> float:
 		d += 0.08
 	if overclock_active and PerkCatalog.has_talent(perk_mods.get("talents", []), "ph_ghost"):
 		d = maxf(d, 0.65)
-	return clampf(d, 0.0, 0.75)
+	if bool(perk_mods.get("strider_enabled", false)):
+		if current_move_speed >= 9.5:
+			d += float(perk_mods.get("stride_aero_dodge", 0.0))
+		if bool(perk_mods.get("stride_flash_god", false)) and (overclock_active or overdrive_timer > 0.0):
+			d = maxf(d, 0.55)
+	return clampf(d, 0.0, 0.78)
+
+func get_stride_speed_dmg_bonus() -> float:
+	if not bool(perk_mods.get("strider_enabled", false)):
+		return 0.0
+	return current_move_speed * float(perk_mods.get("stride_speed_dmg_per_ms", 0.02))
+
+func get_active_turret_count() -> int:
+	_prune_turrets()
+	return active_turrets.size()
+
+func get_max_turret_count() -> int:
+	return int(perk_mods.get("turret_max_count", 0))
+
+func launch_by_pad(launch_vel: Vector3) -> void:
+	velocity = launch_vel
+	play_sfx("dodge", -3.0)
+	hud_event.emit("⚡ 动能弹射启动!", Color(0.72, 0.36, 1.0))
 
 func get_syringe_cd() -> float:
 	return maxf(0.0, _syringe_cd)
@@ -265,13 +324,17 @@ func _physics_process(delta: float) -> void:
 
 	var spd := BASE_MOVE_SPEED * float(perk_mods.get("move_speed_mult", 1.0))
 	if overdrive_timer > 0.0:
-		spd *= 1.25
+		spd *= (1.60 if bool(perk_mods.get("stride_flash_god", false)) else 1.25)
+	if stride_surge_timer > 0.0:
+		spd *= 1.45
+	if cardio_stacks > 0:
+		spd *= (1.0 + float(cardio_stacks) * float(perk_mods.get("stride_cardio_kill_speed", 0.0)))
 	if inspire_timer > 0.0:
 		spd *= (1.0 + float(perk_mods.get("inspire_speed_bonus", 0.0)))
 	if rack_stacks > 0 and String(perk_mods.get("perk_id", "")) == "phantom":
 		spd *= (1.0 + rack_stacks * 0.05)
 	if is_sprinting:
-		spd *= SPRINT_MULT
+		spd *= (SPRINT_MULT + float(perk_mods.get("sprint_speed_bonus", 0.0)))
 	elif is_crouching:
 		spd *= CROUCH_MULT
 
@@ -280,7 +343,7 @@ func _physics_process(delta: float) -> void:
 
 	if is_on_floor():
 		if Input.is_action_just_pressed("jump"):
-			velocity.y = JUMP_VEL
+			velocity.y = JUMP_VEL * float(perk_mods.get("jump_vel_mult", 1.0))
 	else:
 		velocity.y -= 18.0 * dt
 
@@ -288,12 +351,21 @@ func _physics_process(delta: float) -> void:
 	velocity.z = move_dir.z * spd
 	move_and_slide()
 
-	# Marksman Stationary Focus
+	# Strider Kinetic Locomotion Tracker (steps, cash/HP/armor minting, stomp shockwaves, sonic ram!)
 	var flat_speed := Vector2(velocity.x, velocity.z).length()
+	current_move_speed = flat_speed
+	if bool(perk_mods.get("strider_enabled", false)):
+		var cur_flat := Vector2(position.x, position.z)
+		var moved_dist := cur_flat.distance_to(_last_flat_pos)
+		_last_flat_pos = cur_flat
+		if moved_dist > 0.001 and moved_dist < 8.0:
+			_process_stride_distance(moved_dist, dt)
+		_tick_sonic_ram(dt)
+	# Marksman Stationary Focus
 	var can_move_focus := PerkCatalog.has_talent(perk_mods.get("talents", []), "mk_mobility")
 	_focus_active = (float(perk_mods.get("focus_dmg_bonus", 0.0)) > 0.0) and (is_crouching or flat_speed < (3.8 if can_move_focus else 1.4))
 
-	# ADS, Alt-Fire & Melee Parry Guard
+	# ADS, Alt-Fire, Melee Parry, Engineer Turret-Link & Strider Flash-Burst
 	var eff := get_current_eff_stats()
 	var alt_mode := String(eff["alt_fire"])
 	if alt_mode == "heal_dart":
@@ -301,6 +373,16 @@ func _physics_process(delta: float) -> void:
 		is_blocking = false
 		if Input.is_action_just_pressed("alt_fire"):
 			fire_heal_dart()
+	elif alt_mode == "turret_link":
+		is_ads = false
+		is_blocking = false
+		if Input.is_action_just_pressed("alt_fire"):
+			fire_turret_link()
+	elif alt_mode == "stride_burst":
+		is_ads = false
+		is_blocking = false
+		if Input.is_action_just_pressed("alt_fire"):
+			fire_stride_burst()
 	elif alt_mode == "melee_parry":
 		is_ads = false
 		var was_blocking := is_blocking
@@ -342,6 +424,13 @@ func _tick_timers_and_passives(dt: float, real_dt: float = -1.0) -> void:
 	if _syringe_cd > 0.0: _syringe_cd -= dt
 	if _melee_cd > 0.0: _melee_cd -= dt
 	if _grenade_cd > 0.0: _grenade_cd -= dt
+	if _turret_link_cd > 0.0: _turret_link_cd -= dt
+	if _stride_burst_cd > 0.0: _stride_burst_cd -= dt
+	if stride_surge_timer > 0.0: stride_surge_timer = maxf(0.0, stride_surge_timer - rdt)
+	if cardio_timer > 0.0:
+		cardio_timer -= rdt
+		if cardio_timer <= 0.0:
+			cardio_stacks = 0
 	if _anarchist_cd_timer > 0.0: _anarchist_cd_timer -= dt
 	if _dodge_buff_timer > 0.0: _dodge_buff_timer -= dt
 	if _parry_fury_timer > 0.0: _parry_fury_timer -= dt
@@ -352,12 +441,38 @@ func _tick_timers_and_passives(dt: float, real_dt: float = -1.0) -> void:
 		if rack_timer <= 0.0:
 			rack_stacks = 0
 
-	# Overclock Heroic Fast Reload + Overdrive +35% Reload Surge
+	# Overclock Heroic Fast Reload + Overdrive +35% Reload Surge + Engineer Turret Aura + Strider Aero
 	if _reload_timer > 0.0:
-		var reload_step := (rdt * 2.4) if overclock_active else (dt * (1.35 if overdrive_timer > 0.0 else 1.0))
+		var extra_rel := 1.0
+		if overdrive_timer > 0.0: extra_rel *= 1.35
+		if near_turret_aura: extra_rel *= (1.35 if bool(perk_mods.get("turret_ammo_fab", false)) else 1.15)
+		if current_move_speed >= 9.5 and float(perk_mods.get("stride_aero_rate", 0.0)) > 0.0:
+			extra_rel *= (1.0 + float(perk_mods.get("stride_aero_rate", 0.0)))
+		var reload_step := (rdt * 2.4) if overclock_active else (dt * extra_rel)
 		_reload_timer -= reload_step
 		if _reload_timer <= 0.0:
 			_finish_reload()
+
+	# Engineer Proximity Turret Fortification Aura (7m radius)
+	_prune_turrets()
+	near_turret_aura = false
+	if not active_turrets.is_empty():
+		for t in active_turrets:
+			if is_instance_valid(t) and (t as Node3D).global_position.distance_to(global_position) <= 7.0:
+				near_turret_aura = true
+				break
+	if near_turret_aura:
+		if bool(perk_mods.get("turret_aegis_dome", false)) and hp < max_hp:
+			hp = minf(max_hp, hp + 8.0 * rdt)
+		if bool(perk_mods.get("turret_ammo_fab", false)) and economy != null:
+			_turret_fab_timer -= rdt
+			if _turret_fab_timer <= 0.0:
+				_turret_fab_timer = 5.0
+				for wid in economy.owned_weapons.keys():
+					var we: Dictionary = economy.owned_weapons[wid]
+					var weff := economy.get_effective_stats(wid)
+					if String(weff.get("fire_mode", "")) != "melee_slash":
+						we["reserve"] = mini(int(weff["max_reserve"]), int(we["reserve"]) + maxi(1, int(ceil(float(weff["max_reserve"]) * 0.05))))
 
 	# Universal Breathing Regeneration (Medic strong, Freelancer lite talent, others steady)
 	time_since_damage += rdt
@@ -453,6 +568,10 @@ func fire_current_weapon() -> bool:
 		rate *= 1.25
 	if _parry_fury_timer > 0.0 and String(eff["category"]) == "melee":
 		rate *= 1.30
+	if near_turret_aura and bool(perk_mods.get("turret_ammo_fab", false)):
+		rate *= 1.15
+	if current_move_speed >= 9.5 and float(perk_mods.get("stride_aero_rate", 0.0)) > 0.0:
+		rate *= (1.0 + float(perk_mods.get("stride_aero_rate", 0.0)))
 	if overclock_active and String(perk_mods.get("perk_id", "")) == "phantom" and PerkCatalog.has_talent(perk_mods.get("talents", []), "ph_whirlwind"):
 		rate *= 1.40
 	_fire_cd = 1.0 / maxf(0.25, rate)
@@ -487,6 +606,8 @@ func fire_current_weapon() -> bool:
 		dmg_mult += 0.25
 	if overclock_active and String(eff["category"]) == "melee" and PerkCatalog.has_talent(perk_mods.get("talents", []), "bz_spartan"):
 		dmg_mult += 0.50
+	if bool(perk_mods.get("strider_enabled", false)):
+		dmg_mult += get_stride_speed_dmg_bonus()
 
 	var base_dmg := float(eff["damage"]) * dmg_mult
 	var origin := camera.global_position if (camera != null and camera.is_inside_tree()) else (position + Vector3(0.0, 1.5, 0.0))
@@ -496,6 +617,10 @@ func fire_current_weapon() -> bool:
 		_fire_melee_weapon(origin, fwd, base_dmg, eff)
 	elif fmode == "tesla_arc":
 		_fire_tesla_arc(origin, fwd, base_dmg, eff)
+	elif fmode == "sonic_wave":
+		_fire_sonic_wave(origin, fwd, base_dmg, eff)
+	elif fmode == "kinetic_flash":
+		_fire_kinetic_flash(origin, fwd, base_dmg, eff)
 	elif fmode == "flame":
 		_fire_flame_cone(origin, fwd, base_dmg, eff)
 	elif fmode in ["projectile_explosive", "projectile_cryo"]:
@@ -808,8 +933,30 @@ func _on_weapon_hit_perks(eff: Dictionary, enemy: Node) -> void:
 		if enemy.has_method("apply_stagger"):
 			enemy.apply_stagger(0.8)
 
-func on_enemy_killed(was_headshot: bool, was_melee: bool = false) -> void:
+func on_enemy_killed(was_headshot: bool, was_melee: bool = false, was_turret_kill: bool = false) -> void:
 	var eff := get_current_eff_stats()
+	# Engineer Turret Kill-Link & Smart LMG Synergy
+	if was_turret_kill:
+		if bool(perk_mods.get("turret_kill_link", false)) and economy != null:
+			economy.armor = minf(economy.max_armor, economy.armor + 5.0)
+			stride_oc_requested.emit(12.0)
+	else:
+		if bool(perk_mods.get("turret_kill_link", false)):
+			for t in active_turrets:
+				if is_instance_valid(t):
+					t.refill_ammo_ratio(0.15)
+		if current_weapon_id == "smart_pulse_lmg":
+			for t in active_turrets:
+				if is_instance_valid(t):
+					t.refill_ammo_ratio(0.06)
+					t.overdrive_timer = maxf(t.overdrive_timer, 2.0)
+
+	# Strider Turbo Cardio kill stack (+8% speed x5 + 120 Steps!)
+	if float(perk_mods.get("stride_cardio_kill_speed", 0.0)) > 0.0:
+		cardio_stacks = mini(5, cardio_stacks + 1)
+		cardio_timer = 5.0
+		add_stride_steps(120)
+
 	# Medic Symbiotic kill heal
 	if float(perk_mods.get("symbiotic_kill_heal", 0.0)) > 0.0:
 		apply_heal(float(perk_mods["symbiotic_kill_heal"]), false)
@@ -862,6 +1009,15 @@ func fire_heal_dart() -> bool:
 func use_class_syringe() -> bool:
 	if _syringe_cd > 0.0 or is_dead:
 		return false
+
+	# Engineer [Q]: Deploy Autonomous Sentry Turret (or Repair/Overclock targeted turret!)
+	if bool(perk_mods.get("turret_enabled", false)):
+		return deploy_or_maintain_turret()
+
+	# Strider [Q]: Step-Check-In Aerobic Burst (consumes up to 300 Steps for speed + earthquake!)
+	if bool(perk_mods.get("strider_enabled", false)):
+		return trigger_stride_checkin()
+
 	_syringe_cd = _syringe_max_cd
 	play_sfx("heal", -2.0)
 
@@ -990,6 +1146,8 @@ func take_damage(raw_amount: float, dmg_type: String = "melee") -> Dictionary:
 		return {"applied": 0.0, "dodged": true, "stoic_buffered": 0.0}
 
 	var dmg := raw_amount * (1.0 - float(perk_mods.get("flat_damage_resist", 0.0)))
+	if near_turret_aura:
+		dmg *= (0.75 if bool(perk_mods.get("turret_aegis_dome", false)) else 0.90)
 	if dmg_type in ["explosive", "fire"]:
 		dmg *= (1.0 - float(perk_mods.get("explosive_fire_resist", 0.0)))
 
@@ -1073,3 +1231,293 @@ func grant_medkit_pickup() -> void:
 func play_sfx(sfx_name: String, vol_db: float = -4.0) -> void:
 	if sfx != null:
 		sfx.play(sfx_name, vol_db)
+
+# ==============================================================================
+# V5 ENGINEER DEPLOYABLE SENTRY TURRET & RIVET-WRENCH LINK SYSTEM
+# ==============================================================================
+func _prune_turrets() -> void:
+	for i in range(active_turrets.size() - 1, -1, -1):
+		if not is_instance_valid(active_turrets[i]):
+			active_turrets.remove_at(i)
+
+func deploy_or_maintain_turret() -> bool:
+	_prune_turrets()
+	var fwd := (-camera.global_transform.basis.z) if (camera != null and camera.is_inside_tree()) else Vector3(0.0, 0.0, -1.0)
+	var flat_fwd := Vector3(fwd.x, 0.0, fwd.z)
+	flat_fwd = flat_fwd.normalized() if flat_fwd.length_squared() > 0.01 else Vector3(0.0, 0.0, -1.0)
+
+	# If standing close & looking at an existing turret, perform full [Q] Rapid Maintenance + Overclock!
+	for t in active_turrets:
+		if is_instance_valid(t):
+			var to_t: Vector3 = (t as Node3D).global_position - global_position
+			if to_t.length() <= 4.5 and flat_fwd.dot(Vector3(to_t.x, 0.0, to_t.z).normalized()) > 0.65:
+				t.repair_and_overclock(120.0, 0.60, 6.0)
+				_syringe_cd = _syringe_max_cd * 0.45
+				play_sfx("cash", -3.0)
+				hud_event.emit("🔧 炮塔维护满载 + 6s 超频!", Color(1.0, 0.78, 0.24))
+				return true
+
+	if world_effects_root == null:
+		return false
+
+	# Replace oldest turret if at max cap
+	var max_t := maxi(1, int(perk_mods.get("turret_max_count", 2)))
+	while active_turrets.size() >= max_t:
+		var oldest = active_turrets.pop_front()
+		if is_instance_valid(oldest):
+			oldest.destroy_turret(true)
+
+	var spawn_pos := global_position + flat_fwd * 2.5
+	spawn_pos.y = global_position.y
+	if is_inside_tree() and get_world_3d() != null:
+		var space := get_world_3d().direct_space_state
+		var wall_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3(0.0, 1.0, 0.0), spawn_pos + Vector3(0.0, 1.0, 0.0), 1))
+		if not wall_hit.is_empty():
+			spawn_pos = (wall_hit["position"] as Vector3) - flat_fwd * 0.65
+		var down_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(spawn_pos + Vector3(0.0, 1.6, 0.0), spawn_pos + Vector3(0.0, -6.0, 0.0), 1))
+		if not down_hit.is_empty():
+			spawn_pos.y = (down_hit["position"] as Vector3).y
+
+	var turret := DeployableTurret.new()
+	world_effects_root.add_child(turret)
+	turret.global_position = spawn_pos
+	turret.setup(self, perk_mods, world_effects_root, sfx)
+	turret.turret_destroyed.connect(func(dt): active_turrets.erase(dt))
+	active_turrets.append(turret)
+	_syringe_cd = _syringe_max_cd
+	play_sfx("cash", -2.0)
+	WeaponViewmodel.spawn_impact_spark(world_effects_root, spawn_pos + Vector3(0.0, 0.8, 0.0), Color(1.0, 0.76, 0.20))
+	hud_event.emit("🗼 已部署自律机枪塔 (%d/%d)" % [active_turrets.size(), max_t], Color(1.0, 0.76, 0.20))
+	return true
+
+func fire_turret_link() -> bool:
+	if _turret_link_cd > 0.0:
+		return false
+	_turret_link_cd = 1.4
+	_prune_turrets()
+	var origin := camera.global_position if (camera != null and camera.is_inside_tree()) else (position + Vector3(0.0, 1.5, 0.0))
+	var fwd := (-camera.global_transform.basis.z.normalized()) if (camera != null and camera.is_inside_tree()) else Vector3(0.0, 0.0, -1.0)
+	var muzzle := viewmodel.get_muzzle_world_pos() if viewmodel != null else origin
+	var is_eng := (String(perk_mods.get("perk_id", "")) == "engineer")
+
+	# Check friendly turret in aim cone (up to 20m)
+	var best_t: DeployableTurret = null
+	var best_dot := 0.86
+	for t in active_turrets:
+		if is_instance_valid(t):
+			var tp: Vector3 = (t as Node3D).global_position + Vector3(0.0, 0.8, 0.0)
+			var to_t := tp - origin
+			if to_t.length() <= 20.0:
+				var d := fwd.dot(to_t.normalized())
+				if d > best_dot:
+					best_dot = d
+					best_t = t
+	if best_t != null:
+		var mult := 1.0 if is_eng else 0.40
+		best_t.repair_and_overclock(48.0 * mult, 0.35 * mult, 4.5 if is_eng else 1.5)
+		WeaponViewmodel.spawn_tracer(world_effects_root, muzzle, best_t.global_position + Vector3(0.0, 0.85, 0.0), Color(0.24, 0.94, 1.0), 0.14)
+		play_sfx("heal", -4.0)
+		hud_event.emit("🔧 远程维修 + 炮塔超频!", Color(0.24, 0.94, 1.0))
+		return true
+
+	# Otherwise mark an enemy as Priority Target (+35% Turret Focus-Fire!)
+	if is_inside_tree():
+		var best_e: Node = null
+		var best_edot := 0.90
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if is_instance_valid(e):
+				var ep: Vector3 = (e as Node3D).global_position + Vector3(0.0, 1.1, 0.0)
+				var to_e := ep - origin
+				if to_e.length() <= 45.0:
+					var d := fwd.dot(to_e.normalized())
+					if d > best_edot:
+						best_edot = d
+						best_e = e
+		if best_e != null and best_e.has_method("apply_turret_mark"):
+			best_e.apply_turret_mark(6.0)
+			WeaponViewmodel.spawn_tracer(world_effects_root, muzzle, (best_e as Node3D).global_position + Vector3(0.0, 1.1, 0.0), Color(1.0, 0.78, 0.22), 0.14)
+			play_sfx("headshot", -5.0)
+			hud_event.emit("🎯 已标记优先集火目标 (炮塔 +35%%伤)!", Color(1.0, 0.78, 0.22))
+			return true
+	return false
+
+# ==============================================================================
+# V5 STRIDER (暴走万步王) KINETIC LOCOMOTION, STEP MINTING & ANACHRONISTIC WEAPONS
+# ==============================================================================
+func add_stride_steps(amount: int) -> void:
+	if amount <= 0:
+		return
+	stride_steps += amount
+	total_steps_walked += amount
+	# 100-Step Cash/HP/Armor/OC Minting Loop
+	var target_m100 := total_steps_walked / 100
+	while _step_milestone_100 < target_m100:
+		_step_milestone_100 += 1
+		var c_gain := int(perk_mods.get("step_cash_per_100", 25))
+		var h_gain := float(perk_mods.get("step_hp_per_100", 5.0))
+		var a_gain := float(perk_mods.get("step_armor_per_100", 4.0))
+		if economy != null:
+			economy.cash += c_gain
+			economy.total_cash_earned += c_gain
+			economy.armor = minf(economy.max_armor, economy.armor + a_gain)
+			var refill_r := float(perk_mods.get("step_mag_refill", 0.0))
+			if refill_r > 0.0 and economy.owned_weapons.has(current_weapon_id):
+				var entry: Dictionary = economy.owned_weapons[current_weapon_id]
+				var eff := get_current_eff_stats()
+				entry["mag"] = mini(int(eff["mag_size"]), int(entry["mag"]) + maxi(1, int(ceil(float(eff["mag_size"]) * refill_r))))
+			economy.economy_changed.emit()
+		apply_heal(h_gain, false)
+		stride_oc_requested.emit(8.0)
+		hud_event.emit("👟 步数红包 +$%d · +%dHP · 累计 %d 步" % [c_gain, int(h_gain), total_steps_walked], Color(1.0, 0.30, 0.72))
+
+	# Lv.25 Ultimate: Every 500 Steps -> Leaderboard #1 Golden Trophy Nova!
+	if bool(perk_mods.get("stride_nova_500", false)):
+		var target_m500 := total_steps_walked / 500
+		while _step_milestone_500 < target_m500:
+			_step_milestone_500 += 1
+			_emit_stride_shockwave(12.0, 420.0, 0.55, Color(1.0, 0.86, 0.22), "🏆 微信步数榜一核爆! +$150")
+			if economy != null:
+				economy.cash += 150
+				economy.armor = economy.max_armor
+				economy.economy_changed.emit()
+
+func _process_stride_distance(moved_dist: float, _dt: float) -> void:
+	var step_rate := 1.65 * float(perk_mods.get("step_gain_mult", 1.0))
+	if is_sprinting or stride_surge_timer > 0.0:
+		step_rate *= 1.55
+	if bool(perk_mods.get("stride_flash_god", false)) and (overclock_active or overdrive_timer > 0.0):
+		step_rate *= 3.0
+	_step_dist_accum += moved_dist * step_rate
+	if _step_dist_accum >= 1.0:
+		var whole := int(floor(_step_dist_accum))
+		_step_dist_accum -= float(whole)
+		add_stride_steps(whole)
+
+	# Passive Footstep Shockwaves (Walk enemies to death!)
+	if bool(perk_mods.get("stride_stomp_enabled", false)):
+		_stomp_dist_accum += moved_dist
+		var stomp_dist := float(perk_mods.get("stride_stomp_dist", 4.0))
+		if _stomp_dist_accum >= stomp_dist:
+			_stomp_dist_accum -= stomp_dist
+			var spd_scale := 1.0 + get_stride_speed_dmg_bonus()
+			var dmg := float(perk_mods.get("stride_stomp_dmg", 65.0)) * spd_scale
+			var rad := float(perk_mods.get("stride_stomp_radius", 5.5))
+			var prc := float(perk_mods.get("stride_stomp_pierce", 0.15))
+			_emit_stride_shockwave(rad, dmg, prc, Color(1.0, 0.28, 0.72), "")
+
+func _tick_sonic_ram(dt: float) -> void:
+	if not bool(perk_mods.get("stride_sonic_ram", false)) or not is_inside_tree():
+		return
+	for key in _ram_icd_map.keys():
+		_ram_icd_map[key] = float(_ram_icd_map[key]) - dt
+		if float(_ram_icd_map[key]) <= 0.0:
+			_ram_icd_map.erase(key)
+	if current_move_speed < 8.8:
+		return
+	var speed_ratio := current_move_speed / BASE_MOVE_SPEED
+	var ram_dmg := 90.0 * speed_ratio
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(e):
+			continue
+		var iid := e.get_instance_id()
+		if _ram_icd_map.has(iid):
+			continue
+		if (e as Node3D).global_position.distance_to(global_position) <= 2.45:
+			_ram_icd_map[iid] = 0.45
+			var dealt: float = e.take_damage(ram_dmg, false, 0.35, self)
+			damage_dealt += dealt
+			if e.has_method("apply_stagger"):
+				e.apply_stagger(1.3)
+			if economy != null:
+				economy.armor = minf(economy.max_armor, economy.armor + 8.0)
+			damage_number_spawned.emit((e as Node3D).global_position + Vector3(0.0, 1.3, 0.0), dealt, false, "RAM")
+			play_sfx("hit", -3.0)
+			hud_event.emit("💨 暴走战车撞击 %d!" % int(round(dealt)), Color(1.0, 0.32, 0.74))
+
+func _emit_stride_shockwave(radius: float, dmg: float, pierce: float, col: Color, banner_txt: String) -> int:
+	var hits := 0
+	if is_inside_tree():
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if not is_instance_valid(e):
+				continue
+			if (e as Node3D).global_position.distance_to(global_position) <= radius:
+				var dealt: float = e.take_damage(dmg, false, pierce, self)
+				damage_dealt += dealt
+				hits += 1
+				if e.has_method("apply_stagger"):
+					e.apply_stagger(0.95)
+				damage_number_spawned.emit((e as Node3D).global_position + Vector3(0.0, 1.35, 0.0), dealt, false, "STOMP")
+	if world_effects_root != null:
+		Projectile._spawn_blast_vfx(world_effects_root, global_position + Vector3(0.0, 0.35, 0.0), radius * 0.85, col)
+	if banner_txt != "":
+		hud_event.emit(banner_txt, col)
+	return hits
+
+func trigger_stride_checkin() -> bool:
+	_syringe_cd = _syringe_max_cd
+	var spend := mini(300, stride_steps)
+	stride_steps = maxi(0, stride_steps - spend)
+	stride_surge_timer = 5.0
+	apply_heal(35.0, false)
+	if economy != null:
+		economy.armor = minf(economy.max_armor, economy.armor + 25.0)
+	var eq_dmg := (95.0 + float(spend) * 0.75) * (1.0 + get_stride_speed_dmg_bonus())
+	_emit_stride_shockwave(7.5, eq_dmg, 0.35, Color(1.0, 0.28, 0.72), "👟 暴走打卡爆发! -%d步 · +45%%移速5s" % spend)
+	play_sfx("overclock", -3.0)
+	return true
+
+func fire_stride_burst() -> bool:
+	if _stride_burst_cd > 0.0:
+		return false
+	var eff := get_current_eff_stats()
+	_stride_burst_cd = float(eff.get("heal_cooldown", 3.0))
+	var is_strider := bool(perk_mods.get("strider_enabled", false))
+	var spend := mini(80, stride_steps) if is_strider else 0
+	if is_strider:
+		stride_steps = maxi(0, stride_steps - spend)
+		stride_surge_timer = maxf(stride_surge_timer, 2.5)
+	var dmg := (70.0 + float(spend) * 1.15) * (1.0 + get_stride_speed_dmg_bonus()) * (1.0 if is_strider else 0.45)
+	_emit_stride_shockwave(5.8, dmg, 0.25, Color(1.0, 0.36, 0.84), "📸 朋友圈打卡闪光波! (%d伤)" % int(round(dmg)))
+	play_sfx("shotgun", -4.0)
+	return true
+
+func _fire_kinetic_flash(origin: Vector3, fwd: Vector3, dmg: float, eff: Dictionary) -> void:
+	_fire_hitscan(origin, fwd, dmg, eff)
+	var muzzle := viewmodel.get_muzzle_world_pos() if viewmodel != null else origin
+	if world_effects_root != null:
+		WeaponViewmodel.spawn_tracer(world_effects_root, muzzle, origin + fwd * minf(26.0, float(eff["range"])), Color(1.0, 0.30, 0.76), 0.08)
+
+func _fire_sonic_wave(origin: Vector3, fwd: Vector3, dmg: float, eff: Dictionary) -> void:
+	if not is_inside_tree():
+		return
+	var max_range := float(eff["range"])
+	var wave_rad := float(eff.get("blast_radius", 4.2))
+	var pierce := _get_total_armor_pierce(eff)
+	var muzzle := viewmodel.get_muzzle_world_pos() if viewmodel != null else origin
+	var end_pos := origin + fwd * minf(28.0, max_range)
+	if world_effects_root != null:
+		WeaponViewmodel.spawn_tracer(world_effects_root, muzzle, end_pos, Color(1.0, 0.28, 0.76), 0.14)
+		WeaponViewmodel.spawn_tracer(world_effects_root, muzzle + Vector3(0.0, 0.12, 0.0), end_pos + Vector3(0.0, 0.12, 0.0), Color(0.28, 0.94, 1.0), 0.14)
+	var hits := 0
+	var max_hits := maxi(3, int(floor(float(eff["penetration"]))))
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if hits >= max_hits or not is_instance_valid(e):
+			continue
+		var ep: Vector3 = (e as Node3D).global_position + Vector3(0.0, 1.0, 0.0)
+		var rel := ep - origin
+		var along := rel.dot(fwd)
+		if along < 0.0 or along > max_range:
+			continue
+		var perp := (rel - fwd * along).length()
+		if perp <= wave_rad:
+			hits += 1
+			var dealt: float = e.take_damage(dmg, false, pierce, self)
+			damage_dealt += dealt
+			if e.has_method("apply_stagger"):
+				e.apply_stagger(0.75)
+			damage_number_spawned.emit(ep + Vector3(0.0, 0.3, 0.0), dealt, false, "BASS")
+			_on_weapon_hit_perks(eff, e)
+	if hits > 0:
+		shots_hit += 1
+		hitmarker_triggered.emit(false, false)
+		play_sfx("launcher", -6.0)

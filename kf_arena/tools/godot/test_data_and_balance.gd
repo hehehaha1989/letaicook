@@ -11,10 +11,14 @@ func _assert(cond: bool, msg: String) -> void:
 		push_error("ASSERT_FAIL: " + msg)
 
 func _initialize() -> void:
-	print("=== TEST: data_and_balance (V4) ===")
-	# 1. Verify 8 Perks & 24 Weapons & Lv.25 / P5 config
-	_assert(PerkCatalog.PERK_ORDER.size() == 8, "Expected 8 perks")
-	_assert(WeaponCatalog.WEAPON_ORDER.size() == 24, "Expected 24 weapons")
+	print("=== TEST: data_and_balance (V5) ===")
+	# 1. Verify 3 Maps, 10 Perks, 28 Weapons & Lv.25 / P5 config
+	_assert(MapCatalog.MAP_ORDER.size() == 3, "Expected 3 arenas in MapCatalog")
+	for mid in MapCatalog.MAP_ORDER:
+		var mc := MapCatalog.get_map(mid)
+		_assert(FileAccess.file_exists(String(mc["layout_json"])), "Missing layout JSON for map " + mid)
+	_assert(PerkCatalog.PERK_ORDER.size() == 10, "Expected 10 perks")
+	_assert(WeaponCatalog.WEAPON_ORDER.size() == 28, "Expected 28 weapons")
 	_assert(PerkCatalog.MAX_PERK_LEVEL == 25, "Expected MAX_PERK_LEVEL == 25")
 	_assert(PerkCatalog.MAX_PRESTIGE == 5, "Expected MAX_PRESTIGE == 5")
 	_assert(PerkCatalog.xp_for_level(25) > 25000, "Expected deep XP gap for Lv.25 (got %d)" % PerkCatalog.xp_for_level(25))
@@ -48,6 +52,29 @@ func _initialize() -> void:
 	var kat_off := WeaponCatalog.resolve_effective_weapon_stats("katana_blade", "medic", 1, [])
 	_assert(float(kat_off["damage"]) < float(kat_fl["damage"]) and float(kat_fl["damage"]) < float(kat_on["damage"]),
 		"Freelancer katana dmg must sit strictly between off-perk & berserker")
+
+	var riv_on := WeaponCatalog.resolve_effective_weapon_stats("rivet_wrench_gun", "engineer", 1, [])
+	var riv_fl := WeaponCatalog.resolve_effective_weapon_stats("rivet_wrench_gun", "freelancer", 1, [])
+	var riv_off := WeaponCatalog.resolve_effective_weapon_stats("rivet_wrench_gun", "medic", 1, [])
+	_assert(float(riv_off["damage"]) < float(riv_fl["damage"]) and float(riv_fl["damage"]) < float(riv_on["damage"]),
+		"Freelancer rivet_wrench_gun must sit between off-perk & engineer")
+
+	var sel_on := WeaponCatalog.resolve_effective_weapon_stats("selfie_power_stick", "strider", 1, [])
+	var sel_fl := WeaponCatalog.resolve_effective_weapon_stats("selfie_power_stick", "freelancer", 1, [])
+	var sel_off := WeaponCatalog.resolve_effective_weapon_stats("selfie_power_stick", "medic", 1, [])
+	_assert(float(sel_off["damage"]) < float(sel_fl["damage"]) and float(sel_fl["damage"]) < float(sel_on["damage"]),
+		"Freelancer selfie_power_stick must sit between off-perk & strider")
+
+	# 2b. Engineer & Strider dual-build modifiers
+	var eng_swarm := PerkCatalog.compute_perk_modifiers("engineer", 12, ["eng_swarm_rack", "eng_tesla_coil"])
+	var eng_fort := PerkCatalog.compute_perk_modifiers("engineer", 12, ["eng_heavy_bastion", "eng_rocket_pod"])
+	_assert(int(eng_swarm["turret_max_count"]) == 3 and bool(eng_swarm["turret_tesla"]), "Engineer swarm build should allow 3 tesla turrets")
+	_assert(float(eng_fort["turret_hp_mult"]) > float(eng_swarm["turret_hp_mult"]) * 1.5 and bool(eng_fort["turret_rockets"]), "Engineer fortress build should heavily boost HP & rockets")
+
+	var str_spd := PerkCatalog.compute_perk_modifiers("strider", 12, ["str_carbon_shoes", "str_momentum_gun"])
+	var str_pow := PerkCatalog.compute_perk_modifiers("strider", 12, ["str_heavy_anklets", "str_earthquake_stride", "str_step_bounty"])
+	_assert(float(str_spd["move_speed_mult"]) > float(str_pow["move_speed_mult"]) + 0.18 and bool(str_spd["sprint_shoot"]), "Strider speed build must significantly outpace power build")
+	_assert(bool(str_pow["stride_stomp_enabled"]) and int(str_pow["step_cash_per_100"]) == 60 and float(str_pow["stride_stomp_radius"]) >= 8.0, "Strider stomp build must enable 8m earthquake & $60 step bounty")
 
 	var fl_on := WeaponCatalog.resolve_effective_weapon_stats("hand_flamer", "pyro", 1, [])
 	var fl_off := WeaponCatalog.resolve_effective_weapon_stats("hand_flamer", "phantom", 1, [])
@@ -100,13 +127,18 @@ func _initialize() -> void:
 	_assert(save_node.vault_cores == cores_before + 15, "Prestige must award +15 Vault Cores jackpot")
 	_assert(save_node.upgrade_global_meta("meta_hp"), "Should upgrade global meta_hp")
 	_assert(save_node.upgrade_class_relic("berserker"), "Should upgrade unique Berserker class relic")
+	_assert(save_node.upgrade_class_relic("engineer"), "Should upgrade Engineer Quantum Blueprint relic")
+	_assert(save_node.upgrade_class_relic("strider"), "Should upgrade Strider Neon Fitness Band relic")
+	save_node.selected_map = "skybridge_transit"
 	save_node.write_save()
 
 	var save_reload = load("res://scripts/core/save_manager.gd").new()
 	save_reload.save_path = "user://kf_arena_test_temp.json"
 	save_reload._init_defaults()
 	save_reload.load_save()
+	_assert(save_reload.selected_map == "skybridge_transit", "Selected map should persist across reload")
 	_assert(save_reload.get_perk_prestige("berserker") == 1, "Prestige rank should persist")
+	_assert(save_reload.get_class_relic_level("engineer") == 1 and save_reload.get_class_relic_level("strider") == 1, "New class relics should persist")
 	_assert(save_reload.get_class_relic_level("berserker") == 1, "Class relic level should persist")
 	_assert(int(save_reload.global_meta_levels["meta_hp"]) == 1, "Global meta should persist")
 	if FileAccess.file_exists("user://kf_arena_test_temp.json"):

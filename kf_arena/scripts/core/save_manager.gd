@@ -8,6 +8,7 @@ signal save_updated
 var save_path: String = "user://kf_arena_save.json"
 
 var selected_perk: String = "medic"
+var selected_map: String = "foundry_atrium"
 var selected_difficulty: String = "standard"
 var selected_mode: String = "standard_5w"
 
@@ -62,6 +63,9 @@ func load_save() -> void:
 	selected_perk = String(d.get("selected_perk", "medic"))
 	if not PerkCatalog.PERK_ORDER.has(selected_perk):
 		selected_perk = "medic"
+	selected_map = String(d.get("selected_map", "foundry_atrium"))
+	if not MapCatalog.MAP_ORDER.has(selected_map):
+		selected_map = "foundry_atrium"
 	selected_difficulty = String(d.get("selected_difficulty", "standard"))
 	selected_mode = String(d.get("selected_mode", "standard_5w"))
 	mouse_sensitivity = clampf(float(d.get("mouse_sensitivity", 1.0)), 0.3, 3.0)
@@ -93,8 +97,9 @@ func load_save() -> void:
 
 func write_save() -> void:
 	var payload := {
-		"version": 2,
+		"version": 3,
 		"selected_perk": selected_perk,
+		"selected_map": selected_map,
 		"selected_difficulty": selected_difficulty,
 		"selected_mode": selected_mode,
 		"mouse_sensitivity": mouse_sensitivity,
@@ -119,6 +124,7 @@ func write_save() -> void:
 func reset_save_for_test() -> void:
 	_init_defaults()
 	selected_perk = "medic"
+	selected_map = "foundry_atrium"
 	selected_difficulty = "standard"
 	selected_mode = "standard_5w"
 	vault_cores = 4

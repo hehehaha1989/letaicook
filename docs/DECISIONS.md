@@ -154,6 +154,25 @@
   5. **存档升级 `SAVE_VERSION = 5`**：向下兼容 v2/v3/v4 旧存档无损迁移。
 - **影响**：新增 `SynergyCatalog`、`CalendarCatalog`、`LevelUpOverlay` 与 `test_phase6_systems.gd`；全面升级 `JobData`、`JobCatalog`、`MasteryData`、`MasteryCatalog`、`SkillCatalog`、`ItemCatalog`、`UnitData`、`UnitState`、`CombatResolver`、`GameStateData`（v5）、`BattleController`、`BattleHUD`、`ClassHall`、`CharacterPage`、`ArmoryShop`、`HubController`、`DungeonController` 及 `tools/generate_galgame_art.py`。
 
+---
+
+## ADR-011：隔离原型 `kf_arena/` V5 多地图大尺度扩建 + 自律炮塔「堡垒机工」 + 反世界观计步「暴走万步王」
+
+- **日期**：2026-12-26
+- **状态**：已采纳
+- **背景**：用户希望在隔离 3D FPS 工程 `kf_arena/` 中大幅扩展地图规模并新增多张可选地图，同时加入一个放置机枪塔的防御/阵地职业，以及一个打破科幻世界观、靠走路积攒资源并可通过 Build 走向“极限移速流”或“走路威力流”的娱乐向职业。
+- **决策**：
+  1. **数据驱动多战场架构（`MapCatalog`）与 3 张大尺度 3D 地图**：
+     - 彻底解耦硬编码场地尺寸/照明/刷怪扇区/斜坡寻路，统一由 `MapCatalog` + 每张地图专属 `arena_layout_<map_id>.json` 驱动。
+     - 扩建 `foundry_atrium`（56×56m → **84×84m**，2.25× 面积，东西双高台+北侧跨桥+4 斜坡+2 弹射垫），并新增 `cryo_vault`（**92×92m** 零度冷库枢纽，四角高台+4 弹射垫+冰蓝光照）与 `skybridge_transit`（**108×68m** 黄昏高空磁轨站，4 节停靠磁轨列车掩体+中央高架大厅+3 弹射垫）。全 3 图统一支持 8 破拆闸门、8 物资点、动态小地图缩放与跨图斜坡寻路。
+  2. **第 9 职业「堡垒机工 (`engineer`)」与 3D 自律炮塔实体（`DeployableTurret`）**：
+     - Blender 导出双部件可旋转 3D 炮塔（`turret_sentry_base.glb` + `turret_sentry_head.glb`），`[Q]` 地面射线部署/近距维护超频；专属副手 `rivet_wrench_gun` 右键发射远程维修超频束或优先集火标记（全塔 +35% 伤）；配套 60 发主武 `smart_pulse_lmg` 及 5 层双分支天赋（三联微塔阵 vs 重装堡垒炮、弹药再生仪 vs 电弧防御塔、纳米自修嘲讽甲 vs 微型导弹巢、EMP 自毁核 vs 猎杀协同网、全塔超频协议 vs 宙斯盾力场）。
+  3. **第 10 职业「暴走万步王 (`strider`)」与动能位移资源引擎**：
+     - 刻意反科幻基调的微信步数霸榜战神：实时累积步行/疾跑步数，每 100 步自动印钞（+$25/+$60）+ 回血 + 回甲 + 充能 OC；移速线性转化为全武器伤害。
+     - 专属副手 `selfie_power_stick`（钛合金霓虹粉补光自拍杆，右键消耗 80 步引爆 360° 朋友圈闪光波）与复古主武 `boombox_woofer`（广场舞低音炮，穿透声波震晕机核）；5 层天赋严格分叉为**左线·极限移速流**（碳板竞速跑鞋/破风滑步/多普勒动能弹/极限心率200/闪电侠十万步）与**右线·步威毁天流**（负重沙袋震地步/万步红包翻倍/广场舞震地步/人肉战车撞击/每 500 步微信榜一金色核爆）。
+  4. **存档升级至 `version = 3`**：持久化 `selected_map`、10 职业等级/转生与 10 项独有职业圣物（零重复）。
+- **影响**：新增 `map_catalog.gd`、`deployable_turret.gd`、3 张大型地图 GLB/JSON 与战术蓝图 SVG、4 把新武器 3D/SVG 资产；升级 `arena_builder.gd`、`wave_director.gd`、`enemy_unit.gd`、`player_controller.gd`、`arena_controller.gd`、`weapon_viewmodel.gd`、`perk_catalog.gd`、`weapon_catalog.gd`、`meta_catalog.gd`、`save_manager.gd`、`asset_cache.gd`、`minimap_control.gd`、`fps_hud.gd`、`lobby_deploy_page.gd`、`lobby_armory_page.gd`、`lobby_vault_page.gd` 及全部 3 组测试套件。
+
 
 
 

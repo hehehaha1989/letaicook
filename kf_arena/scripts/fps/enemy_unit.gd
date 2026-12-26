@@ -24,6 +24,7 @@ var is_stealth: bool = false
 var threat_color: Color = Color(1.0, 0.3, 0.2)
 
 var target_player: Node3D = null
+var arena_builder: ArenaBuilder = null
 var _attack_timer: float = 0.0
 var _burn_dps: float = 0.0
 var _burn_timer: float = 0.0
@@ -34,6 +35,7 @@ var _cryo_slow: float = 0.0
 var _cryo_timer: float = 0.0
 var _acid_timer: float = 0.0
 var _stagger_timer: float = 0.0
+var _marked_timer: float = 0.0
 var _last_killer: Node = null
 var _dead: bool = false
 
@@ -188,6 +190,12 @@ func apply_acid(duration: float) -> void:
 func apply_stagger(duration: float) -> void:
 	_stagger_timer = maxf(_stagger_timer, duration)
 
+func apply_turret_mark(duration: float = 5.5) -> void:
+	_marked_timer = maxf(_marked_timer, duration)
+
+func is_turret_marked() -> bool:
+	return _marked_timer > 0.0
+
 func take_damage(raw_damage: float, was_headshot: bool = false, armor_pierce: float = 0.0, killer: Node = null) -> float:
 	if _dead:
 		return 0.0
@@ -243,6 +251,8 @@ func _physics_process(delta: float) -> void:
 		_acid_timer -= delta
 	if _stagger_timer > 0.0:
 		_stagger_timer -= delta
+	if _marked_timer > 0.0:
+		_marked_timer -= delta
 	if _attack_timer > 0.0:
 		_attack_timer -= delta
 	if _hit_flash_t > 0.0:
@@ -277,14 +287,26 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
-	var to_player: Vector3 = target_player.global_position - global_position
-	var flat_dist: float = Vector2(to_player.x, to_player.z).length()
-	var height_diff: float = target_player.global_position.y - global_position.y
+	# Check if a nearby decoy/blocking Sentry Turret should pull aggro
+	var pursue_target: Node3D = target_player
+	var p_dist := global_position.distance_to(target_player.global_position)
+	if is_inside_tree():
+		for t in get_tree().get_nodes_in_group("turrets"):
+			if is_instance_valid(t) and t is Node3D:
+				var td := global_position.distance_to((t as Node3D).global_position)
+				var aggro_rad := 14.0 if bool(t.get("draws_aggro")) else 4.2
+				if td < aggro_rad and td < p_dist * 0.9:
+					pursue_target = t as Node3D
+					p_dist = td
 
-	# Ramp-aware steering when player is elevated on the East Catwalk
-	var steer_target := target_player.global_position
-	if height_diff > 1.8 and global_position.x < 12.2:
-		steer_target = Vector3(16.5, 0.0, -20.0 if global_position.z < 0.0 else 20.0)
+	var to_target: Vector3 = pursue_target.global_position - global_position
+	var flat_dist: float = Vector2(to_target.x, to_target.z).length()
+	var height_diff: float = pursue_target.global_position.y - global_position.y
+
+	# Generic multi-map ramp-aware steering when target is elevated on any 2F deck
+	var steer_target := pursue_target.global_position
+	if height_diff > 1.8 and arena_builder != null:
+		steer_target = arena_builder.get_nearest_ramp_approach(global_position, pursue_target.global_position)
 
 	var desired_dir := steer_target - global_position
 	desired_dir.y = 0.0
@@ -314,8 +336,8 @@ func _physics_process(delta: float) -> void:
 			_attack_timer = attack_cd
 			if is_ranged:
 				_fire_ranged_bolt()
-			elif absf(height_diff) < 2.6 and target_player.has_method("take_damage"):
-				target_player.take_damage(attack_damage, "melee")
+			elif absf(height_diff) < 2.6 and pursue_target.has_method("take_damage"):
+				pursue_target.take_damage(attack_damage, "melee")
 
 	move_and_slide()
 

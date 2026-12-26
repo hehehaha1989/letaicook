@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg_str" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#320c28"/>
+      <stop offset="100%" stop-color="#0a0f18"/>
+    </linearGradient>
+  </defs>
+  <polygon points="64,6 116,32 116,92 64,122 12,92 12,32" fill="url(#bg_str)" stroke="#ff38aa" stroke-width="4.5"/>
+  <polygon points="64,15 107,37 107,87 64,112 21,87 21,37" fill="none" stroke="#ff38aa" stroke-opacity="0.38" stroke-width="2"/>
+  <path d="M22,36 L44,24 M106,36 L84,24 M22,88 L44,100 M106,88 L84,100" stroke="#ff38aa" stroke-width="3" stroke-linecap="round"/>
+  
+  <path d="M24,42 L48,42 M18,56 L42,56 M24,70 L46,70" stroke="#48ff6a" stroke-width="4" stroke-linecap="round"/>
+  <path d="M40,76 C44,56 54,44 64,46 C72,48 76,58 92,62 C102,65 104,76 98,82 L40,82 Z" fill="#ff38aa" stroke="#ffffff" stroke-width="3"/>
+  <rect x="38" y="80" width="64" height="9" rx="4" fill="#48ff6a"/>
+  <path d="M62,56 L76,56 M66,64 L80,64" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="84,22 72,40 82,40 76,54 96,34 85,34" fill="#ffd447"/>
+
+</svg>

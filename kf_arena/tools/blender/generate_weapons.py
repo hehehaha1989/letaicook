@@ -48,6 +48,9 @@ def mats() -> dict:
         "cyan": make_material("CyanGlow", (0.14, 0.84, 0.98), metallic=0.1, roughness=0.20, emission=(0.12, 0.82, 0.98), emission_strength=1.40),
         "red": make_material("RedGlow", (0.96, 0.18, 0.16), metallic=0.1, roughness=0.20, emission=(0.95, 0.16, 0.14), emission_strength=1.35),
         "gold": make_material("GoldGlow", (0.96, 0.78, 0.22), metallic=0.6, roughness=0.24, emission=(0.95, 0.74, 0.18), emission_strength=0.90),
+        "neon_pink": make_material("NeonPink", (1.0, 0.20, 0.68), metallic=0.1, roughness=0.18, emission=(1.0, 0.18, 0.66), emission_strength=1.95),
+        "neon_lime": make_material("NeonLime", (0.28, 1.0, 0.34), metallic=0.1, roughness=0.22, emission=(0.24, 0.98, 0.30), emission_strength=1.55),
+        "hazard_yellow": make_material("HazardYellow", (0.96, 0.72, 0.10), metallic=0.35, roughness=0.36),
     }
 
 
@@ -420,7 +423,76 @@ def build_all(out_dir: str) -> None:
     ] + add_cooling_rings("TeslaCoil", 0, 0.24, 0.46, 0.048, 0.054, 5, m["brass"]) + add_scope_assembly("TeslaOpt", 0, 0.09, 0.132, 0.15, 0.024, m["dark_metal"], m["cyan"], m["steel"])
     _export_weapon(out_dir, "arc_tesla_rifle", objs, (0.0, 0.74, 0.048), anchors)
 
-    # 25. High-detail Tactical Canister Grenade (for [G] throwables!)
+    # 25. rivet_wrench_gun (Fortress Engineer Signature — Industrial Yellow Pneumatic Rivet Gun + Underslung Wrench Jaw!)
+    reset_scene(); m = mats()
+    objs = _grip_assembly(m) + [
+        add_box("RivetChassis", (0, 0.10, 0.032), (0.072, 0.30, 0.092), m["hazard_yellow"], bevel=0.010),
+        add_box("UpperCap", (0, 0.08, 0.084), (0.056, 0.22, 0.026), m["dark_metal"], bevel=0.004),
+        add_cyl("PneumaticCyl", (0, 0.28, 0.044), 0.024, 0.22, m["steel"], 18, (math.radians(90), 0, 0)),
+        add_cyl("RepairCoil", (0, 0.28, 0.044), 0.031, 0.08, m["cyan"], 18, (math.radians(90), 0, 0)),
+        add_box("WrenchJawL", (-0.028, 0.34, -0.022), (0.016, 0.13, 0.038), m["steel"], rot=(0, 0, math.radians(10)), bevel=0.003),
+        add_box("WrenchJawR", (0.028, 0.34, -0.022), (0.016, 0.13, 0.038), m["steel"], rot=(0, 0, math.radians(-10)), bevel=0.003),
+        add_box("NailStrip", (0, 0.12, -0.085), (0.028, 0.16, 0.095), m["brass"], rot=(math.radians(-22), 0, 0), bevel=0.004),
+        add_cyl("PressureGauge", (0.044, 0.02, 0.052), 0.022, 0.018, m["white"], 16, (0, math.radians(90), 0)),
+    ] + add_picatinny_rail("EngRail", 0, -0.02, 0.22, 0.098, 0.036, 6, m["dark_metal"])
+    _export_weapon(out_dir, "rivet_wrench_gun", objs, (0.0, 0.41, 0.044), anchors)
+
+    # 26. smart_pulse_lmg (Smart-Link Pulse LMG — Drum Box + Holographic Target-Link Visor + Heavy Vented Shroud!)
+    reset_scene(); m = mats()
+    objs = _grip_assembly(m, 0, -0.10, -0.07) + _rifle_stock(m, -0.25, 0.030) + [
+        add_box("LMGReceiver", (0, 0.14, 0.044), (0.088, 0.50, 0.114), m["gunmetal"], bevel=0.010),
+        add_box("LMGShroud", (0, 0.44, 0.048), (0.078, 0.32, 0.092), m["hazard_yellow"], bevel=0.008),
+        add_cyl("LMGBarrel", (0, 0.66, 0.050), 0.020, 0.26, m["steel"], 18, (math.radians(90), 0, 0)),
+        add_box("BoxDrum", (0, 0.15, -0.105), (0.14, 0.14, 0.17), m["olive"], bevel=0.010),
+        add_box("SmartStripeL", (-0.046, 0.24, 0.062), (0.010, 0.30, 0.016), m["cyan"], bevel=0.0),
+        add_box("SmartStripeR", (0.046, 0.24, 0.062), (0.010, 0.30, 0.016), m["cyan"], bevel=0.0),
+        add_box("SmartVisor", (0, 0.12, 0.138), (0.072, 0.14, 0.052), m["dark_metal"], bevel=0.005),
+        add_box("VisorGlass", (0, 0.19, 0.138), (0.054, 0.010, 0.034), m["cyan"], bevel=0.0),
+    ] + add_cooling_rings("LmgCool", 0, 0.46, 0.62, 0.050, 0.032, 5, m["dark_metal"]) + _muzzle_brake("LmgMB", 0, 0.78, 0.050, 0.019, m)
+    _export_weapon(out_dir, "smart_pulse_lmg", objs, (0.0, 0.82, 0.050), anchors)
+
+    # 27. selfie_power_stick (Pedometer Strider Signature — Anachronistic Telescoping Selfie Stick + Neon Pink Ring Light + Smartphone!)
+    reset_scene(); m = mats()
+    objs = [
+        add_cyl("FoamHandle", (0, -0.06, 0.0), 0.024, 0.22, m["neon_pink"], 16, (math.radians(90), 0, 0)),
+        add_cyl("HandleTrim", (0, 0.05, 0.0), 0.027, 0.024, m["white"], 16, (math.radians(90), 0, 0)),
+        add_cyl("TelescopeRod1", (0, 0.28, 0.0), 0.014, 0.44, m["steel"], 16, (math.radians(90), 0, 0)),
+        add_cyl("TelescopeRod2", (0, 0.56, 0.0), 0.010, 0.30, m["steel"], 16, (math.radians(90), 0, 0)),
+        add_box("PhoneClamp", (0, 0.71, 0.0), (0.044, 0.038, 0.060), m["polymer"], bevel=0.005),
+        add_box("SmartPhone", (0, 0.72, 0.02), (0.145, 0.018, 0.082), m["dark_metal"], bevel=0.006),
+        add_box("StepScreen", (0, 0.71, 0.02), (0.128, 0.010, 0.068), m["neon_lime"], bevel=0.0),
+        add_torus("RingLightLED", (0, 0.735, 0.02), 0.135, 0.018, m["neon_pink"], (math.radians(90), 0, 0)),
+        add_torus("RingLightFrame", (0, 0.725, 0.02), 0.140, 0.012, m["white"], (math.radians(90), 0, 0)),
+    ]
+    _export_weapon(out_dir, "selfie_power_stick", objs, (0.0, 0.77, 0.02), anchors)
+
+    # 28. boombox_woofer (Anachronistic Retro 80s Plaza Dance Boombox Cannon — Twin Neon Subwoofers + Cassette Deck!)
+    reset_scene(); m = mats()
+    objs = _grip_assembly(m, 0, -0.06, -0.10) + [
+        add_box("BoomBody", (0, 0.16, 0.04), (0.44, 0.24, 0.22), m["polymer"], bevel=0.018),
+        add_box("BoomFace", (0, 0.28, 0.04), (0.42, 0.02, 0.20), m["steel"], bevel=0.006),
+        # First-person rear panel details (neon EQ bars, tuning dial, retro vents & stripe!)
+        add_box("RearPlate", (0, 0.038, 0.04), (0.40, 0.016, 0.18), m["dark_metal"], bevel=0.004),
+        add_box("RearNeonL", (-0.11, 0.029, 0.075), (0.12, 0.010, 0.030), m["neon_pink"], bevel=0.0),
+        add_box("RearNeonM", (0.0, 0.029, 0.075), (0.08, 0.010, 0.030), m["neon_lime"], bevel=0.0),
+        add_box("RearNeonR", (0.11, 0.029, 0.075), (0.12, 0.010, 0.030), m["cyan"], bevel=0.0),
+        add_box("RearStripe", (0, 0.029, 0.015), (0.36, 0.010, 0.022), m["gold"], bevel=0.0),
+        add_cyl("RearDialL", (-0.13, 0.028, -0.025), 0.022, 0.020, m["steel"], 16, (math.radians(90), 0, 0)),
+        add_cyl("RearDialR", (0.13, 0.028, -0.025), 0.022, 0.020, m["steel"], 16, (math.radians(90), 0, 0)),
+        add_torus("WooferRingL", (-0.135, 0.295, 0.035), 0.072, 0.012, m["neon_pink"], (math.radians(90), 0, 0)),
+        add_torus("WooferRingR", (0.135, 0.295, 0.035), 0.072, 0.012, m["cyan"], (math.radians(90), 0, 0)),
+        add_cone("WooferConeL", (-0.135, 0.285, 0.035), 0.066, 0.018, 0.04, m["dark_metal"], 18, (math.radians(90), 0, 0)),
+        add_cone("WooferConeR", (0.135, 0.285, 0.035), 0.066, 0.018, 0.04, m["dark_metal"], 18, (math.radians(90), 0, 0)),
+        add_box("CassetteDeck", (0, 0.295, 0.015), (0.105, 0.014, 0.072), m["dark_metal"], bevel=0.004),
+        add_box("EQBar", (0, 0.295, 0.095), (0.11, 0.012, 0.028), m["neon_lime"], bevel=0.0),
+        add_box("HandlePostL", (-0.16, 0.16, 0.18), (0.024, 0.028, 0.08), m["steel"], bevel=0.003),
+        add_box("HandlePostR", (0.16, 0.16, 0.18), (0.024, 0.028, 0.08), m["steel"], bevel=0.003),
+        add_box("HandleBar", (0, 0.16, 0.22), (0.34, 0.030, 0.024), m["gold"], bevel=0.005),
+        add_cyl("Antenna", (0.18, 0.09, 0.28), 0.005, 0.30, m["steel"], 10, (0, math.radians(-18), 0)),
+    ]
+    _export_weapon(out_dir, "boombox_woofer", objs, (0.0, 0.33, 0.04), anchors)
+
+    # 29. High-detail Tactical Canister Grenade (for [G] throwables!)
     reset_scene(); m = mats()
     g_objs = [
         add_cyl("GrenBody", (0, 0, 0.0), 0.068, 0.18, m["dark_metal"], 20),

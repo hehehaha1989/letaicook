@@ -33,6 +33,7 @@ func _ready() -> void:
 	get_tree().paused = false
 	var sm := _sm()
 	_perk_id = sm.selected_perk if sm != null else "medic"
+	var map_id := String(sm.selected_map) if (sm != null and sm.get("selected_map") != null) else "foundry_atrium"
 	var diff := String(sm.selected_difficulty) if sm != null else "standard"
 	var is_endless := (String(sm.selected_mode) == "endless") if sm != null else false
 	var perk_lv: int = sm.get_perk_level(_perk_id) if sm != null else 1
@@ -56,7 +57,7 @@ func _ready() -> void:
 	builder.name = "ArenaBuilder"
 	builder.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(builder)
-	builder.build_arena()
+	builder.build_arena(map_id)
 
 	enemies_root = Node3D.new()
 	enemies_root.name = "Enemies"
@@ -85,6 +86,11 @@ func _ready() -> void:
 	add_child(wave_director)
 	wave_director.setup(builder, enemies_root, player, economy, diff, is_endless)
 	player.overclock_trigger_requested.connect(wave_director.try_manual_overclock)
+	player.stride_oc_requested.connect(func(amt: float):
+		if wave_director != null and not wave_director.oc_active:
+			wave_director.oc_gauge = minf(100.0, wave_director.oc_gauge + amt)
+			wave_director.overclock_changed.emit(false, wave_director.oc_gauge, 0.0)
+	)
 	wave_director.match_victory.connect(_on_match_victory)
 	wave_director.wave_cleared.connect(_on_wave_cleared)
 
@@ -188,9 +194,20 @@ func _build_pause_panel() -> Control:
 	vb.add_child(b_lobby)
 	return wrap
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _run_finished or builder == null or player == null:
 		return
+	# Check Jump Pad triggers
+	for jp in builder.jump_pad_nodes:
+		var jcd: float = float(jp.get("cd", 0.0))
+		if jcd > 0.0:
+			jp["cd"] = maxf(0.0, jcd - delta)
+			continue
+		var jpos: Vector3 = jp["pos"] as Vector3
+		if Vector2(player.global_position.x - jpos.x, player.global_position.z - jpos.z).length() <= 1.55 and absf(player.global_position.y - jpos.y) <= 1.25:
+			jp["cd"] = 1.2
+			player.launch_by_pad(jp["vel"] as Vector3)
+
 	# Check pickup proximity
 	for pad in builder.pickup_nodes:
 		if not bool(pad["active"]):

@@ -42,6 +42,7 @@ const SPAWN_SECTORS: Array[Dictionary] = [
 	{"id": "south", "label": "南侧货运区", "gates": ["gate_south_w", "gate_south_e"], "dir": Vector3(0.0, 0.0, 1.0)},
 	{"id": "east", "label": "东侧高架天桥", "gates": ["gate_east_deck", "gate_south_e"], "dir": Vector3(1.0, 0.0, 0.0)},
 ]
+var active_sectors: Array[Dictionary] = []
 var active_sector_idx: int = 0
 var active_sector_label: String = "北侧补给湾"
 var active_gate_ids: Array[String] = ["gate_north_w", "gate_north_e"]
@@ -63,6 +64,20 @@ func setup(p_builder: ArenaBuilder, p_enemies_root: Node3D, p_player: PlayerCont
 	state = State.PREP
 	timer = 3.0
 	enemies_killed_total = 0
+	active_sectors.clear()
+	var map_sectors: Array = arena_builder.layout_data.get("sectors", []) if arena_builder != null else []
+	if not map_sectors.is_empty():
+		for s in map_sectors:
+			var d_arr: Array = s.get("dir", [0.0, 0.0, -1.0])
+			active_sectors.append({
+				"id": String(s.get("id", "sec")),
+				"label": String(s.get("label", "突破扇区")),
+				"gates": s.get("gates", []),
+				"dir": Vector3(float(d_arr[0]), float(d_arr[1]), float(d_arr[2])),
+			})
+	else:
+		for s in SPAWN_SECTORS:
+			active_sectors.append(s)
 	state_changed.emit("PREP", current_wave)
 
 func _process(delta: float) -> void:
@@ -110,20 +125,21 @@ func _begin_combat_wave(wave_num: int) -> void:
 
 func _pick_focused_sector(prefer_front: bool = false) -> void:
 	_spawns_in_sector = 0
-	var chosen_idx := (active_sector_idx + 1) % SPAWN_SECTORS.size()
+	var sectors: Array[Dictionary] = active_sectors if not active_sectors.is_empty() else SPAWN_SECTORS
+	var chosen_idx := (active_sector_idx + 1) % sectors.size()
 	if prefer_front and is_instance_valid(player):
 		var fwd := -player.transform.basis.z
 		fwd.y = 0.0
 		if fwd.length_squared() > 0.01:
 			fwd = fwd.normalized()
 			var best_dot := -2.0
-			for i in range(SPAWN_SECTORS.size()):
-				var d: float = fwd.dot(SPAWN_SECTORS[i]["dir"] as Vector3)
+			for i in range(sectors.size()):
+				var d: float = fwd.dot(sectors[i]["dir"] as Vector3)
 				if d > best_dot:
 					best_dot = d
 					chosen_idx = i
 	active_sector_idx = chosen_idx
-	var sec: Dictionary = SPAWN_SECTORS[active_sector_idx]
+	var sec: Dictionary = sectors[active_sector_idx]
 	active_sector_label = String(sec["label"])
 	active_gate_ids.clear()
 	for gid in sec["gates"]:
@@ -163,6 +179,7 @@ func spawn_enemy_at(e_id: String, pos: Vector3) -> EnemyUnit:
 	enemies_root.add_child(e)
 	e.setup(e_id, diff_mult, wave_scale)
 	e.target_player = player
+	e.arena_builder = arena_builder
 	e.died.connect(_on_enemy_died)
 	e.global_position = pos
 	alive_enemies.append(e)
@@ -171,7 +188,7 @@ func spawn_enemy_at(e_id: String, pos: Vector3) -> EnemyUnit:
 	enemy_spawned.emit(e)
 	return e
 
-func _on_enemy_died(enemy: EnemyUnit, _killer: Node, was_headshot: bool) -> void:
+func _on_enemy_died(enemy: EnemyUnit, killer: Node, was_headshot: bool) -> void:
 	alive_enemies.erase(enemy)
 	if boss_ref == enemy:
 		boss_ref = null
@@ -179,6 +196,7 @@ func _on_enemy_died(enemy: EnemyUnit, _killer: Node, was_headshot: bool) -> void
 
 	var cur_eff: Dictionary = player.get_current_eff_stats() if player != null else {}
 	var was_melee: bool = (String(cur_eff.get("category", "")) == "melee")
+	var was_turret_kill: bool = (killer != null and killer.is_in_group("turrets"))
 
 	if economy != null:
 		var base_bounty := enemy.cash_reward
@@ -187,12 +205,13 @@ func _on_enemy_died(enemy: EnemyUnit, _killer: Node, was_headshot: bool) -> void
 		var gained := economy.award_kill(base_bounty, was_headshot)
 		enemy_killed_feed.emit(enemy.enemy_id, enemy.display_name, gained, was_headshot)
 		if player != null:
-			player.hud_event.emit("+$%d%s" % [gained, " HEADSHOT!" if was_headshot else ""], Color(1.0, 0.86, 0.28) if was_headshot else Color(0.55, 1.0, 0.65))
+			var tag_s := " 🗼TURRET" if was_turret_kill else (" HEADSHOT!" if was_headshot else "")
+			player.hud_event.emit("+$%d%s" % [gained, tag_s], Color(1.0, 0.86, 0.28) if was_headshot else Color(0.55, 1.0, 0.65))
 	var sm := get_node_or_null("/root/SaveManager")
 	if sm != null:
 		sm.add_perk_xp(economy.perk_id if economy != null else "medic", enemy.xp_reward)
 	if player != null:
-		player.on_enemy_killed(was_headshot, was_melee)
+		player.on_enemy_killed(was_headshot, was_melee, was_turret_kill)
 
 	# Smart Overclock gauge & extension (incl. Conversion Kit OC bonus!)
 	var oc_mult := (float(player.perk_mods.get("oc_gain_mult", 1.0)) + float(cur_eff.get("kit_oc_bonus", 0.0))) if player != null else 1.0

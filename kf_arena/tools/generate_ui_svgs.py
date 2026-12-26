@@ -141,6 +141,35 @@ def generate_perk_crests() -> None:
 """, "fl",
         ),
     )
+    # 9. Engineer: Armored Twin-Barrel Sentry Turret + Gear Ring
+    write_svg(
+        "perks/perk_engineer.svg",
+        _crest_shell(
+            "#ffb020", "#2f220c",
+            """
+  <circle cx="64" cy="64" r="32" fill="none" stroke="#ffb020" stroke-width="4" stroke-dasharray="10 7"/>
+  <rect x="42" y="48" width="44" height="24" rx="5" fill="#2a323e" stroke="#ffb020" stroke-width="3"/>
+  <rect x="78" y="51" width="24" height="6" rx="2" fill="#dce9f5"/>
+  <rect x="78" y="61" width="24" height="6" rx="2" fill="#dce9f5"/>
+  <circle cx="58" cy="60" r="6" fill="#38d8ff"/>
+  <path d="M50,72 L38,94 M78,72 L90,94 M64,72 L64,96" stroke="#ffb020" stroke-width="4.5" stroke-linecap="round"/>
+""", "eng",
+        ),
+    )
+    # 10. Strider (Out-of-Lore): Neon Running Sneaker + Pedometer Speed Bolts!
+    write_svg(
+        "perks/perk_strider.svg",
+        _crest_shell(
+            "#ff38aa", "#320c28",
+            """
+  <path d="M24,42 L48,42 M18,56 L42,56 M24,70 L46,70" stroke="#48ff6a" stroke-width="4" stroke-linecap="round"/>
+  <path d="M40,76 C44,56 54,44 64,46 C72,48 76,58 92,62 C102,65 104,76 98,82 L40,82 Z" fill="#ff38aa" stroke="#ffffff" stroke-width="3"/>
+  <rect x="38" y="80" width="64" height="9" rx="4" fill="#48ff6a"/>
+  <path d="M62,56 L76,56 M66,64 L80,64" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="84,22 72,40 82,40 76,54 96,34 85,34" fill="#ffd447"/>
+""", "str",
+        ),
+    )
 
 
 def _wpn_svg(body_svg: str, accent: str) -> str:
@@ -357,6 +386,41 @@ def generate_weapon_icons() -> None:
   <circle cx="202" cy="44" r="7" fill="#38d8ff"/>
   <rect x="92" y="56" width="20" height="22" rx="3" fill="#38d8ff"/>
 """),
+        "rivet_wrench_gun": ("#ffb020", """
+  <path d="M44,34 L144,34 L144,58 L84,58 L72,84 L50,81 L62,58 L44,54 Z" fill="#e69e18"/>
+  <rect x="54" y="28" width="80" height="9" rx="2" fill="url(#d_poly)"/>
+  <rect x="144" y="38" width="46" height="11" rx="2" fill="url(#m_metal)"/>
+  <rect x="152" y="36" width="20" height="15" rx="2" fill="#38d8ff"/>
+  <path d="M148,54 L196,52 L202,64 L184,68 L178,61 L148,62 Z" fill="#c4d6eb"/>
+  <rect x="92" y="58" width="24" height="22" rx="2" transform="rotate(-14 92 58)" fill="#d9a13b"/>
+"""),
+        "smart_pulse_lmg": ("#ffb020", """
+  <path d="M12,37 L56,35 L56,56 L12,62 Z" fill="url(#d_poly)"/>
+  <rect x="56" y="30" width="86" height="26" rx="3" fill="url(#m_metal)"/>
+  <rect x="142" y="32" width="46" height="22" rx="3" fill="#e69e18"/>
+  <rect x="188" y="39" width="24" height="8" fill="url(#m_metal)"/>
+  <rect x="94" y="56" width="38" height="28" rx="4" fill="#5e764e"/>
+  <rect x="86" y="20" width="38" height="11" rx="2" fill="url(#d_poly)"/>
+  <rect x="74" y="40" width="60" height="4.5" fill="#38d8ff"/>
+"""),
+        "selfie_power_stick": ("#ff38aa", """
+  <rect x="14" y="45" width="44" height="10" rx="4" fill="#ff38aa"/>
+  <rect x="58" y="47" width="112" height="6" rx="2" fill="url(#m_metal)"/>
+  <circle cx="184" cy="48" r="24" fill="none" stroke="#ff38aa" stroke-width="6"/>
+  <circle cx="184" cy="48" r="27" fill="none" stroke="#ffffff" stroke-width="1.5"/>
+  <rect x="172" y="35" width="24" height="26" rx="3" fill="#161e2b" stroke="#dce9f5" stroke-width="1.5"/>
+  <rect x="175" y="38" width="18" height="20" rx="2" fill="#48ff6a"/>
+"""),
+        "boombox_woofer": ("#ff38aa", """
+  <path d="M56,28 C56,14 164,14 164,28" fill="none" stroke="#ffd447" stroke-width="6" stroke-linecap="round"/>
+  <rect x="30" y="28" width="160" height="54" rx="7" fill="url(#d_poly)" stroke="#c4d6eb" stroke-width="2"/>
+  <circle cx="64" cy="55" r="20" fill="#18202c" stroke="#ff38aa" stroke-width="4"/>
+  <circle cx="64" cy="55" r="7" fill="#38475c"/>
+  <circle cx="156" cy="55" r="20" fill="#18202c" stroke="#38d8ff" stroke-width="4"/>
+  <circle cx="156" cy="55" r="7" fill="#38475c"/>
+  <rect x="94" y="36" width="32" height="10" rx="2" fill="#48ff6a"/>
+  <rect x="94" y="52" width="32" height="22" rx="3" fill="#0f1520" stroke="#9ab2cc" stroke-width="1.5"/>
+"""),
     }
     for wid, (accent, svg_body) in specs.items():
         write_svg(f"weapons/wpn_icon_{wid}.svg", _wpn_svg(svg_body, accent))
@@ -428,6 +492,8 @@ def generate_ui_icons() -> None:
         "mod_optic": '<rect x="12" y="20" width="40" height="24" rx="6" fill="#38d8ff" fill-opacity="0.2" stroke="#38d8ff" stroke-width="3.5"/><circle cx="32" cy="32" r="6" fill="none" stroke="#38d8ff" stroke-width="2.5"/><circle cx="32" cy="32" r="2" fill="#ff4747"/>',
         "mod_core": '<polygon points="32,10 52,22 52,42 32,54 12,42 12,22" fill="#c64aff" fill-opacity="0.25" stroke="#c64aff" stroke-width="3.5"/><circle cx="32" cy="32" r="8" fill="#ffffff"/>',
         "grenade": '<rect x="20" y="20" width="24" height="32" rx="7" fill="#ff8c2b" fill-opacity="0.28" stroke="#ff8c2b" stroke-width="3.5"/><line x1="20" y1="32" x2="44" y2="32" stroke="#ffd447" stroke-width="3"/><line x1="20" y1="42" x2="44" y2="42" stroke="#ffd447" stroke-width="3"/><rect x="26" y="11" width="12" height="9" rx="2" fill="#9cb2cc"/><circle cx="17" cy="15" r="5" fill="none" stroke="#dce9f7" stroke-width="2.5"/>',
+        "turret": '<rect x="14" y="16" width="28" height="18" rx="4" fill="#ffb020" fill-opacity="0.3" stroke="#ffb020" stroke-width="3.5"/><rect x="42" y="20" width="14" height="4" fill="#dce9f5"/><rect x="42" y="26" width="14" height="4" fill="#dce9f5"/><circle cx="26" cy="25" r="4" fill="#38d8ff"/><path d="M22,34 L12,54 M34,34 L44,54 M28,34 L28,54" stroke="#ffb020" stroke-width="3.5" stroke-linecap="round"/>',
+        "steps": '<path d="M12,42 C16,24 24,18 32,20 C40,22 44,30 54,34 L54,46 L12,46 Z" fill="#ff38aa" fill-opacity="0.35" stroke="#ff38aa" stroke-width="3.5"/><rect x="10" y="45" width="46" height="7" rx="3" fill="#48ff6a"/>',
     }
     for name, inner in icons.items():
         write_svg(
@@ -459,11 +525,67 @@ def generate_ui_icons() -> None:
     )
 
 
+def generate_map_blueprints() -> None:
+    # 1. Foundry Atrium Expansion (84x84m): Dual Catwalks + North Cross-Bridge + Central Reactor
+    write_svg(
+        "maps/map_foundry_atrium.svg",
+        """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 120" width="220" height="120">
+  <rect x="2" y="2" width="216" height="116" rx="7" fill="#0d141e" stroke="#ff9428" stroke-width="2"/>
+  <rect x="48" y="10" width="124" height="100" rx="3" fill="#151f2d" stroke="#536882" stroke-width="2"/>
+  <rect x="52" y="28" width="22" height="58" rx="2" fill="#2c3d52" stroke="#ff6e24" stroke-width="1.5"/>
+  <rect x="146" y="28" width="22" height="58" rx="2" fill="#2c3d52" stroke="#f5b82e" stroke-width="1.5"/>
+  <rect x="74" y="30" width="72" height="11" rx="2" fill="#2c3d52" stroke="#38d8ff" stroke-width="1.5"/>
+  <circle cx="110" cy="64" r="11" fill="#102938" stroke="#38d8ff" stroke-width="2.5"/>
+  <circle cx="110" cy="64" r="5" fill="#38d8ff"/>
+  <polygon points="110,14 115,19 110,24 105,19" fill="#2ef2a4"/>
+  <circle cx="78" cy="64" r="3.5" fill="#a478ff"/>
+  <circle cx="142" cy="64" r="3.5" fill="#a478ff"/>
+</svg>""",
+    )
+    # 2. Cryo-Core Vault (92x92m): 4 Corner Mezzanines + Central Cryo Silo + 4 Jump Pads
+    write_svg(
+        "maps/map_cryo_vault.svg",
+        """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 120" width="220" height="120">
+  <rect x="2" y="2" width="216" height="116" rx="7" fill="#0a1826" stroke="#38d8ff" stroke-width="2"/>
+  <rect x="46" y="10" width="128" height="100" rx="3" fill="#132c42" stroke="#64b8e6" stroke-width="2"/>
+  <rect x="50" y="14" width="28" height="28" rx="3" fill="#245072" stroke="#38d8ff" stroke-width="1.5"/>
+  <rect x="142" y="14" width="28" height="28" rx="3" fill="#245072" stroke="#38d8ff" stroke-width="1.5"/>
+  <rect x="50" y="78" width="28" height="28" rx="3" fill="#245072" stroke="#38d8ff" stroke-width="1.5"/>
+  <rect x="142" y="78" width="28" height="28" rx="3" fill="#245072" stroke="#38d8ff" stroke-width="1.5"/>
+  <rect x="54" y="42" width="10" height="36" fill="#1d4260"/>
+  <rect x="156" y="42" width="10" height="36" fill="#1d4260"/>
+  <circle cx="110" cy="60" r="15" fill="none" stroke="#38d8ff" stroke-width="1.5" stroke-dasharray="5 3"/>
+  <circle cx="110" cy="60" r="9" fill="#38d8ff"/>
+  <circle cx="88" cy="42" r="3" fill="#a478ff"/>
+  <circle cx="132" cy="42" r="3" fill="#a478ff"/>
+  <circle cx="88" cy="78" r="3" fill="#a478ff"/>
+  <circle cx="132" cy="78" r="3" fill="#a478ff"/>
+</svg>""",
+    )
+    # 3. Skybridge Transit Terminal (108x68m): Long Maglev Tracks + 4 Parked Trains + Central Concourse
+    write_svg(
+        "maps/map_skybridge_transit.svg",
+        """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 120" width="220" height="120">
+  <rect x="2" y="2" width="216" height="116" rx="7" fill="#1c1124" stroke="#b66eff" stroke-width="2"/>
+  <rect x="14" y="16" width="192" height="88" rx="4" fill="#261b30" stroke="#ff9428" stroke-width="2"/>
+  <line x1="18" y1="34" x2="202" y2="34" stroke="#ff8424" stroke-width="2" stroke-dasharray="8 4"/>
+  <line x1="18" y1="86" x2="202" y2="86" stroke="#ff8424" stroke-width="2" stroke-dasharray="8 4"/>
+  <rect x="44" y="28" width="44" height="12" rx="3" fill="#d2dce8" stroke="#38d8ff" stroke-width="1.5"/>
+  <rect x="132" y="28" width="44" height="12" rx="3" fill="#d2dce8" stroke="#38d8ff" stroke-width="1.5"/>
+  <rect x="46" y="80" width="42" height="12" rx="3" fill="#d2dce8" stroke="#38d8ff" stroke-width="1.5"/>
+  <rect x="132" y="80" width="42" height="12" rx="3" fill="#d2dce8" stroke="#38d8ff" stroke-width="1.5"/>
+  <rect x="54" y="48" width="112" height="24" rx="3" fill="#443052" stroke="#ffd447" stroke-width="2"/>
+  <polygon points="110,19 115,24 110,29 105,24" fill="#2ef2a4"/>
+</svg>""",
+    )
+
+
 def main() -> None:
     generate_perk_crests()
     generate_weapon_icons()
     generate_enemy_icons()
     generate_ui_icons()
+    generate_map_blueprints()
     count = 0
     for _root, _dirs, files in os.walk(UI_DIR):
         count += sum(1 for fn in files if fn.endswith(".svg"))
