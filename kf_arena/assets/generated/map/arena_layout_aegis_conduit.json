@@ -1,0 +1,1061 @@
+{
+  "map_id": "aegis_conduit",
+  "map_name": "圣盾核心走廊 · 塔防防线",
+  "is_td_map": true,
+  "bounds": {
+    "min_x": -58.0,
+    "max_x": 58.0,
+    "min_z": -36.0,
+    "max_z": 36.0
+  },
+  "player_spawn": [
+    0.0,
+    1.0,
+    19.5
+  ],
+  "trader_pod": {
+    "pos": [
+      -19.0,
+      0.0,
+      29.0
+    ],
+    "interact_radius": 5.2
+  },
+  "core_pos": [
+    0.0,
+    0.0,
+    28.0
+  ],
+  "lanes": [
+    {
+      "id": "alpha",
+      "label": "Alpha 西翼兵线",
+      "color": [
+        1.0,
+        0.55,
+        0.14
+      ],
+      "waypoints": [
+        [
+          -42.0,
+          0.1,
+          -28.0
+        ],
+        [
+          -42.0,
+          0.1,
+          -10.0
+        ],
+        [
+          -20.0,
+          0.1,
+          -10.0
+        ],
+        [
+          -20.0,
+          0.1,
+          8.0
+        ],
+        [
+          -6.0,
+          0.1,
+          8.0
+        ],
+        [
+          -6.0,
+          0.1,
+          24.0
+        ],
+        [
+          0.0,
+          0.1,
+          28.0
+        ]
+      ]
+    },
+    {
+      "id": "beta",
+      "label": "Beta 东翼兵线",
+      "color": [
+        0.18,
+        0.88,
+        1.0
+      ],
+      "waypoints": [
+        [
+          42.0,
+          0.1,
+          -28.0
+        ],
+        [
+          42.0,
+          0.1,
+          -10.0
+        ],
+        [
+          20.0,
+          0.1,
+          -10.0
+        ],
+        [
+          20.0,
+          0.1,
+          8.0
+        ],
+        [
+          6.0,
+          0.1,
+          8.0
+        ],
+        [
+          6.0,
+          0.1,
+          24.0
+        ],
+        [
+          0.0,
+          0.1,
+          28.0
+        ]
+      ]
+    }
+  ],
+  "tower_pads": [
+    {
+      "id": "P01",
+      "label": "北西闸口弯",
+      "pos": [
+        -33.0,
+        0.0,
+        -21.0
+      ]
+    },
+    {
+      "id": "P02",
+      "label": "西外翼通道",
+      "pos": [
+        -50.0,
+        0.0,
+        -14.0
+      ]
+    },
+    {
+      "id": "P03",
+      "label": "A线内弯台",
+      "pos": [
+        -29.0,
+        0.0,
+        -17.0
+      ]
+    },
+    {
+      "id": "P04",
+      "label": "北中枢纽西",
+      "pos": [
+        -12.0,
+        0.0,
+        -15.0
+      ]
+    },
+    {
+      "id": "P05",
+      "label": "北中枢纽东",
+      "pos": [
+        12.0,
+        0.0,
+        -15.0
+      ]
+    },
+    {
+      "id": "P06",
+      "label": "B线内弯台",
+      "pos": [
+        29.0,
+        0.0,
+        -17.0
+      ]
+    },
+    {
+      "id": "P07",
+      "label": "东外翼通道",
+      "pos": [
+        50.0,
+        0.0,
+        -14.0
+      ]
+    },
+    {
+      "id": "P08",
+      "label": "北东闸口弯",
+      "pos": [
+        33.0,
+        0.0,
+        -21.0
+      ]
+    },
+    {
+      "id": "P09",
+      "label": "A线中段翼",
+      "pos": [
+        -29.0,
+        0.0,
+        2.0
+      ]
+    },
+    {
+      "id": "P10",
+      "label": "中央咽喉西",
+      "pos": [
+        -13.0,
+        0.0,
+        1.5
+      ]
+    },
+    {
+      "id": "P11",
+      "label": "中央咽喉东",
+      "pos": [
+        13.0,
+        0.0,
+        1.5
+      ]
+    },
+    {
+      "id": "P12",
+      "label": "B线中段翼",
+      "pos": [
+        29.0,
+        0.0,
+        2.0
+      ]
+    },
+    {
+      "id": "P13",
+      "label": "圣盾西卫台",
+      "pos": [
+        -14.0,
+        0.0,
+        17.5
+      ]
+    },
+    {
+      "id": "P14",
+      "label": "圣盾东卫台",
+      "pos": [
+        14.0,
+        0.0,
+        17.5
+      ]
+    }
+  ],
+  "spawn_gates": [
+    {
+      "id": "td_gate_alpha",
+      "pos": [
+        -42.0,
+        0.0,
+        -33.8
+      ],
+      "facing_yaw": 0.0,
+      "lane": "alpha"
+    },
+    {
+      "id": "td_gate_beta",
+      "pos": [
+        42.0,
+        0.0,
+        -33.8
+      ],
+      "facing_yaw": 0.0,
+      "lane": "beta"
+    },
+    {
+      "id": "td_gate_alpha_w",
+      "pos": [
+        -55.5,
+        0.0,
+        -24.0
+      ],
+      "facing_yaw": 1.57,
+      "lane": "alpha"
+    },
+    {
+      "id": "td_gate_beta_e",
+      "pos": [
+        55.5,
+        0.0,
+        -24.0
+      ],
+      "facing_yaw": -1.57,
+      "lane": "beta"
+    },
+    {
+      "id": "td_gate_north_w",
+      "pos": [
+        -24.0,
+        0.0,
+        -33.8
+      ],
+      "facing_yaw": 0.0,
+      "lane": "alpha"
+    },
+    {
+      "id": "td_gate_north_e",
+      "pos": [
+        24.0,
+        0.0,
+        -33.8
+      ],
+      "facing_yaw": 0.0,
+      "lane": "beta"
+    },
+    {
+      "id": "td_gate_flank_w",
+      "pos": [
+        -55.5,
+        0.0,
+        14.0
+      ],
+      "facing_yaw": 1.57,
+      "lane": "alpha"
+    },
+    {
+      "id": "td_gate_flank_e",
+      "pos": [
+        55.5,
+        0.0,
+        14.0
+      ],
+      "facing_yaw": -1.57,
+      "lane": "beta"
+    }
+  ],
+  "sectors": [
+    {
+      "id": "alpha",
+      "label": "Alpha 西翼裂隙",
+      "gates": [
+        "td_gate_alpha",
+        "td_gate_alpha_w"
+      ],
+      "dir": [
+        -0.7,
+        0.0,
+        -0.7
+      ]
+    },
+    {
+      "id": "beta",
+      "label": "Beta 东翼裂隙",
+      "gates": [
+        "td_gate_beta",
+        "td_gate_beta_e"
+      ],
+      "dir": [
+        0.7,
+        0.0,
+        -0.7
+      ]
+    },
+    {
+      "id": "dual",
+      "label": "双翼全面突破",
+      "gates": [
+        "td_gate_alpha",
+        "td_gate_beta"
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    }
+  ],
+  "pickup_pads": [
+    {
+      "id": "td_ammo_1",
+      "type": "ammo",
+      "pos": [
+        -10.0,
+        0.0,
+        24.0
+      ]
+    },
+    {
+      "id": "td_ammo_2",
+      "type": "ammo",
+      "pos": [
+        10.0,
+        0.0,
+        24.0
+      ]
+    },
+    {
+      "id": "td_ammo_3",
+      "type": "ammo",
+      "pos": [
+        -20.0,
+        4.2,
+        -2.0
+      ]
+    },
+    {
+      "id": "td_ammo_4",
+      "type": "ammo",
+      "pos": [
+        20.0,
+        4.2,
+        -2.0
+      ]
+    },
+    {
+      "id": "td_med_1",
+      "type": "medkit",
+      "pos": [
+        0.0,
+        4.2,
+        -2.0
+      ]
+    },
+    {
+      "id": "td_med_2",
+      "type": "medkit",
+      "pos": [
+        -36.0,
+        4.2,
+        2.5
+      ]
+    },
+    {
+      "id": "td_med_3",
+      "type": "medkit",
+      "pos": [
+        36.0,
+        4.2,
+        2.5
+      ]
+    },
+    {
+      "id": "td_med_4",
+      "type": "medkit",
+      "pos": [
+        0.0,
+        0.0,
+        -15.0
+      ]
+    }
+  ],
+  "jump_pads": [
+    {
+      "id": "td_jp_sw",
+      "pos": [
+        -22.0,
+        0.0,
+        21.0
+      ],
+      "vel": [
+        -8.0,
+        14.8,
+        -14.0
+      ]
+    },
+    {
+      "id": "td_jp_se",
+      "pos": [
+        22.0,
+        0.0,
+        21.0
+      ],
+      "vel": [
+        8.0,
+        14.8,
+        -14.0
+      ]
+    },
+    {
+      "id": "td_jp_nw",
+      "pos": [
+        -14.0,
+        0.0,
+        -8.5
+      ],
+      "vel": [
+        0.0,
+        14.2,
+        5.5
+      ]
+    },
+    {
+      "id": "td_jp_ne",
+      "pos": [
+        14.0,
+        0.0,
+        -8.5
+      ],
+      "vel": [
+        0.0,
+        14.2,
+        5.5
+      ]
+    }
+  ],
+  "quadrants": [
+    {
+      "label": "OVERPASS SNIPER BRIDGE 2F",
+      "min_y": 3.2
+    },
+    {
+      "label": "AEGIS CORE SANCTUARY",
+      "min_z": 16.0
+    },
+    {
+      "label": "CENTRAL CHOKEPOINT",
+      "min_x": -22.0,
+      "max_x": 22.0,
+      "min_z": -12.0,
+      "max_z": 16.0
+    },
+    {
+      "label": "ALPHA LANE · WEST",
+      "max_x": 0.0
+    },
+    {
+      "label": "BETA LANE · EAST",
+      "min_x": 0.0
+    }
+  ],
+  "lighting": {
+    "bg": [
+      0.06,
+      0.09,
+      0.14
+    ],
+    "ambient": [
+      0.54,
+      0.62,
+      0.76
+    ],
+    "ambient_energy": 0.88,
+    "fog": [
+      0.07,
+      0.11,
+      0.17
+    ],
+    "fog_density": 0.0028,
+    "sun_rot": [
+      -50.0,
+      28.0,
+      0.0
+    ],
+    "sun_color": [
+      0.96,
+      0.94,
+      1.0
+    ],
+    "sun_energy": 1.24,
+    "lights": [
+      {
+        "pos": [
+          0.0,
+          6.5,
+          28.0
+        ],
+        "color": [
+          0.16,
+          0.9,
+          1.0
+        ],
+        "energy": 6.0,
+        "range": 34.0
+      },
+      {
+        "pos": [
+          -42.0,
+          6.0,
+          -28.0
+        ],
+        "color": [
+          1.0,
+          0.44,
+          0.12
+        ],
+        "energy": 4.8,
+        "range": 28.0
+      },
+      {
+        "pos": [
+          42.0,
+          6.0,
+          -28.0
+        ],
+        "color": [
+          0.24,
+          0.84,
+          1.0
+        ],
+        "energy": 4.8,
+        "range": 28.0
+      },
+      {
+        "pos": [
+          0.0,
+          7.5,
+          -2.0
+        ],
+        "color": [
+          0.95,
+          0.76,
+          0.28
+        ],
+        "energy": 4.2,
+        "range": 30.0
+      }
+    ]
+  },
+  "box_colliders": [
+    {
+      "name": "WallNorth",
+      "center": [
+        0.0,
+        4.25,
+        -36.0
+      ],
+      "size": [
+        118.0,
+        8.5,
+        1.6
+      ],
+      "kind": "wall",
+      "minimap": false
+    },
+    {
+      "name": "WallSouth",
+      "center": [
+        0.0,
+        4.25,
+        36.0
+      ],
+      "size": [
+        118.0,
+        8.5,
+        1.6
+      ],
+      "kind": "wall",
+      "minimap": false
+    },
+    {
+      "name": "WallWest",
+      "center": [
+        -58.0,
+        4.25,
+        -0.0
+      ],
+      "size": [
+        1.6,
+        8.5,
+        74.0
+      ],
+      "kind": "wall",
+      "minimap": false
+    },
+    {
+      "name": "WallEast",
+      "center": [
+        58.0,
+        4.25,
+        -0.0
+      ],
+      "size": [
+        1.6,
+        8.5,
+        74.0
+      ],
+      "kind": "wall",
+      "minimap": false
+    },
+    {
+      "name": "OverpassDeck",
+      "center": [
+        0.0,
+        3.95,
+        -2.0
+      ],
+      "size": [
+        68.0,
+        0.5,
+        4.6
+      ],
+      "kind": "platform",
+      "minimap": true
+    },
+    {
+      "name": "BridgePillar_-32",
+      "center": [
+        -32.0,
+        1.85,
+        -2.0
+      ],
+      "size": [
+        1.8,
+        3.7,
+        2.2
+      ],
+      "kind": "pillar",
+      "minimap": true
+    },
+    {
+      "name": "BridgePillar_0",
+      "center": [
+        0.0,
+        1.85,
+        -2.0
+      ],
+      "size": [
+        1.8,
+        3.7,
+        2.2
+      ],
+      "kind": "pillar",
+      "minimap": true
+    },
+    {
+      "name": "BridgePillar_32",
+      "center": [
+        32.0,
+        1.85,
+        -2.0
+      ],
+      "size": [
+        1.8,
+        3.7,
+        2.2
+      ],
+      "kind": "pillar",
+      "minimap": true
+    },
+    {
+      "name": "FlankDeck_West",
+      "center": [
+        -36.0,
+        3.95,
+        2.5
+      ],
+      "size": [
+        7.6,
+        0.5,
+        12.0
+      ],
+      "kind": "platform",
+      "minimap": true
+    },
+    {
+      "name": "FlankLeg_West",
+      "center": [
+        -36.0,
+        1.85,
+        6.5
+      ],
+      "size": [
+        2.2,
+        3.7,
+        2.2
+      ],
+      "kind": "pillar",
+      "minimap": true
+    },
+    {
+      "name": "OuterSpur_West",
+      "center": [
+        -44.5,
+        3.95,
+        2.5
+      ],
+      "size": [
+        12.0,
+        0.5,
+        4.4
+      ],
+      "kind": "platform",
+      "minimap": true
+    },
+    {
+      "name": "FlankDeck_East",
+      "center": [
+        36.0,
+        3.95,
+        2.5
+      ],
+      "size": [
+        7.6,
+        0.5,
+        12.0
+      ],
+      "kind": "platform",
+      "minimap": true
+    },
+    {
+      "name": "FlankLeg_East",
+      "center": [
+        36.0,
+        1.85,
+        6.5
+      ],
+      "size": [
+        2.2,
+        3.7,
+        2.2
+      ],
+      "kind": "pillar",
+      "minimap": true
+    },
+    {
+      "name": "OuterSpur_East",
+      "center": [
+        44.5,
+        3.95,
+        2.5
+      ],
+      "size": [
+        12.0,
+        0.5,
+        4.4
+      ],
+      "kind": "platform",
+      "minimap": true
+    },
+    {
+      "name": "CoverS_W",
+      "center": [
+        -20.0,
+        0.65,
+        23.0
+      ],
+      "size": [
+        3.4,
+        1.3,
+        1.2
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "CoverS_E",
+      "center": [
+        20.0,
+        0.65,
+        23.0
+      ],
+      "size": [
+        3.4,
+        1.3,
+        1.2
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "CoverMid_C",
+      "center": [
+        0.0,
+        1.0,
+        -18.0
+      ],
+      "size": [
+        5.4,
+        2.0,
+        1.8
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "CoverMid_S",
+      "center": [
+        0.0,
+        0.675,
+        14.0
+      ],
+      "size": [
+        3.6,
+        1.35,
+        1.4
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "CrateNW",
+      "center": [
+        -51.0,
+        1.3,
+        -24.0
+      ],
+      "size": [
+        3.2,
+        2.6,
+        3.2
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "CrateNE",
+      "center": [
+        51.0,
+        1.3,
+        -24.0
+      ],
+      "size": [
+        3.2,
+        2.6,
+        3.2
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "CrateSW",
+      "center": [
+        -48.0,
+        1.1,
+        25.0
+      ],
+      "size": [
+        4.2,
+        2.2,
+        2.6
+      ],
+      "kind": "cover",
+      "minimap": true
+    },
+    {
+      "name": "CrateSE",
+      "center": [
+        48.0,
+        1.1,
+        25.0
+      ],
+      "size": [
+        4.2,
+        2.2,
+        2.6
+      ],
+      "kind": "cover",
+      "minimap": true
+    }
+  ],
+  "ramps": [
+    {
+      "name": "Ramp_WestS",
+      "center": [
+        -36.0,
+        1.9097,
+        13.0
+      ],
+      "size": [
+        4.4,
+        0.42,
+        9.9318
+      ],
+      "rot_deg": [
+        25.017,
+        0.0,
+        0.0
+      ],
+      "top_pos": [
+        -36.0,
+        4.2,
+        8.5
+      ],
+      "bottom_pos": [
+        -36.0,
+        0.0,
+        17.5
+      ]
+    },
+    {
+      "name": "Ramp_WestOuter",
+      "center": [
+        -50.5,
+        1.9079,
+        9.25
+      ],
+      "size": [
+        4.2,
+        0.42,
+        10.387
+      ],
+      "rot_deg": [
+        23.85,
+        0.0,
+        0.0
+      ],
+      "top_pos": [
+        -50.5,
+        4.2,
+        4.5
+      ],
+      "bottom_pos": [
+        -50.5,
+        0.0,
+        14.0
+      ]
+    },
+    {
+      "name": "Ramp_EastS",
+      "center": [
+        36.0,
+        1.9097,
+        13.0
+      ],
+      "size": [
+        4.4,
+        0.42,
+        9.9318
+      ],
+      "rot_deg": [
+        25.017,
+        0.0,
+        0.0
+      ],
+      "top_pos": [
+        36.0,
+        4.2,
+        8.5
+      ],
+      "bottom_pos": [
+        36.0,
+        0.0,
+        17.5
+      ]
+    },
+    {
+      "name": "Ramp_EastOuter",
+      "center": [
+        50.5,
+        1.9079,
+        9.25
+      ],
+      "size": [
+        4.2,
+        0.42,
+        10.387
+      ],
+      "rot_deg": [
+        23.85,
+        0.0,
+        0.0
+      ],
+      "top_pos": [
+        50.5,
+        4.2,
+        4.5
+      ],
+      "bottom_pos": [
+        50.5,
+        0.0,
+        14.0
+      ]
+    }
+  ]
+}

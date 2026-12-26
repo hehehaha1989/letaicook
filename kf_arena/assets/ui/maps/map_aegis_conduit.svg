@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 120" width="220" height="120">
+  <rect x="2" y="2" width="216" height="116" rx="7" fill="#09131e" stroke="#38d8ff" stroke-width="2"/>
+  <rect x="12" y="10" width="196" height="100" rx="4" fill="#101c2a" stroke="#486480" stroke-width="1.5"/>
+  <polyline points="38,18 38,44 74,44 74,72 98,72 98,94 110,98" fill="none" stroke="#ff8c2b" stroke-width="4" stroke-linejoin="round"/>
+  <polyline points="182,18 182,44 146,44 146,72 122,72 122,94 110,98" fill="none" stroke="#38d8ff" stroke-width="4" stroke-linejoin="round"/>
+  <rect x="52" y="54" width="116" height="8" rx="2" fill="#2c4158" stroke="#ffd447" stroke-width="1.2"/>
+  <circle cx="110" cy="96" r="10" fill="#0d2a3a" stroke="#38d8ff" stroke-width="2.5"/>
+  <circle cx="110" cy="96" r="4.5" fill="#ffd447"/>
+  <circle cx="56" cy="30" r="3" fill="#2ef2a4"/><circle cx="164" cy="30" r="3" fill="#2ef2a4"/>
+  <circle cx="88" cy="60" r="3.5" fill="#ffd447"/><circle cx="132" cy="60" r="3.5" fill="#ffd447"/>
+  <circle cx="86" cy="84" r="3" fill="#2ef2a4"/><circle cx="134" cy="84" r="3" fill="#2ef2a4"/>
+</svg>

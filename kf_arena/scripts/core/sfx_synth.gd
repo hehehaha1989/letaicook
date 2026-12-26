@@ -34,6 +34,14 @@ func _build_streams() -> void:
 	_streams["wave"] = _make_tone(0.55, 220.0, 330.0, 0.08, 0.25)
 	_streams["overclock"] = _make_tone(0.42, 240.0, 56.0, 0.12, 0.34)
 	_streams["dodge"] = _make_tone(0.12, 740.0, 1480.0, 0.08, 0.18)
+	_streams["chopper"] = _make_tone(0.28, 110.0, 92.0, 0.72, 0.30)
+	_streams["jet"] = _make_tone(0.65, 540.0, 130.0, 0.86, 0.42)
+	_streams["ion"] = _make_tone(0.55, 180.0, 960.0, 0.25, 0.40)
+	_streams["emp"] = _make_tone(0.48, 880.0, 65.0, 0.35, 0.42)
+	_streams["nuke"] = _make_tone(0.90, 75.0, 22.0, 0.94, 0.52)
+	_streams["build"] = _make_tone(0.16, 420.0, 840.0, 0.08, 0.22)
+	_streams["upgrade"] = _make_tone(0.24, 520.0, 1280.0, 0.06, 0.24)
+	_streams["core_hit"] = _make_tone(0.36, 190.0, 82.0, 0.40, 0.38)
 
 func _make_tone(dur: float, f_start: float, f_end: float, noise_mix: float, amp: float) -> AudioStreamWAV:
 	var rate: int = 11025

@@ -5,7 +5,7 @@
 ## 当前阶段
 
 - **Phase 6：火纹式升级属性增量弹窗 (`LevelUpOverlay`)、类《Troubleshooter》30 职业分叉进阶树（10 基础 + 20 进阶子职业 · `JLv.1→10`）、14 套特质共鸣套装、40 把 10 系 T1→T4 武器与晴空周历/昼夜/士气/限时委托行动经济（`SAVE_VERSION = 5`）已全部实装并通过全量 5 组无头测试与二轮 Vulkan GPU 实机截屏复核**
-- **隔离原型 `kf_arena/`（Aether Foundry / 失控机核清剿 — 3D FPS 波次生存 V5：3张大尺度可选地图 + 堡垒机工自律机枪塔 + 打破世界观暴走万步王 · 10职业/28武器/49个GLB/67张SVG）已完成并通过全量 3 组无头测试与二轮 Vulkan GPU 实机截屏复核**
+- **隔离原型 `kf_arena/`（Aether Foundry / 失控机核清剿 — 3D FPS 波次生存 + 圣盾防线第一人称塔防 V6：4张大尺度地图含116×72m双线塔防走廊 + 6大KR分支辅助防御塔 + 双模态 `[F]`/`[Tab]` 俯瞰指挥 + 跨全模式6大CoD 3D实景战略WMD连杀武器 · 10职业/28武器/10敌机/75个GLB/84张SVG）已完成并通过全量 4 组无头测试与二轮 Vulkan GPU 实机截屏复核**
 - **下一阶段**：
   1. 根据实机试玩反馈打磨音效/BGM 与战斗技能 3D 粒子光效；
   2. 可继续扩展第 4 名新干员、更高难度的第 4 座进阶街区迷宫（适配 Tier 2 进阶职业与 T4 神兵终局挑战），或同伴羁绊剧情事件。
@@ -200,3 +200,19 @@
      - `test_scenes_smoke.gd` → `SCENE_SMOKE_TESTS_PASSED`（退出码 `0`，全量校验 49 GLB、67 SVG、大厅 4 页及 3 张大型战场实机加载/部署/HUD 零裁切）。
      - 二轮 6 张 `1600×900` Vulkan GPU 实机截屏人工逐张复核（存放在对话 scratch 目录未污染仓库），并完成低音炮背面霓虹均衡器细节精修与复拍验收。
      - **职业树持久化精修**：`SaveManager.load_save()` 新增旧版 V3 层号键（`2/4/6/8/10` → `3/7/12/18/25`）按天赋 ID 自动归位迁移与清理、转生保留已点天赋构筑模板、关闭窗口兜底刷盘（`flush()`），并在 `LobbyPerksPage` / `LobbyDeployPage` 升级金色高亮卡片、`✓ 已装配` 徽章与大厅直显生效天赋名；全部 3 组无头测试复测通过。
+- **2026-12-26（隔离原型 `kf_arena/` V6 — 第一人称兵线塔防模式「圣盾防线 AEGIS TD」+ 跨全模式 CoD 战术连杀与 6 大 3D 实景 WMD 武器）**：在不触碰 `game/` 的前提下对 `kf_arena/` 完成 V6 里程碑级大扩张（详见 ADR-012）：
+  1. **专属 116×72m 双线塔防战场 `aegis_conduit` 与 26 个 V6 新 3D GLB 资产**（`kf_arena/tools/blender/generate_v6_assets.py`）：一键生成双侧 S 弯发光兵线、中央高架狙击天桥、4 弹射垫、14 座固定全息基座（`P01..P14`）、5m 圣盾聚变核心（`aegis_core.glb`）、6 种双部件防御塔（12 GLB）、3D 武装直升机（机身+主/尾旋翼）、3D 隐形强击机、3D 瓦尔基里单兵核弹筒、3D 激光指示器，以及 4 种新 Bloons 分层敌机（全库共 **75 GLB + 84 SVG**）。
+  2. **6 大「玩家主 C × 塔做乘数」辅助协同防御塔（`TowerCatalog` + `DefenseTower`）**：脉冲补刀哨塔（双联加特林 / 贯穿磁轨）、液氮脆化力场塔（绝对零度碎冰 / +65%弱点脆化）、电弧破甲线圈（特斯拉跨塔高压电网 / EMP 破盾）、纳米补给共振塔（无限弹链超频站 / 量子印钞 + WMD 75 折）、重力奇点聚怪塔（黑洞坍缩 / 硬光能量拦截墙）、跨线重型导弹巢（铝热火池迫击炮 / 4 发蜂群防空导弹）；支持 T1→T3 二选一分支、4 档 Bloons 索敌优先级（First/Strong/Close/Fast）与堡垒机工扳手枪远程超频。
+  3. **零打断双模态管塔交互（`TowerDefenseManager` + `TowerCommandUI`）**：24m 准星隔空按 `[F]` 秒建/秒升（`[1..6]` 快捷键）+ 随时按 `[Tab]` 切入 45° 高清俯瞰指挥沙盘（战斗中自动 0.25× 战术缓时，左键点选全图任意基座 + 一键全塔超频）。
+  4. **高密度 Bloons 分层敌潮与 10 波/无尽塔防编排**：新增 `micro_swarmer`（38 HP 海量微核）、`splitter_carrier`（死亡瞬间裂变出 4 只微核）、`hover_skimmer`（3.6m 空中悬飞防空目标）、`phase_runner`（高速相位破盾舰）及高性能航点样条寻路器（同屏最高 42 敌机稳帧）。
+  5. **跨全模式 CoD 战术连杀与 6 大 3D 实景 WMD（`KillstreakCatalog` + `KillstreakManager`）**：支持军火商新增第 4 页签「🚀 战略支援 WMD (6)」现金直购，或通过连续击杀 Scorestreak 积分自动免费解锁并装入 `[4][5][6]` 槽位；实装瓦尔基里单兵核弹筒（2 发温压弹）、强击机串联地毯轰炸、武装直升机 25s 盘旋支援（30mm 机炮 + 九头蛇火箭）、26m 天基 EMP 黑幕、可跟随准星扫射的 6.5m 轨道离子光柱与全图蘑菇云战术微核；同步升级 `FPSHUD`（圣盾核心条、空中支援遥测、WMD `[4][5][6]` 槽、连杀积分条、核爆白光闪屏）与 `MinimapControl`（双兵线、14 基座、核心、武装直升机标记）。
+  6. **实际执行验证（Windows Blender 4.4.3 + Python + Godot 4.8.stable Vulkan Forward+ & Headless）**：
+     - `python kf_arena/tools/generate_ui_svgs.py` → `GENERATED_UI_SVGS=84`（退出码 `0`）。
+     - `blender --background --python kf_arena/tools/blender/generate_v6_assets.py -- kf_arena/assets/generated` → `ALL_V6_ASSETS_EXPORTED`（26 个新 GLB + 布局 JSON，退出码 `0`）。
+     - `godot --headless --path kf_arena --import --quit` → `IMPORT_EXIT=0`。
+     - `test_data_and_balance.gd` → `DATA_AND_BALANCE_TESTS_PASSED`（退出码 `0`）。
+     - `test_combat_simulation.gd` → `COMBAT_SIM_TESTS_PASSED`（退出码 `0`）。
+     - `test_scenes_smoke.gd` → `SCENE_SMOKE_TESTS_PASSED`（退出码 `0`）。
+     - `test_v6_td_and_wmd.gd` → `V6_TD_AND_WMD_TESTS_PASSED`（退出码 `0`，全量校验 26 新 GLB、17 新 SVG、14 基座 6 塔 T3 分支、80% 拆塔返现、分裂母舰 4 分裂、核心扣血、量子印钞折扣、俯瞰指挥、`[4/5/6]` Scorestreak 免费解锁与全 6 种 WMD 实装）。
+     - 二轮 6 张 `1600×900` Vulkan Forward+ GPU 实机截屏人工逐张复核（存放在对话 scratch 目录未污染仓库）：覆盖大厅 4 地图/4 模式、圣盾防线第一人称实战（双线/6塔/武直/轨道离子光柱/HUD/小地图）、`[Tab]` 俯瞰指挥沙盘与 T3 分支卡片、`[F]` 现场快建菜单、第一人称瓦尔基里核弹筒及军火商 WMD 页签，并完成 RPG 视模构图、T3 按钮齐平与塔防小地图图例精修复拍通过。
+     - **V6.1 实机试玩反馈精修**：（1）塔防模式 `PREP` 与 `TRADER_INTERMISSION` 彻底改为玩家主动按 `[Enter]`（或俯瞰/军火商按钮）触发，不限时布防并新增下波敌潮成分预告；（2）重排 `aegis_conduit` 两侧斜坡至外侧护墙与南翼安全区并外移南侧掩体，新增 Blender 数学级全兵线净空断言（`LANE_CLEARANCE_VERIFIED: 0 obstructions`）；（3）俯瞰顶栏新增 `[B]` 军火商直达按钮、WMD 瞄准新增准星环提示、收窄敌潮导轨偏移与 Vortex 边界钳位；全部 4 组无头测试（`0,0,0,0`）与三轮实机截屏复核通过。

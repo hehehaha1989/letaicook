@@ -27,6 +27,17 @@ var owned_weapons: Dictionary = {}
 ## slot -> weapon_id
 var equipped_slots: Dictionary = {"secondary": "", "primary": "", "special": ""}
 
+## V6 Tactical Support / WMD Killstreak Slots ([4], [5], [6]) & Scorestreak Combo!
+var wmd_slots: Array[String] = ["", "", ""]
+var wmd_charges: Dictionary = {} # ks_id -> int charges owned
+var scorestreak_points: float = 0.0
+var scorestreak_next_idx: int = 0
+var kill_combo: int = 0
+var kill_combo_timer: float = 0.0
+var td_wmd_discount: float = 0.0
+var td_bounty_bonus: float = 0.0
+var is_td_mode: bool = false
+
 func init_match(p_perk_id: String, p_perk_level: int, p_talents: Array, p_meta_bonuses: Dictionary, p_prestige: int = 0) -> void:
 	perk_id = p_perk_id
 	perk_level = p_perk_level
@@ -46,10 +57,138 @@ func init_match(p_perk_id: String, p_perk_level: int, p_talents: Array, p_meta_b
 	total_cash_earned = cash
 	owned_weapons.clear()
 	equipped_slots = {"secondary": "", "primary": "", "special": ""}
+	wmd_slots = ["", "", ""]
+	wmd_charges.clear()
+	scorestreak_points = 0.0
+	scorestreak_next_idx = 0
+	kill_combo = 0
+	kill_combo_timer = 0.0
+	td_wmd_discount = 0.0
+	td_bounty_bonus = 0.0
+	is_td_mode = false
 
 	var starter_id: String = String(PerkCatalog.get_perk(perk_id)["signature_weapon"])
 	_grant_weapon_free(starter_id, int(perk_mods.get("free_starter_barrel", 0)), int(perk_mods.get("free_starter_mag", 0)))
 	equipped_slots["secondary"] = starter_id
+	economy_changed.emit()
+
+func enable_td_starter_budget() -> void:
+	is_td_mode = true
+	# Generous TD opening fund so player can immediately place 2-3 support towers on Wave 1!
+	cash += 360
+	total_cash_earned += 360
+	economy_changed.emit()
+
+func get_killstreak_price(ks_id: String) -> int:
+	var base: int = int(KillstreakCatalog.get_item(ks_id)["price"])
+	var disc := clampf(get_trader_discount() + td_wmd_discount, 0.0, 0.55)
+	return maxi(120, int(round(float(base) * (1.0 - disc))))
+
+func buy_killstreak(ks_id: String) -> bool:
+	if not KillstreakCatalog.get_all().has(ks_id):
+		return false
+	var price := get_killstreak_price(ks_id)
+	if cash < price:
+		return false
+	if not _ensure_wmd_slot_for(ks_id):
+		return false
+	cash -= price
+	wmd_charges[ks_id] = int(wmd_charges.get(ks_id, 0)) + 1
+	economy_changed.emit()
+	return true
+
+func grant_killstreak_free(ks_id: String) -> bool:
+	if not KillstreakCatalog.get_all().has(ks_id):
+		return false
+	_ensure_wmd_slot_for(ks_id, true)
+	wmd_charges[ks_id] = int(wmd_charges.get(ks_id, 0)) + 1
+	economy_changed.emit()
+	return true
+
+func _ensure_wmd_slot_for(ks_id: String, force_replace: bool = false) -> bool:
+	if wmd_slots.has(ks_id):
+		return true
+	for i in range(3):
+		if wmd_slots[i] == "" or int(wmd_charges.get(wmd_slots[i], 0)) <= 0:
+			wmd_slots[i] = ks_id
+			return true
+	if force_replace:
+		wmd_slots[2] = ks_id
+		return true
+	return false
+
+func get_wmd_slot_id(slot_idx: int) -> String:
+	if slot_idx < 0 or slot_idx >= wmd_slots.size():
+		return ""
+	var kid := wmd_slots[slot_idx]
+	if kid != "" and int(wmd_charges.get(kid, 0)) > 0:
+		return kid
+	return ""
+
+func get_wmd_charges(ks_id: String) -> int:
+	return int(wmd_charges.get(ks_id, 0))
+
+func consume_killstreak(ks_id: String) -> bool:
+	var cur := int(wmd_charges.get(ks_id, 0))
+	if cur <= 0:
+		return false
+	wmd_charges[ks_id] = cur - 1
+	if cur - 1 <= 0:
+		for i in range(3):
+			if wmd_slots[i] == ks_id:
+				wmd_slots[i] = ""
+	economy_changed.emit()
+	return true
+
+func tick_combo(delta: float) -> void:
+	if kill_combo_timer > 0.0:
+		kill_combo_timer = maxf(0.0, kill_combo_timer - delta)
+		if kill_combo_timer <= 0.0:
+			kill_combo = 0
+
+## Returns newly unlocked free Scorestreak ks_id (or "" if none yet)
+func record_scorestreak_kill(base_pts: float, is_headshot: bool) -> String:
+	kill_combo += 1
+	kill_combo_timer = 4.2
+	var combo_mult := 1.0 + minf(1.2, float(kill_combo - 1) * 0.08)
+	var gained := base_pts * (1.35 if is_headshot else 1.0) * combo_mult
+	scorestreak_points += gained
+	var unlocked := ""
+	var ms := KillstreakCatalog.SCORESTREAK_MILESTONES
+	if scorestreak_next_idx < ms.size():
+		var req := float(ms[scorestreak_next_idx]["score"])
+		if scorestreak_points >= req:
+			unlocked = String(ms[scorestreak_next_idx]["id"])
+			grant_killstreak_free(unlocked)
+			scorestreak_next_idx += 1
+			if scorestreak_next_idx >= ms.size():
+				# Loop scorestreak ladder after Micro-Nuke for endless fun!
+				scorestreak_points = maxf(0.0, scorestreak_points - req)
+				scorestreak_next_idx = 0
+	return unlocked
+
+func get_next_scorestreak_info() -> Dictionary:
+	var ms := KillstreakCatalog.SCORESTREAK_MILESTONES
+	var idx := clampi(scorestreak_next_idx, 0, ms.size() - 1)
+	var entry: Dictionary = ms[idx]
+	var prev_req := float(ms[idx - 1]["score"]) if idx > 0 else 0.0
+	var target := float(entry["score"])
+	var pct := clampf((scorestreak_points - prev_req) / maxf(1.0, target - prev_req), 0.0, 1.0)
+	return {"id": String(entry["id"]), "target": target, "points": scorestreak_points, "pct": pct}
+
+func spend_cash(amount: int) -> bool:
+	if amount <= 0:
+		return true
+	if cash < amount:
+		return false
+	cash -= amount
+	economy_changed.emit()
+	return true
+
+func refund_cash(amount: int) -> void:
+	if amount <= 0:
+		return
+	cash += amount
 	economy_changed.emit()
 
 func _grant_weapon_free(weapon_id: String, init_barrel: int = 0, init_mag: int = 0) -> void:
@@ -84,7 +223,7 @@ func get_ammo_mag_price(weapon_id: String) -> int:
 	return maxi(10, int(round(float(base) * (1.0 - get_ammo_discount()))))
 
 func award_kill(base_cash: int, is_headshot: bool = false) -> int:
-	var mult := float(perk_mods.get("cash_gain_mult", 1.0)) * (1.25 if is_headshot else 1.0)
+	var mult := (float(perk_mods.get("cash_gain_mult", 1.0)) + td_bounty_bonus) * (1.25 if is_headshot else 1.0)
 	var gained: int = int(round(float(base_cash) * mult))
 	cash += gained
 	total_cash_earned += gained

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg_tw_arc" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#211036"/>
+      <stop offset="100%" stop-color="#0a0f18"/>
+    </linearGradient>
+  </defs>
+  <polygon points="64,6 116,32 116,92 64,122 12,92 12,32" fill="url(#bg_tw_arc)" stroke="#b66eff" stroke-width="4.5"/>
+  <polygon points="64,15 107,37 107,87 64,112 21,87 21,37" fill="none" stroke="#b66eff" stroke-opacity="0.38" stroke-width="2"/>
+  <path d="M22,36 L44,24 M106,36 L84,24 M22,88 L44,100 M106,88 L84,100" stroke="#b66eff" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="64" cy="36" r="14" fill="#b66eff"/><rect x="46" y="54" width="36" height="8" rx="3" fill="#f5a623"/><rect x="42" y="68" width="44" height="8" rx="3" fill="#f5a623"/><rect x="38" y="82" width="52" height="10" rx="3" fill="#38d8ff"/><polyline points="30,34 48,46 42,60" fill="none" stroke="#38d8ff" stroke-width="3.5"/><polyline points="98,34 80,46 86,60" fill="none" stroke="#38d8ff" stroke-width="3.5"/>
+</svg>

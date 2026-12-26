@@ -171,6 +171,32 @@ func equip_model(weapon_id: String) -> void:
 	_muzzle_mesh.position = muzzle
 	_flame_mesh.position = muzzle + Vector3(0.0, 0.0, -0.82)
 
+func equip_custom_glb(glb_path: String, tag_id: String) -> void:
+	_current_id = "__custom_" + tag_id
+	_swing_t = 0.0
+	is_blocking = false
+	if is_instance_valid(_gun_node):
+		_gun_node.queue_free()
+		_gun_node = null
+	var cache := get_node_or_null("/root/AssetCache")
+	var res: PackedScene = cache.get_packed(glb_path) if (cache != null and cache.has_method("get_packed")) else (load(glb_path) as PackedScene)
+	if res != null:
+		_gun_node = res.instantiate() as Node3D
+		if tag_id == "valkyrie_rpg":
+			_gun_node.position = Vector3(0.08, -0.04, -0.24)
+			_gun_node.rotation_degrees = Vector3(4.0, -6.0, 0.0)
+			_gun_node.scale = Vector3.ONE * 0.72
+		else:
+			_gun_node.position = Vector3(-0.04, -0.06, -0.12)
+			_gun_node.rotation_degrees = Vector3(12.0, -14.0, 0.0)
+		add_child(_gun_node)
+	else:
+		_gun_node = Node3D.new()
+		add_child(_gun_node)
+
+func clear_custom_glb() -> void:
+	_current_id = ""
+
 func get_muzzle_local_pos() -> Vector3:
 	if _anchors.has(_current_id):
 		var m: Array = _anchors[_current_id].get("muzzle_offset", [0.0, 0.04, -0.45])

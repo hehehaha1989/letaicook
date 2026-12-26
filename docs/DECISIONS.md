@@ -173,6 +173,22 @@
   4. **存档升级至 `version = 3`**：持久化 `selected_map`、10 职业等级/转生与 10 项独有职业圣物（零重复）。
 - **影响**：新增 `map_catalog.gd`、`deployable_turret.gd`、3 张大型地图 GLB/JSON 与战术蓝图 SVG、4 把新武器 3D/SVG 资产；升级 `arena_builder.gd`、`wave_director.gd`、`enemy_unit.gd`、`player_controller.gd`、`arena_controller.gd`、`weapon_viewmodel.gd`、`perk_catalog.gd`、`weapon_catalog.gd`、`meta_catalog.gd`、`save_manager.gd`、`asset_cache.gd`、`minimap_control.gd`、`fps_hud.gd`、`lobby_deploy_page.gd`、`lobby_armory_page.gd`、`lobby_vault_page.gd` 及全部 3 组测试套件。
 
+---
+
+## ADR-012：隔离原型 `kf_arena/` V6 — 第一人称兵线塔防模式「圣盾防线 (AEGIS TD)」+ 跨全模式 CoD 式战术连杀与一次性大规模杀伤性武器 (WMD)
+
+- **日期**：2026-12-26
+- **状态**：已采纳
+- **背景**：用户希望在 `kf_arena/` 中新增两项高度契合的爽游大系统：（1）类 CoD 可采购/连杀解锁的一次性大规模杀伤性武器（单兵核弹筒、武装直升机支援、定点轰炸等）；（2）嵌在 `kf_arena` 内作为独立模式的「王国保卫战 × 猴子扎气球」风格第一人称固定基座兵线塔防（非兽人必须死地形陷阱），玩家作为核心 FPS 射手正面突突突海量密集敌潮，防御塔主打辅助增幅/控场/漏网兜底，对抗 Boss 与海啸级怪潮时呼叫 WMD 清场。
+- **决策**：
+  1. **共享成长基底的多模式架构（`aegis_td` / `aegis_td_endless`）**：在 `LobbyDeployPage` 扩展为 4 玩法模式（标准 5 波生存 / 无尽生存 / 圣盾防线 10 波塔防 / 圣盾防线无尽塔防），100% 复用 10 大职业、Lv.25 转生、28 把改枪武器与 1000:1 金库核心循环。
+  2. **专属 116×72m 双兵线 3D 塔防战场（`aegis_conduit`）**：新增 `kf_arena/tools/blender/generate_v6_assets.py` 程序化生成双侧 S 弯汇流发光兵线、中央 4.2m 高架狙击天桥、4 座动能弹射垫、14 座固定全息基座（`P01..P14`）及 5m 圣盾聚变核心（`aegis_core.glb` · 20 耐久）。
+  3. **6 大「玩家主 C × 塔做乘数」辅助协同防御塔（`TowerCatalog` + `DefenseTower`）**：实装脉冲补刀哨塔、液氮脆化力场塔、电弧破甲线圈、纳米补给共振塔（站内射速/换弹/回血/免耗弹/量子印钞 + WMD 75 折）、重力奇点聚怪塔、跨线重型导弹巢；每塔均支持 **T1→T3 + Kingdom Rush 式二选一终极分支**、**Bloons 4 档索敌优先级（First/Strong/Close/Fast）**，以及堡垒机工扳手枪远程超频联动。
+  4. **零打断双模态管塔交互（`TowerDefenseManager` + `TowerCommandUI`）**：支持 24m 准星隔空按 `[F]` 秒建/秒升（空基座支持 `[1..6]` 快捷键）以及随时按 `[Tab]` 切入 45° 高清俯瞰指挥沙盘（战斗中自动 0.25× 缓时，左键直点任意基座 + 一键全塔超频）。
+  5. **高密度 Bloons 分层敌潮引擎**：在 `EnemyCatalog` / `EnemyUnit` 新增 4 种高密度塔防敌机（`micro_swarmer` 蜂群微核、`splitter_carrier` 死亡裂变 4 只微核的分裂母舰、`hover_skimmer` 3.6m 空中悬浮无人机、`phase_runner` 高速相位破盾舰）及高性能航点样条跟随器（支持同屏 42+ 敌机流畅割草）。
+  6. **跨全模式 CoD 战术连杀与 6 大 3D 实景 WMD（`KillstreakCatalog` + `KillstreakManager`）**：支持现金采购（军火商新增第 4 页签 `🚀 战略支援 WMD (6)`）与连续击杀 Scorestreak 积分免费解锁，装入 `[4][5][6]` 槽位；实装 3D 瓦尔基里单兵核弹筒（2 发）、3D 隐形强击机串联定点轰炸、3D 武装直升机盘旋 25s 支援（双旋翼高速旋转 + 30mm 机炮 + 九头蛇火箭）、26m 天基 EMP 黑幕、可准星实时引导的 6.5m 轨道离子光柱，以及全图蘑菇云战术微核。
+- **影响**：新增 `generate_v6_assets.py`（26 个新 GLB + `arena_layout_aegis_conduit.json`）、`killstreak_catalog.gd`、`tower_catalog.gd`、`killstreak_manager.gd`、`defense_tower.gd`、`tower_defense_manager.gd`、`tower_radial_ui.gd`、`test_v6_td_and_wmd.gd`；升级 `generate_ui_svgs.py`（67→84 SVG）、`map_catalog.gd`、`enemy_catalog.gd`、`economy_manager.gd`、`asset_cache.gd`、`sfx_synth.gd`、`weapon_viewmodel.gd`、`enemy_unit.gd`、`wave_director.gd`、`player_controller.gd`、`arena_controller.gd`、`trader_ui.gd`、`lobby_deploy_page.gd`、`fps_hud.gd`、`minimap_control.gd`、`project.godot` 及全套 4 组自动化测试。
+
 
 
 

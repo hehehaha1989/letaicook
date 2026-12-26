@@ -8,6 +8,8 @@ var builder: ArenaBuilder = null
 var player: PlayerController = null
 var wave_director: WaveDirector = null
 var economy: EconomyManager = null
+var killstreak_mgr: KillstreakManager = null
+var td_manager: TowerDefenseManager = null
 var sfx: SfxSynth = null
 var enemies_root: Node3D = null
 var effects_root: Node3D = null
@@ -15,10 +17,12 @@ var effects_root: Node3D = null
 var ui_layer: CanvasLayer = null
 var hud: FPSHUD = null
 var trader_ui: TraderUI = null
+var tower_ui: TowerCommandUI = null
 var summary_ui: RunSummaryUI = null
 var pause_panel: Control = null
 var settings_modal: SettingsModal = null
 
+var is_td_mode: bool = false
 var _run_finished: bool = false
 var _start_perk_xp: int = 0
 var _start_perk_lv: int = 1
@@ -33,9 +37,13 @@ func _ready() -> void:
 	get_tree().paused = false
 	var sm := _sm()
 	_perk_id = sm.selected_perk if sm != null else "medic"
+	var mode_str := String(sm.selected_mode) if sm != null else "standard_5w"
+	is_td_mode = mode_str in ["aegis_td", "aegis_td_endless"]
 	var map_id := String(sm.selected_map) if (sm != null and sm.get("selected_map") != null) else "foundry_atrium"
+	if is_td_mode:
+		map_id = "aegis_conduit"
 	var diff := String(sm.selected_difficulty) if sm != null else "standard"
-	var is_endless := (String(sm.selected_mode) == "endless") if sm != null else false
+	var is_endless := mode_str in ["endless", "aegis_td_endless"]
 	var perk_lv: int = sm.get_perk_level(_perk_id) if sm != null else 1
 	var perk_prestige: int = sm.get_perk_prestige(_perk_id) if sm != null else 0
 	var talents: Array = sm.get_selected_talents_array(_perk_id) if sm != null else []
@@ -52,6 +60,8 @@ func _ready() -> void:
 
 	economy = EconomyManager.new()
 	economy.init_match(_perk_id, perk_lv, talents, meta_bonuses, perk_prestige)
+	if is_td_mode:
+		economy.enable_td_starter_budget()
 
 	builder = ArenaBuilder.new()
 	builder.name = "ArenaBuilder"
@@ -80,11 +90,29 @@ func _ready() -> void:
 	player.trader_quick_requested.connect(toggle_trader)
 	player.pause_requested.connect(_on_pause_pressed)
 
+	# Cross-Mode Tactical Support / WMD Killstreak Manager (Available in ALL modes!)
+	killstreak_mgr = KillstreakManager.new()
+	killstreak_mgr.name = "KillstreakManager"
+	killstreak_mgr.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(killstreak_mgr)
+	killstreak_mgr.setup(player, economy, effects_root, sfx)
+	player.killstreak_mgr = killstreak_mgr
+
+	# Aegis TD Mode Manager (14 Build Pads + Aegis Fusion Core + Overhead Command View!)
+	if is_td_mode:
+		td_manager = TowerDefenseManager.new()
+		td_manager.name = "TowerDefenseManager"
+		td_manager.process_mode = Node.PROCESS_MODE_PAUSABLE
+		add_child(td_manager)
+		td_manager.setup(builder, player, economy, effects_root, sfx)
+		player.td_manager = td_manager
+		td_manager.core_destroyed.connect(_on_core_destroyed)
+
 	wave_director = WaveDirector.new()
 	wave_director.name = "WaveDirector"
 	wave_director.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(wave_director)
-	wave_director.setup(builder, enemies_root, player, economy, diff, is_endless)
+	wave_director.setup(builder, enemies_root, player, economy, diff, is_endless, is_td_mode, td_manager)
 	player.overclock_trigger_requested.connect(wave_director.try_manual_overclock)
 	player.stride_oc_requested.connect(func(amt: float):
 		if wave_director != null and not wave_director.oc_active:
@@ -106,7 +134,27 @@ func _build_ui() -> void:
 	hud = FPSHUD.new()
 	hud.name = "FPSHUD"
 	ui_layer.add_child(hud)
-	hud.bind(player, wave_director, economy, builder)
+	hud.bind(player, wave_director, economy, builder, killstreak_mgr, td_manager)
+
+	if is_td_mode and td_manager != null:
+		tower_ui = TowerCommandUI.new()
+		tower_ui.name = "TowerCommandUI"
+		tower_ui.visible = false
+		ui_layer.add_child(tower_ui)
+		tower_ui.bind(td_manager, economy, wave_director)
+		tower_ui.closed.connect(_on_tower_ui_closed)
+		tower_ui.exit_tactical_requested.connect(func(): set_tactical_overhead(false))
+		tower_ui.open_trader_requested.connect(open_trader)
+		tower_ui.next_wave_requested.connect(func():
+			if wave_director != null:
+				wave_director.skip_intermission()
+			set_tactical_overhead(false)
+		)
+		td_manager.td_banner.connect(hud.push_banner)
+		hud.push_banner("🛡 圣盾防线布防就绪 · [Tab]俯瞰建塔 · 准备好后按 [Enter] 发起第 1 波!", UIStyle.ACCENT_CYAN)
+
+	if killstreak_mgr != null:
+		killstreak_mgr.support_banner.connect(hud.push_banner)
 
 	trader_ui = TraderUI.new()
 	trader_ui.name = "TraderUI"
@@ -221,20 +269,30 @@ func _process(delta: float) -> void:
 			else:
 				player.grant_medkit_pickup()
 
-	# Check Trader prompt
+	# Check Trader / TD Pad Prompt
 	var near_trader := player.global_position.distance_to(builder.trader_pos) <= builder.trader_radius
 	if hud != null:
-		if near_trader:
-			hud.set_prompt("[E] 访问军火商终端 / 改枪台 / 1000:1 兑换核心")
-		elif wave_director.state == WaveDirector.State.TRADER_INTERMISSION:
-			hud.set_prompt("波间整备：按 [B] 随时打开军火商 · [Enter] 立即开始下一波")
+		if is_td_mode and td_manager != null and td_manager.hovered_pad_id != "" and not td_manager.tactical_view_active:
+			var pinfo: Dictionary = td_manager.pads[td_manager.hovered_pad_id]
+			var tw: DefenseTower = pinfo["tower"]
+			if is_instance_valid(tw):
+				hud.set_prompt("[F] 管理 [%s] %s Lv.%d  ·  [Tab] 俯瞰指挥" % [td_manager.hovered_pad_id, String(tw.stats["name"]), tw.level])
+			else:
+				hud.set_prompt("[F] 在基座 [%s · %s] 建造防御塔  ·  [Tab] 俯瞰全图" % [td_manager.hovered_pad_id, String(pinfo["label"])])
+		elif near_trader:
+			hud.set_prompt("[E] 访问军火商终端 / 购买战略 WMD 大杀器 / 改枪")
+		elif wave_director.state == WaveDirector.State.TRADER_INTERMISSION or (is_td_mode and wave_director.state == WaveDirector.State.PREP):
+			if is_td_mode:
+				hud.set_prompt("布防整备：[Tab] 俯瞰建塔 · [F] 瞄准基座快建 · [B] 军火商/WMD · [Enter] 立即出兵")
+			else:
+				hud.set_prompt("波间整备：按 [B] 随时打开军火商/WMD · [Enter] 立即开始下一波")
 		else:
 			hud.set_prompt("")
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _run_finished:
 		return
-	# Handle Esc / B at ArenaController (PROCESS_MODE_ALWAYS) so unpausing works even while tree is paused!
+	# Handle Esc / B / F / Tab at ArenaController (PROCESS_MODE_ALWAYS)
 	if event.is_action_pressed("pause"):
 		_on_pause_pressed()
 		get_viewport().set_input_as_handled()
@@ -243,9 +301,78 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_trader()
 		get_viewport().set_input_as_handled()
 		return
+	if is_td_mode and event.is_action_pressed("tactical_view"):
+		if not pause_panel.visible and not trader_ui.visible:
+			set_tactical_overhead(not td_manager.tactical_view_active)
+			get_viewport().set_input_as_handled()
+			return
+	if is_td_mode and event.is_action_pressed("tower_interact"):
+		if not pause_panel.visible and not trader_ui.visible:
+			_toggle_field_tower_menu()
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ENTER:
-		if not get_tree().paused and wave_director.state == WaveDirector.State.TRADER_INTERMISSION and not trader_ui.visible:
-			wave_director.skip_intermission()
+		if not get_tree().paused and not trader_ui.visible:
+			if wave_director.state == WaveDirector.State.TRADER_INTERMISSION or (is_td_mode and wave_director.state == WaveDirector.State.PREP):
+				wave_director.skip_intermission()
+				if is_td_mode and td_manager != null and td_manager.tactical_view_active:
+					set_tactical_overhead(false)
+
+func _toggle_field_tower_menu() -> void:
+	if td_manager == null or tower_ui == null:
+		return
+	if td_manager.tactical_view_active:
+		set_tactical_overhead(false)
+		return
+	if tower_ui.visible:
+		tower_ui.close_all()
+		_on_tower_ui_closed()
+		return
+	var target_pad := td_manager.hovered_pad_id
+	if target_pad == "":
+		# Fallback to nearest pad within 14m so player never struggles to aim precisely!
+		var best_d := 14.0
+		for pid in td_manager.pad_order:
+			var d := player.global_position.distance_to(td_manager.pads[pid]["pos"] as Vector3)
+			if d < best_d:
+				best_d = d
+				target_pad = pid
+	if target_pad == "":
+		hud.push_banner("请将准星对准发光基座 (24m内) 按 [F]，或按 [Tab] 俯瞰全图建塔!", UIStyle.ACCENT_CYAN)
+		return
+	tower_ui.open_for_pad(target_pad, false)
+	_set_combat_paused(true)
+
+func set_tactical_overhead(enabled: bool) -> void:
+	if td_manager == null or tower_ui == null:
+		return
+	if enabled:
+		if killstreak_mgr != null:
+			killstreak_mgr.cancel_arm()
+		get_tree().paused = false
+		td_manager.set_tactical_view(true)
+		tower_ui.set_overhead_only()
+		if hud != null:
+			hud.visible = false
+		_set_mouse_captured(false)
+		# Heroic 0.25x tactical slow-motion during active combat wave!
+		if wave_director != null and wave_director.state == WaveDirector.State.COMBAT:
+			Engine.time_scale = 0.25
+	else:
+		td_manager.set_tactical_view(false)
+		tower_ui.close_all()
+		if hud != null:
+			hud.visible = not _run_finished
+		if not wave_director.oc_active:
+			Engine.time_scale = 1.0
+		_set_combat_paused(false)
+
+func _on_tower_ui_closed() -> void:
+	if not _run_finished and not pause_panel.visible and (td_manager == null or not td_manager.tactical_view_active):
+		_set_combat_paused(false)
+
+func _on_core_destroyed() -> void:
+	_finish_run("DEFEAT")
 
 func _on_interact_pressed() -> void:
 	if _run_finished or get_tree().paused:
@@ -263,6 +390,10 @@ func toggle_trader() -> void:
 		open_trader()
 
 func open_trader() -> void:
+	if is_td_mode and td_manager != null and td_manager.tactical_view_active:
+		set_tactical_overhead(false)
+	if tower_ui != null:
+		tower_ui.close_all()
 	pause_panel.visible = false
 	if settings_modal != null:
 		settings_modal.visible = false
@@ -278,6 +409,13 @@ func _on_pause_pressed() -> void:
 	if settings_modal != null and settings_modal.visible:
 		settings_modal.visible = false
 		pause_panel.visible = true
+		return
+	if is_td_mode and td_manager != null and td_manager.tactical_view_active:
+		set_tactical_overhead(false)
+		return
+	if tower_ui != null and tower_ui.visible:
+		tower_ui.close_all()
+		_on_tower_ui_closed()
 		return
 	if trader_ui.visible:
 		trader_ui.visible = false

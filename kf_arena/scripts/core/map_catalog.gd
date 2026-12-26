@@ -9,6 +9,7 @@ const MAP_ORDER: Array[String] = [
 	"foundry_atrium",
 	"cryo_vault",
 	"skybridge_transit",
+	"aegis_conduit",
 ]
 
 static func get_all_maps() -> Dictionary:
@@ -51,6 +52,20 @@ static func get_all_maps() -> Dictionary:
 			"props_glb": "res://assets/generated/map/map_skybridge_transit_props.glb",
 			"layout_json": "res://assets/generated/map/arena_layout_skybridge_transit.json",
 			"blueprint_svg": "res://assets/ui/maps/map_skybridge_transit.svg",
+		},
+		"aegis_conduit": {
+			"id": "aegis_conduit",
+			"name": "圣盾核心走廊 · 塔防防线",
+			"name_en": "AEGIS CONDUIT TD",
+			"size_label": "116×72m 双线塔防",
+			"is_td_map": true,
+			"accent": Color(0.18, 0.92, 1.0),
+			"tags": ["116×72m 双兵线汇流", "14 战略基座 · 6 辅助塔", "高架狙击桥 · 4 弹射垫"],
+			"desc": "专署第一人称塔防防线：双侧 S 弯兵线汇入中央咽喉直逼圣盾聚变核心，配备 14 座固定基座与高架狙击天桥，尽情突突突并呼叫毁灭级火力支援！",
+			"shell_glb": "res://assets/generated/map/map_aegis_conduit_shell.glb",
+			"props_glb": "res://assets/generated/map/map_aegis_conduit_props.glb",
+			"layout_json": "res://assets/generated/map/arena_layout_aegis_conduit.json",
+			"blueprint_svg": "res://assets/ui/maps/map_aegis_conduit.svg",
 		},
 	}
 

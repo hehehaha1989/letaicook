@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg_wmd_valkyrie_rpg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#30120e"/>
+      <stop offset="100%" stop-color="#0a0f18"/>
+    </linearGradient>
+  </defs>
+  <polygon points="64,6 116,32 116,92 64,122 12,92 12,32" fill="url(#bg_wmd_valkyrie_rpg)" stroke="#ff5238" stroke-width="4.5"/>
+  <polygon points="64,15 107,37 107,87 64,112 21,87 21,37" fill="none" stroke="#ff5238" stroke-opacity="0.38" stroke-width="2"/>
+  <path d="M22,36 L44,24 M106,36 L84,24 M22,88 L44,100 M106,88 L84,100" stroke="#ff5238" stroke-width="3" stroke-linecap="round"/>
+  <line x1="26" y1="90" x2="96" y2="34" stroke="#5c6c54" stroke-width="14" stroke-linecap="round"/><polygon points="104,26 84,32 96,46" fill="#ff3b3b"/><circle cx="52" cy="68" r="7" fill="#ffd447"/>
+</svg>

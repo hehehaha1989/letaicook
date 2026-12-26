@@ -12,8 +12,8 @@ func _assert(cond: bool, msg: String) -> void:
 
 func _initialize() -> void:
 	print("=== TEST: data_and_balance (V5) ===")
-	# 1. Verify 3 Maps, 10 Perks, 28 Weapons & Lv.25 / P5 config
-	_assert(MapCatalog.MAP_ORDER.size() == 3, "Expected 3 arenas in MapCatalog")
+	# 1. Verify 4 Maps (3 Survival + 1 Aegis TD), 10 Perks, 28 Weapons & Lv.25 / P5 config
+	_assert(MapCatalog.MAP_ORDER.size() == 4, "Expected 4 arenas in MapCatalog")
 	for mid in MapCatalog.MAP_ORDER:
 		var mc := MapCatalog.get_map(mid)
 		_assert(FileAccess.file_exists(String(mc["layout_json"])), "Missing layout JSON for map " + mid)

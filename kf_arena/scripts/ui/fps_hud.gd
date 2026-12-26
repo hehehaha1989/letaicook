@@ -8,19 +8,29 @@ var player: PlayerController = null
 var wave_director: WaveDirector = null
 var economy: EconomyManager = null
 var arena_builder: ArenaBuilder = null
+var killstreak_mgr: KillstreakManager = null
+var td_manager: TowerDefenseManager = null
 
 var minimap: MinimapControl = null
 var _quadrant_lbl: Label = null
+var _map_legend_lbl: Label = null
 var _wave_lbl: Label = null
 var _rem_lbl: Label = null
 var _sector_lbl: Label = null
 var _enemy_bar: ProgressBar = null
 var _oc_lbl: Label = null
 var _oc_bar: ProgressBar = null
+var _core_panel: PanelContainer = null
+var _core_lbl: Label = null
+var _core_bar: ProgressBar = null
+var _support_panel: PanelContainer = null
+var _support_lbl: Label = null
+var _support_bar: ProgressBar = null
 var _boss_panel: PanelContainer = null
 var _boss_name_lbl: Label = null
 var _boss_bar: ProgressBar = null
 var _killfeed_box: VBoxContainer = null
+var _hint_lbl: Label = null
 
 var _perk_crest: TextureRect = null
 var _perk_lbl: Label = null
@@ -51,6 +61,10 @@ var _reload_bar: ProgressBar = null
 var _alt_lbl: Label = null
 var _cash_lbl: Label = null
 var _cores_lbl: Label = null
+var _wmd_slots_ui: Array[Dictionary] = []
+var _streak_lbl: Label = null
+var _streak_bar: ProgressBar = null
+var _last_wmd_key: String = ""
 
 var _prompt_pc: PanelContainer = null
 var _prompt_lbl: Label = null
@@ -59,9 +73,11 @@ var _banner_timer: float = 0.0
 var _hitmarker_timer: float = 0.0
 var _hitmarker_hs: bool = false
 var _dmg_flash: float = 0.0
+var _nuke_flash_alpha: float = 0.0
 var _crosshair_spread: float = 0.0
 var _vignette: ColorRect = null
 var _oc_tint: ColorRect = null
+var _nuke_flash: ColorRect = null
 var _scope_overlay: TextureRect = null
 
 var _last_wpn_id: String = ""
@@ -108,6 +124,12 @@ func _build_hud() -> void:
 	_oc_tint.color = Color(0.10, 0.55, 0.85, 0.0)
 	_oc_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_oc_tint)
+
+	_nuke_flash = ColorRect.new()
+	_nuke_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_nuke_flash.color = Color(1.0, 0.94, 0.72, 0.0)
+	_nuke_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_nuke_flash)
 
 	_scope_overlay = TextureRect.new()
 	_scope_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -163,12 +185,12 @@ func _build_hud() -> void:
 	_quadrant_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_CYAN)
 	map_vb.add_child(_quadrant_lbl)
 
-	var legend := Label.new()
-	legend.text = "◆补给   ●敌机   ●物资"
-	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	legend.add_theme_font_size_override("font_size", 10)
-	legend.add_theme_color_override("font_color", UIStyle.TEXT_MUTED)
-	map_vb.add_child(legend)
+	_map_legend_lbl = Label.new()
+	_map_legend_lbl.text = "◆补给   ●敌机   ●物资"
+	_map_legend_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_map_legend_lbl.add_theme_font_size_override("font_size", 10)
+	_map_legend_lbl.add_theme_color_override("font_color", UIStyle.TEXT_MUTED)
+	map_vb.add_child(_map_legend_lbl)
 
 	var top_sp_l := Control.new()
 	top_sp_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -256,6 +278,52 @@ func _build_hud() -> void:
 	_boss_bar.add_theme_stylebox_override("fill", UIStyle.make_bar_fill(UIStyle.ACCENT_GOLD))
 	bvb.add_child(_boss_bar)
 
+	# V6 Aegis Core Integrity Panel (TD Mode only)
+	_core_panel = PanelContainer.new()
+	_core_panel.visible = false
+	_core_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_core_panel.add_theme_stylebox_override("panel", UIStyle.make_accent_card(UIStyle.ACCENT_CYAN, Color(0.05, 0.10, 0.16, 0.92), 4, 12, 6))
+	tc_vb.add_child(_core_panel)
+	var cvb := VBoxContainer.new()
+	cvb.add_theme_constant_override("separation", 3)
+	_core_panel.add_child(cvb)
+	_core_lbl = Label.new()
+	_core_lbl.text = "🛡 AEGIS CORE 圣盾核心 · 20 / 20"
+	_core_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_core_lbl.add_theme_font_size_override("font_size", 13)
+	_core_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_CYAN)
+	cvb.add_child(_core_lbl)
+	_core_bar = ProgressBar.new()
+	_core_bar.custom_minimum_size = Vector2(0, 10)
+	_core_bar.show_percentage = false
+	_core_bar.max_value = 20.0
+	_core_bar.value = 20.0
+	_core_bar.add_theme_stylebox_override("background", UIStyle.make_bar_bg())
+	_core_bar.add_theme_stylebox_override("fill", UIStyle.make_bar_fill(UIStyle.ACCENT_CYAN))
+	cvb.add_child(_core_bar)
+
+	# V6 Active Air/Orbital Support Telemetry Banner
+	_support_panel = PanelContainer.new()
+	_support_panel.visible = false
+	_support_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_support_panel.add_theme_stylebox_override("panel", UIStyle.make_accent_card(UIStyle.ACCENT_GOLD, Color(0.08, 0.10, 0.16, 0.92), 4, 10, 5))
+	tc_vb.add_child(_support_panel)
+	var svb := VBoxContainer.new()
+	svb.add_theme_constant_override("separation", 3)
+	_support_panel.add_child(svb)
+	_support_lbl = Label.new()
+	_support_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_support_lbl.add_theme_font_size_override("font_size", 12)
+	_support_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_GOLD)
+	svb.add_child(_support_lbl)
+	_support_bar = ProgressBar.new()
+	_support_bar.custom_minimum_size = Vector2(0, 7)
+	_support_bar.show_percentage = false
+	_support_bar.max_value = 100.0
+	_support_bar.add_theme_stylebox_override("background", UIStyle.make_bar_bg())
+	_support_bar.add_theme_stylebox_override("fill", UIStyle.make_bar_fill(UIStyle.ACCENT_CYAN))
+	svb.add_child(_support_bar)
+
 	var top_sp_r := Control.new()
 	top_sp_r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_sp_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -272,12 +340,12 @@ func _build_hud() -> void:
 	hint_pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_pc.add_theme_stylebox_override("panel", UIStyle.make_panel(Color(0.05, 0.075, 0.11, 0.78), UIStyle.BORDER_SUBTLE, 1, 5, 10, 5))
 	tr_vb.add_child(hint_pc)
-	var hl := Label.new()
-	hl.text = "[G] 投掷物  [X] 超频/疾走  [B] 军火  [Esc] 暂停"
-	hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	hl.add_theme_font_size_override("font_size", 11)
-	hl.add_theme_color_override("font_color", UIStyle.TEXT_DIM)
-	hint_pc.add_child(hl)
+	_hint_lbl = Label.new()
+	_hint_lbl.text = "[4/5/6] 战略WMD  [G] 手雷  [X] 超频  [B] 军火  [Esc] 暂停"
+	_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hint_lbl.add_theme_font_size_override("font_size", 11)
+	_hint_lbl.add_theme_color_override("font_color", UIStyle.TEXT_DIM)
+	hint_pc.add_child(_hint_lbl)
 
 	_killfeed_box = VBoxContainer.new()
 	_killfeed_box.add_theme_constant_override("separation", 4)
@@ -467,12 +535,68 @@ func _build_hud() -> void:
 	bot_sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bot_hb.add_child(bot_sp)
 
-	# --- BOTTOM-RIGHT: WEAPON, AMMO & ECONOMY CLUSTER ---
+	# --- BOTTOM-RIGHT: WMD KILLSTREAK DOCK + WEAPON, AMMO & ECONOMY CLUSTER ---
+	var br_stack := VBoxContainer.new()
+	br_stack.add_theme_constant_override("separation", 6)
+	br_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bot_hb.add_child(br_stack)
+
+	# V6 CoD-Style WMD Killstreak Slots ([4][5][6]) + Scorestreak Combo Bar
+	var wmd_pc := PanelContainer.new()
+	wmd_pc.custom_minimum_size = Vector2(430, 0)
+	wmd_pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wmd_pc.add_theme_stylebox_override("panel", UIStyle.make_accent_card(UIStyle.ACCENT_CRIMSON, Color(0.055, 0.075, 0.12, 0.88), 4, 10, 6))
+	br_stack.add_child(wmd_pc)
+	var wmd_vb := VBoxContainer.new()
+	wmd_vb.add_theme_constant_override("separation", 4)
+	wmd_pc.add_child(wmd_vb)
+
+	var st_hb := HBoxContainer.new()
+	st_hb.add_theme_constant_override("separation", 8)
+	wmd_vb.add_child(st_hb)
+	_streak_lbl = Label.new()
+	_streak_lbl.text = "连杀积分 0 / 450 ➔ 免费核弹筒"
+	_streak_lbl.add_theme_font_size_override("font_size", 10)
+	_streak_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_GOLD)
+	st_hb.add_child(_streak_lbl)
+	_streak_bar = ProgressBar.new()
+	_streak_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_streak_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_streak_bar.custom_minimum_size = Vector2(0, 6)
+	_streak_bar.show_percentage = false
+	_streak_bar.max_value = 100.0
+	_streak_bar.add_theme_stylebox_override("background", UIStyle.make_bar_bg())
+	_streak_bar.add_theme_stylebox_override("fill", UIStyle.make_bar_fill(UIStyle.ACCENT_GOLD))
+	st_hb.add_child(_streak_bar)
+
+	var ks_hb := HBoxContainer.new()
+	ks_hb.add_theme_constant_override("separation", 6)
+	wmd_vb.add_child(ks_hb)
+	_wmd_slots_ui.clear()
+	for s_i in range(3):
+		var spc := PanelContainer.new()
+		spc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		spc.add_theme_stylebox_override("panel", _sb_slot_empty)
+		ks_hb.add_child(spc)
+		var shb := HBoxContainer.new()
+		shb.add_theme_constant_override("separation", 5)
+		spc.add_child(shb)
+		var ico := UIStyle.make_icon_rect(null, Vector2(22, 22))
+		ico.visible = false
+		shb.add_child(ico)
+		var lbl := Label.new()
+		lbl.text = "[%d] WMD空" % (s_i + 4)
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.add_theme_font_size_override("font_size", 11)
+		lbl.add_theme_color_override("font_color", UIStyle.TEXT_MUTED)
+		shb.add_child(lbl)
+		_wmd_slots_ui.append({"pc": spc, "ico": ico, "lbl": lbl})
+
 	var br_pc := PanelContainer.new()
 	br_pc.custom_minimum_size = Vector2(430, 0)
 	br_pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	br_pc.add_theme_stylebox_override("panel", UIStyle.make_accent_card(UIStyle.ACCENT_AMBER, Color(0.055, 0.08, 0.125, 0.90), 5, 14, 12))
-	bot_hb.add_child(br_pc)
+	br_stack.add_child(br_pc)
 
 	var br_vb := VBoxContainer.new()
 	br_vb.add_theme_constant_override("separation", 5)
@@ -565,12 +689,24 @@ func _build_hud() -> void:
 	_cash_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_MINT)
 	econ_hb.add_child(_cash_lbl)
 
-func bind(p_player: PlayerController, p_wd: WaveDirector, p_econ: EconomyManager, p_builder: ArenaBuilder) -> void:
+func bind(p_player: PlayerController, p_wd: WaveDirector, p_econ: EconomyManager, p_builder: ArenaBuilder, p_ks: KillstreakManager = null, p_td: TowerDefenseManager = null) -> void:
 	player = p_player
 	wave_director = p_wd
 	economy = p_econ
 	arena_builder = p_builder
-	minimap.bind(arena_builder, player, wave_director)
+	killstreak_mgr = p_ks
+	td_manager = p_td
+	minimap.bind(arena_builder, player, wave_director, td_manager, killstreak_mgr)
+	if _core_panel != null:
+		_core_panel.visible = (td_manager != null)
+	if _hint_lbl != null and td_manager != null:
+		_hint_lbl.text = "[F] 建塔  [Tab] 俯瞰  [4/5/6] 战略WMD  [B] 军火  [Esc] 暂停"
+	if _map_legend_lbl != null and td_manager != null:
+		_map_legend_lbl.text = "★核心  ■防塔  ●敌潮  ✚武直"
+	if killstreak_mgr != null:
+		killstreak_mgr.active_support_updated.connect(_on_support_telemetry)
+		killstreak_mgr.nuke_flash_triggered.connect(func(v: float): _nuke_flash_alpha = maxf(_nuke_flash_alpha, v))
+		killstreak_mgr.wmd_arm_changed.connect(func(_id: String, _sh: int): _last_wmd_key = "")
 	player.hud_event.connect(push_banner)
 	player.hitmarker_triggered.connect(_on_hitmarker)
 	player.weapon_changed.connect(func(_wid: String, eff: Dictionary): _cached_eff = eff; _last_slot_key = "")
@@ -622,6 +758,10 @@ func spawn_damage_number(world_pos: Vector3, amount: float, is_hs: bool, tag: St
 		lbl.text = "%d 🗼" % val_i
 		lbl.add_theme_font_size_override("font_size", 15)
 		lbl.add_theme_color_override("font_color", UIStyle.ACCENT_AMBER)
+	elif tag == "CHOPPER":
+		lbl.text = "%d 🚁" % val_i
+		lbl.add_theme_font_size_override("font_size", 17)
+		lbl.add_theme_color_override("font_color", UIStyle.ACCENT_CYAN)
 	elif tag in ["STOMP", "RAM", "BASS"]:
 		lbl.text = "%d 👟" % val_i
 		lbl.add_theme_font_size_override("font_size", 18)
@@ -692,7 +832,20 @@ func _on_hitmarker(is_hs: bool, _is_kill: bool) -> void:
 	_hitmarker_hs = is_hs
 	_hitmarker_timer = 0.18
 
+func _on_support_telemetry(status_text: String, progress: float, accent: Color) -> void:
+	if _support_panel == null:
+		return
+	_support_panel.visible = (status_text != "")
+	if status_text != "":
+		_support_lbl.text = status_text
+		_support_lbl.add_theme_color_override("font_color", accent)
+		_support_bar.value = clampf(progress * 100.0, 0.0, 100.0)
+
 func _process(delta: float) -> void:
+	if _nuke_flash_alpha > 0.0:
+		_nuke_flash_alpha = maxf(0.0, _nuke_flash_alpha - delta * 0.72)
+		if _nuke_flash != null:
+			_nuke_flash.color.a = _nuke_flash_alpha
 	if _banner_timer > 0.0:
 		_banner_timer -= delta
 		_banner_lbl.modulate.a = clampf(_banner_timer * 1.4, 0.0, 1.0)
@@ -752,10 +905,17 @@ func _refresh_labels(delta: float) -> void:
 	_enemy_bar.max_value = total_e
 	_enemy_bar.value = rem_e if st_name == "COMBAT" else 0
 	if st_name == "PREP":
-		_rem_lbl.text = "倒计时 %.1fs" % maxf(0.0, wave_director.timer)
-		_rem_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_CYAN)
+		if wave_director.is_td_mode:
+			_rem_lbl.text = "布防中 · 按 [Enter] 发起第 %d 波" % wave_director.get_upcoming_wave_number()
+			_rem_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_MINT)
+		else:
+			_rem_lbl.text = "倒计时 %.1fs" % maxf(0.0, wave_director.timer)
+			_rem_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_CYAN)
 	elif st_name == "TRADER_INTERMISSION":
-		_rem_lbl.text = "军火整备 %.0fs [Enter]" % maxf(0.0, wave_director.timer)
+		if wave_director.is_td_mode:
+			_rem_lbl.text = "波间整备 (不限时) · 按 [Enter] 发起第 %d 波" % wave_director.get_upcoming_wave_number()
+		else:
+			_rem_lbl.text = "军火整备 %.0fs [Enter]" % maxf(0.0, wave_director.timer)
 		_rem_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_MINT)
 	elif st_name == "COMBAT":
 		_rem_lbl.text = "敌机剩余 %d" % rem_e
@@ -763,9 +923,16 @@ func _refresh_labels(delta: float) -> void:
 	else:
 		_rem_lbl.text = "ALL CLEAR"
 
-	_sector_lbl.visible = (st_name == "COMBAT")
-	if st_name == "COMBAT":
-		_sector_lbl.text = "⚠ 敌群突破方向：%s" % wave_director.active_sector_label
+	if wave_director.is_td_mode:
+		_sector_lbl.visible = (st_name in ["PREP", "TRADER_INTERMISSION"])
+		if _sector_lbl.visible:
+			_sector_lbl.text = "📋 " + wave_director.get_next_wave_intel_summary()
+			_sector_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_CYAN)
+	else:
+		_sector_lbl.visible = (st_name == "COMBAT")
+		if st_name == "COMBAT":
+			_sector_lbl.text = "⚠ 敌群突破方向：%s" % wave_director.active_sector_label
+			_sector_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_AMBER)
 
 	_oc_bar.max_value = 100.0
 	_oc_bar.value = 100.0 if wave_director.oc_active else wave_director.oc_gauge
@@ -782,6 +949,55 @@ func _refresh_labels(delta: float) -> void:
 		_oc_lbl.text = "OVERCLOCK %d%% · 爆头充能 (≥75%%[X])" % int(wave_director.oc_gauge)
 		_oc_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_CYAN)
 	_oc_tint.color.a = lerpf(_oc_tint.color.a, 0.14 if wave_director.oc_active else (0.04 if player.overdrive_timer > 0.0 else 0.0), minf(1.0, delta * 8.0))
+
+	# V6 Aegis Core Integrity HUD update
+	if td_manager != null and _core_panel != null:
+		_core_panel.visible = true
+		_core_bar.max_value = TowerDefenseManager.MAX_CORE_HP
+		_core_bar.value = td_manager.core_hp
+		_core_lbl.text = "🛡 AEGIS CORE 圣盾核心 · %d / %d  |  已建防御塔 %d/14" % [
+			td_manager.core_hp, TowerDefenseManager.MAX_CORE_HP, td_manager.get_built_tower_count()
+		]
+		var ccol := UIStyle.ACCENT_CRIMSON if td_manager.core_hp <= 6 else (UIStyle.ACCENT_AMBER if td_manager.core_hp <= 12 else UIStyle.ACCENT_CYAN)
+		_core_lbl.add_theme_color_override("font_color", ccol)
+
+	# V6 Scorestreak Combo & [4/5/6] WMD Killstreak Slots update
+	if _streak_lbl != null and economy != null:
+		var sinfo := economy.get_next_scorestreak_info()
+		var next_cfg := KillstreakCatalog.get_item(String(sinfo["id"]))
+		var combo_s := ("  🔥连杀 ×%d" % economy.kill_combo) if economy.kill_combo >= 2 else ""
+		_streak_lbl.text = "连杀积分 %d/%d ➔ 免费%s%s" % [int(sinfo["points"]), int(sinfo["target"]), String(next_cfg["short"]), combo_s]
+		_streak_bar.value = float(sinfo["pct"]) * 100.0
+
+		var armed_id := killstreak_mgr.armed_ks_id if killstreak_mgr != null else ""
+		var wmd_key := "%s|%s:%d|%s:%d|%s:%d" % [
+			armed_id,
+			economy.get_wmd_slot_id(0), economy.get_wmd_charges(economy.get_wmd_slot_id(0)),
+			economy.get_wmd_slot_id(1), economy.get_wmd_charges(economy.get_wmd_slot_id(1)),
+			economy.get_wmd_slot_id(2), economy.get_wmd_charges(economy.get_wmd_slot_id(2)),
+		]
+		if wmd_key != _last_wmd_key:
+			_last_wmd_key = wmd_key
+			for i in range(mini(3, _wmd_slots_ui.size())):
+				var ui_s: Dictionary = _wmd_slots_ui[i]
+				var spc: PanelContainer = ui_s["pc"]
+				var ico: TextureRect = ui_s["ico"]
+				var lbl: Label = ui_s["lbl"]
+				var kid := economy.get_wmd_slot_id(i)
+				if kid == "":
+					ico.visible = false
+					lbl.text = "[%d] WMD空" % (i + 4)
+					lbl.add_theme_color_override("font_color", UIStyle.TEXT_MUTED)
+					spc.add_theme_stylebox_override("panel", _sb_slot_empty)
+				else:
+					var kcfg := KillstreakCatalog.get_item(kid)
+					var cnt := economy.get_wmd_charges(kid)
+					ico.texture = UIStyle.load_icon(String(kcfg["icon_svg"]))
+					ico.visible = true
+					var is_arm := (kid == armed_id)
+					lbl.text = "[%d] %s ×%d" % [i + 4, String(kcfg["short"]), cnt]
+					lbl.add_theme_color_override("font_color", Color.WHITE if is_arm else kcfg["accent"])
+					spc.add_theme_stylebox_override("panel", _sb_slot_active if is_arm else _sb_slot_idle)
 
 	if is_instance_valid(wave_director.boss_ref):
 		_boss_panel.visible = true
@@ -867,7 +1083,8 @@ func _refresh_labels(delta: float) -> void:
 	# Diff-guarded Buff Pills (rebuilt ONLY when buff state changes — zero 60Hz widget churn!)
 	var od_sec := int(ceil(player.overdrive_timer))
 	var dodge := int(round(player.get_current_dodge_chance() * 100.0))
-	var buff_key := "%d|%d|%d|%d|%d|%d|%d|%d" % [
+	var in_beacon := (td_manager != null and td_manager.player_in_beacon)
+	var buff_key := "%d|%d|%d|%d|%d|%d|%d|%d|%d" % [
 		od_sec,
 		player.rack_stacks,
 		1 if player.inspire_timer > 0.0 else 0,
@@ -876,11 +1093,14 @@ func _refresh_labels(delta: float) -> void:
 		1 if player.is_blocking else 0,
 		1 if player.near_turret_aura else 0,
 		int(ceil(player.stride_surge_timer)),
+		1 if in_beacon else 0,
 	]
 	if buff_key != _last_buff_key:
 		_last_buff_key = buff_key
 		for c in _buffs_row.get_children():
 			c.queue_free()
+		if in_beacon:
+			_buffs_row.add_child(UIStyle.make_pill("🗼补给光环", UIStyle.ACCENT_MINT, 11))
 		if od_sec > 0:
 			_buffs_row.add_child(UIStyle.make_pill("⚡狂飙%ds" % od_sec, UIStyle.ACCENT_GOLD, 11))
 		if player.stride_surge_timer > 0.0:
@@ -1017,6 +1237,14 @@ func _draw() -> void:
 		draw_line(seg[0], seg[1], shadow, 4.0)
 		draw_line(seg[0], seg[1], col, 2.0)
 	draw_circle(c, 2.0, UIStyle.ACCENT_CYAN)
+
+	if killstreak_mgr != null and killstreak_mgr.is_armed():
+		var kcfg := KillstreakCatalog.get_item(killstreak_mgr.armed_ks_id)
+		var acc: Color = kcfg["accent"]
+		draw_arc(c, 22.0, 0.0, TAU, 24, acc, 2.2)
+		var fnt := ThemeDB.fallback_font
+		var hint_s := "[左键] 确认打击 · [右键] 取消"
+		draw_string(fnt, c + Vector2(-92.0, 44.0), hint_s, HORIZONTAL_ALIGNMENT_CENTER, -1, 13, acc)
 
 	if _hitmarker_timer > 0.0:
 		var hc := UIStyle.ACCENT_GOLD if _hitmarker_hs else Color.WHITE

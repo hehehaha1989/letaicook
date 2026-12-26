@@ -23,6 +23,7 @@ var _tab_views: Array[Control] = []
 var _shop_grid: GridContainer = null
 var _mod_list: VBoxContainer = null
 var _util_box: VBoxContainer = null
+var _wmd_grid: GridContainer = null
 var _exchange_status: Label = null
 var _exchange_preview: Label = null
 var _skip_btn: Button = null
@@ -83,8 +84,8 @@ func _build_ui() -> void:
 	nav_hb.add_theme_constant_override("separation", 8)
 	root_vb.add_child(nav_hb)
 
-	for idx in range(4):
-		var labels := ["军火商店 (24武器)", "改枪工作台 (4轨+套件)", "战术军备 (护甲/手雷)", "黑市兑换 (1000:1)"]
+	for idx in range(5):
+		var labels := ["军火商店 (28武器)", "改枪工作台", "战术军备 (甲/雷)", "🚀 战略支援 WMD (6)", "黑市兑换 (1000:1)"]
 		var b := Button.new()
 		b.text = labels[idx]
 		var icap: int = idx
@@ -111,10 +112,10 @@ func _build_ui() -> void:
 	nav_hb.add_child(_repair_btn)
 
 	_skip_btn = Button.new()
-	_skip_btn.text = "▶ 跳过整备 · 立即开战"
+	_skip_btn.text = "▶ 发起下一波 [Enter]"
 	UIStyle.style_cta_button(_skip_btn, UIStyle.ACCENT_MINT, 14)
 	_skip_btn.pressed.connect(func():
-		if wave_director != null and wave_director.state == WaveDirector.State.TRADER_INTERMISSION:
+		if wave_director != null and (wave_director.state == WaveDirector.State.TRADER_INTERMISSION or (wave_director.is_td_mode and wave_director.state == WaveDirector.State.PREP)):
 			wave_director.skip_intermission()
 		visible = false
 		closed.emit()
@@ -171,7 +172,33 @@ func _build_ui() -> void:
 	_util_box.add_theme_constant_override("separation", 12)
 	util_scroll.add_child(_util_box)
 
-	# View 3: Black Market Exchange (1000:1)
+	# View 3: V6 Tactical Support / CoD Killstreak WMD Ordnance!
+	var wmd_v := VBoxContainer.new()
+	wmd_v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	wmd_v.add_theme_constant_override("separation", 10)
+	stack.add_child(wmd_v)
+
+	var wmd_hdr := PanelContainer.new()
+	wmd_hdr.add_theme_stylebox_override("panel", UIStyle.make_accent_card(UIStyle.ACCENT_CRIMSON, UIStyle.BG_CARD, 4, 14, 10))
+	wmd_v.add_child(wmd_hdr)
+	var whl := Label.new()
+	whl.text = "TACTICAL SUPPORT & WMD // 一次性大规模杀伤性武器（购买后自动装入 [4] [5] [6] 战术支援槽，也可通过连续击杀积分免费解锁！）"
+	whl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	whl.add_theme_font_size_override("font_size", 14)
+	whl.add_theme_color_override("font_color", UIStyle.ACCENT_GOLD)
+	wmd_hdr.add_child(whl)
+
+	var wmd_scroll := ScrollContainer.new()
+	wmd_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	wmd_v.add_child(wmd_scroll)
+	_wmd_grid = GridContainer.new()
+	_wmd_grid.columns = 2
+	_wmd_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wmd_grid.add_theme_constant_override("h_separation", 12)
+	_wmd_grid.add_theme_constant_override("v_separation", 12)
+	wmd_scroll.add_child(_wmd_grid)
+
+	# View 4: Black Market Exchange (1000:1)
 	var ex_pc := PanelContainer.new()
 	ex_pc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ex_pc.add_theme_stylebox_override("panel", UIStyle.make_accent_card(UIStyle.ACCENT_GOLD, UIStyle.BG_CARD, 5, 24, 20))
@@ -223,12 +250,12 @@ func _build_ui() -> void:
 	_exchange_status.add_theme_color_override("font_color", UIStyle.ACCENT_MINT)
 	ex_vb.add_child(_exchange_status)
 
-	_tab_views = [shop_v, mod_scroll, util_scroll, ex_pc]
+	_tab_views = [shop_v, mod_scroll, util_scroll, wmd_v, ex_pc]
 	_switch_tab(0)
 
 func _switch_tab(idx: int) -> void:
 	_active_tab = clampi(idx, 0, _tab_views.size() - 1)
-	var cols := [UIStyle.ACCENT_CYAN, UIStyle.ACCENT_AMBER, UIStyle.ACCENT_MINT, UIStyle.ACCENT_GOLD]
+	var cols := [UIStyle.ACCENT_CYAN, UIStyle.ACCENT_AMBER, UIStyle.ACCENT_MINT, UIStyle.ACCENT_CRIMSON, UIStyle.ACCENT_GOLD]
 	for i in range(_tab_views.size()):
 		_tab_views[i].visible = (i == _active_tab)
 		UIStyle.style_nav_tab(_tab_btns[i], i == _active_tab, cols[i])
@@ -259,7 +286,10 @@ func refresh_all() -> void:
 	_cores_lbl.text = "%d 核心" % (int(sm.vault_cores) if sm != null else 0)
 	_fill_ammo_btn.text = "满弹 ($%d)" % economy.fill_all_ammo_cost()
 	_repair_btn.text = "修甲 ($%d)" % economy.repair_armor_cost()
-	_skip_btn.visible = (wave_director != null and wave_director.state == WaveDirector.State.TRADER_INTERMISSION)
+	var can_launch := (wave_director != null and (wave_director.state == WaveDirector.State.TRADER_INTERMISSION or (wave_director.is_td_mode and wave_director.state == WaveDirector.State.PREP)))
+	_skip_btn.visible = can_launch
+	if can_launch and wave_director != null:
+		_skip_btn.text = "▶ 发起第 %d 波 [Enter]" % wave_director.get_upcoming_wave_number()
 
 	for fid in _filter_btns.keys():
 		UIStyle.style_button(_filter_btns[fid], UIStyle.ACCENT_AMBER if fid == _filter_cat else Color(0.32, 0.38, 0.48), 12)
@@ -272,6 +302,70 @@ func refresh_all() -> void:
 	_rebuild_shop()
 	_rebuild_mods()
 	_rebuild_utility()
+	_rebuild_wmd()
+
+func _rebuild_wmd() -> void:
+	if _wmd_grid == null or economy == null:
+		return
+	for c in _wmd_grid.get_children():
+		c.queue_free()
+
+	for ks_id in KillstreakCatalog.KS_ORDER:
+		var cfg := KillstreakCatalog.get_item(ks_id)
+		var acc: Color = cfg["accent"]
+		var price := economy.get_killstreak_price(ks_id)
+		var owned_cnt := economy.get_wmd_charges(ks_id)
+		var slot_idx := economy.wmd_slots.find(ks_id)
+		var slot_tag := ("  [热键 %d]" % (slot_idx + 4)) if (slot_idx >= 0 and owned_cnt > 0) else ""
+
+		var pc := PanelContainer.new()
+		pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pc.add_theme_stylebox_override("panel", UIStyle.make_accent_card(acc, UIStyle.BG_CARD, 4, 14, 10))
+		_wmd_grid.add_child(pc)
+
+		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 6)
+		pc.add_child(vb)
+
+		var top := HBoxContainer.new()
+		top.add_theme_constant_override("separation", 10)
+		vb.add_child(top)
+		top.add_child(UIStyle.make_icon_rect(UIStyle.load_icon(String(cfg["icon_svg"])), Vector2(56, 56)))
+
+		var ivb := VBoxContainer.new()
+		ivb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(ivb)
+		var nl := Label.new()
+		nl.text = "T%d · %s%s" % [int(cfg["tier"]), String(cfg["name"]), slot_tag]
+		nl.add_theme_font_size_override("font_size", 15)
+		nl.add_theme_color_override("font_color", acc)
+		ivb.add_child(nl)
+
+		var dl := Label.new()
+		dl.text = String(cfg["desc"])
+		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		dl.add_theme_font_size_override("font_size", 12)
+		dl.add_theme_color_override("font_color", UIStyle.TEXT_DIM)
+		ivb.add_child(dl)
+
+		var act := HBoxContainer.new()
+		act.add_theme_constant_override("separation", 8)
+		vb.add_child(act)
+		act.add_child(UIStyle.make_pill("已携带 ×%d" % owned_cnt, UIStyle.ACCENT_MINT if owned_cnt > 0 else UIStyle.TEXT_MUTED, 11))
+		act.add_child(UIStyle.make_pill("连杀 %d分 免费送" % int(cfg["score_req"]), UIStyle.ACCENT_GOLD, 11))
+
+		var b := Button.new()
+		b.text = "采购呼叫权限  $%d" % price
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.disabled = economy.cash < price
+		UIStyle.style_button(b, acc, 13)
+		var kcap: String = ks_id
+		b.pressed.connect(func():
+			if economy.buy_killstreak(kcap):
+				if player != null: player.play_sfx("cash", -3.0)
+				refresh_all()
+		)
+		act.add_child(b)
 
 func _rebuild_utility() -> void:
 	if _util_box == null or economy == null:

@@ -135,7 +135,7 @@ func _build_ui() -> void:
 	var map_h_row := HBoxContainer.new()
 	map_vb.add_child(map_h_row)
 	var map_h := Label.new()
-	map_h.text = "ARENA SELECT // 作战地图选择 (3 张大型战场)"
+	map_h.text = "ARENA SELECT // 作战地图选择 (3生存 + 1塔防)"
 	map_h.add_theme_font_size_override("font_size", 14)
 	map_h.add_theme_color_override("font_color", UIStyle.ACCENT_AMBER)
 	map_h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -187,21 +187,28 @@ func _build_ui() -> void:
 		_diff_btns[did] = {"btn": b, "col": dpair[2]}
 
 	var ml := Label.new()
-	ml.text = "MISSION LENGTH // 波次长度"
+	ml.text = "GAME MODE // 玩法模式（生存 / 第一人称塔防）"
 	ml.add_theme_font_size_override("font_size", 13)
 	ml.add_theme_color_override("font_color", UIStyle.TEXT_DIM)
 	diff_vb.add_child(ml)
 
-	var m_row := HBoxContainer.new()
-	m_row.add_theme_constant_override("separation", 8)
-	diff_vb.add_child(m_row)
-	for mpair in [["standard_5w", "标准 5 波 + 巨神 Boss"], ["endless", "无尽清剿 Endless"]]:
+	var m_grid := GridContainer.new()
+	m_grid.columns = 2
+	m_grid.add_theme_constant_override("h_separation", 6)
+	m_grid.add_theme_constant_override("v_separation", 6)
+	diff_vb.add_child(m_grid)
+	for mpair in [
+		["standard_5w", "标准 5 波生存"],
+		["endless", "无尽清剿 Endless"],
+		["aegis_td", "★ 圣盾防线 10波塔防"],
+		["aegis_td_endless", "★ 圣盾防线 无尽塔防"],
+	]:
 		var b := Button.new()
 		b.text = mpair[1]
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var mid: String = mpair[0]
 		b.pressed.connect(func(): _select_mode(mid))
-		m_row.add_child(b)
+		m_grid.add_child(b)
 		_mode_btns[mid] = b
 
 	var spacer := Control.new()
@@ -227,6 +234,11 @@ func _select_map(mid: String) -> void:
 	var sm := _sm()
 	if sm != null:
 		sm.selected_map = mid
+		var mcfg := MapCatalog.get_map(mid)
+		if bool(mcfg.get("is_td_map", false)) and not (String(sm.selected_mode) in ["aegis_td", "aegis_td_endless"]):
+			sm.selected_mode = "aegis_td"
+		elif not bool(mcfg.get("is_td_map", false)) and String(sm.selected_mode) in ["aegis_td", "aegis_td_endless"]:
+			sm.selected_mode = "standard_5w"
 		sm.write_save()
 	refresh()
 
@@ -241,6 +253,10 @@ func _select_mode(mid: String) -> void:
 	var sm := _sm()
 	if sm != null:
 		sm.selected_mode = mid
+		if mid in ["aegis_td", "aegis_td_endless"]:
+			sm.selected_map = "aegis_conduit"
+		elif String(sm.selected_map) == "aegis_conduit":
+			sm.selected_map = "foundry_atrium"
 		sm.write_save()
 	refresh()
 
@@ -471,4 +487,5 @@ func refresh() -> void:
 		UIStyle.style_button(btn, col if did == diff else Color(0.32, 0.38, 0.48), 12)
 	for mid in _mode_btns.keys():
 		var btn: Button = _mode_btns[mid]
-		UIStyle.style_button(btn, UIStyle.ACCENT_CYAN if mid == mode else Color(0.32, 0.38, 0.48), 13)
+		var mcol := UIStyle.ACCENT_GOLD if mid in ["aegis_td", "aegis_td_endless"] else UIStyle.ACCENT_CYAN
+		UIStyle.style_button(btn, mcol if mid == mode else Color(0.32, 0.38, 0.48), 12)

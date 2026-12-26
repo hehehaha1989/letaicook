@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg_tw_mortar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2e150c"/>
+      <stop offset="100%" stop-color="#0a0f18"/>
+    </linearGradient>
+  </defs>
+  <polygon points="64,6 116,32 116,92 64,122 12,92 12,32" fill="url(#bg_tw_mortar)" stroke="#ff6224" stroke-width="4.5"/>
+  <polygon points="64,15 107,37 107,87 64,112 21,87 21,37" fill="none" stroke="#ff6224" stroke-opacity="0.38" stroke-width="2"/>
+  <path d="M22,36 L44,24 M106,36 L84,24 M22,88 L44,100 M106,88 L84,100" stroke="#ff6224" stroke-width="3" stroke-linecap="round"/>
+  <rect x="32" y="62" width="64" height="36" rx="5" fill="#2d2624" stroke="#ff6224" stroke-width="3"/><rect x="38" y="28" width="16" height="38" rx="3" fill="#ff9428"/><rect x="56" y="22" width="16" height="44" rx="3" fill="#ffd447"/><rect x="74" y="28" width="16" height="38" rx="3" fill="#ff9428"/>
+</svg>

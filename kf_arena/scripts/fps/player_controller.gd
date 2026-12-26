@@ -27,6 +27,8 @@ var economy: EconomyManager = null
 var sfx: SfxSynth = null
 var world_effects_root: Node = null
 var perk_mods: Dictionary = {}
+var killstreak_mgr: KillstreakManager = null
+var td_manager: TowerDefenseManager = null
 
 var max_hp: float = 100.0
 var hp: float = 100.0
@@ -262,11 +264,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_cycle_slot(1)
 	if event.is_action_pressed("slot_1"):
+		if killstreak_mgr != null: killstreak_mgr.cancel_arm()
 		switch_to_slot("secondary")
 	elif event.is_action_pressed("slot_2"):
+		if killstreak_mgr != null: killstreak_mgr.cancel_arm()
 		switch_to_slot("primary")
 	elif event.is_action_pressed("slot_3"):
+		if killstreak_mgr != null: killstreak_mgr.cancel_arm()
 		switch_to_slot("special")
+	elif event.is_action_pressed("slot_4"):
+		if killstreak_mgr != null: killstreak_mgr.arm_slot(0)
+	elif event.is_action_pressed("slot_5"):
+		if killstreak_mgr != null: killstreak_mgr.arm_slot(1)
+	elif event.is_action_pressed("slot_6"):
+		if killstreak_mgr != null: killstreak_mgr.arm_slot(2)
 	elif event.is_action_pressed("reload"):
 		start_reload()
 	elif event.is_action_pressed("quick_heal"):
@@ -365,37 +376,47 @@ func _physics_process(delta: float) -> void:
 	var can_move_focus := PerkCatalog.has_talent(perk_mods.get("talents", []), "mk_mobility")
 	_focus_active = (float(perk_mods.get("focus_dmg_bonus", 0.0)) > 0.0) and (is_crouching or flat_speed < (3.8 if can_move_focus else 1.4))
 
-	# ADS, Alt-Fire, Melee Parry, Engineer Turret-Link & Strider Flash-Burst
-	var eff := get_current_eff_stats()
-	var alt_mode := String(eff["alt_fire"])
-	if alt_mode == "heal_dart":
+	# V6 WMD Killstreak Armed Mode (Left-Click Confirm Strike / Fire Valkyrie RPG, Right-Click Cancel!)
+	if killstreak_mgr != null and killstreak_mgr.is_armed():
 		is_ads = false
 		is_blocking = false
 		if Input.is_action_just_pressed("alt_fire"):
-			fire_heal_dart()
-	elif alt_mode == "turret_link":
-		is_ads = false
-		is_blocking = false
-		if Input.is_action_just_pressed("alt_fire"):
-			fire_turret_link()
-	elif alt_mode == "stride_burst":
-		is_ads = false
-		is_blocking = false
-		if Input.is_action_just_pressed("alt_fire"):
-			fire_stride_burst()
-	elif alt_mode == "melee_parry":
-		is_ads = false
-		var was_blocking := is_blocking
-		is_blocking = Input.is_action_pressed("alt_fire")
-		if was_blocking and not is_blocking and PerkCatalog.has_talent(perk_mods.get("talents", []), "bz_parry_fury"):
-			_parry_fury_timer = 4.0
+			killstreak_mgr.cancel_arm()
+		elif Input.is_action_just_pressed("fire"):
+			killstreak_mgr.confirm_armed_fire()
 	else:
-		is_blocking = false
-		is_ads = Input.is_action_pressed("alt_fire")
+		# ADS, Alt-Fire, Melee Parry, Engineer Turret-Link & Strider Flash-Burst
+		var eff := get_current_eff_stats()
+		var alt_mode := String(eff["alt_fire"])
+		if alt_mode == "heal_dart":
+			is_ads = false
+			is_blocking = false
+			if Input.is_action_just_pressed("alt_fire"):
+				fire_heal_dart()
+		elif alt_mode == "turret_link":
+			is_ads = false
+			is_blocking = false
+			if Input.is_action_just_pressed("alt_fire"):
+				fire_turret_link()
+		elif alt_mode == "stride_burst":
+			is_ads = false
+			is_blocking = false
+			if Input.is_action_just_pressed("alt_fire"):
+				fire_stride_burst()
+		elif alt_mode == "melee_parry":
+			is_ads = false
+			var was_blocking := is_blocking
+			is_blocking = Input.is_action_pressed("alt_fire")
+			if was_blocking and not is_blocking and PerkCatalog.has_talent(perk_mods.get("talents", []), "bz_parry_fury"):
+				_parry_fury_timer = 4.0
+		else:
+			is_blocking = false
+			is_ads = Input.is_action_pressed("alt_fire")
 
+	var eff_fov := get_current_eff_stats()
 	var sm_fov := get_node_or_null("/root/SaveManager")
 	var base_fov: float = float(sm_fov.camera_fov) if sm_fov != null else 80.0
-	var target_fov := (base_fov * 0.62) if (is_ads and String(eff["category"]) == "sniper") else ((base_fov * 0.82) if is_ads else base_fov)
+	var target_fov := (base_fov * 0.62) if (is_ads and String(eff_fov["category"]) == "sniper") else ((base_fov * 0.82) if is_ads else base_fov)
 	if overdrive_timer > 0.0 and not is_ads:
 		target_fov += 4.5
 	camera.fov = lerpf(camera.fov, target_fov, minf(1.0, dt * 14.0))
@@ -405,9 +426,9 @@ func _physics_process(delta: float) -> void:
 		viewmodel.is_reloading = (_reload_timer > 0.0)
 		viewmodel.add_walk_bob(flat_speed / BASE_MOVE_SPEED, dt)
 
-	# Firing / Melee Swinging
-	if Input.is_action_pressed("fire") and _fire_cd <= 0.0 and _reload_timer <= 0.0:
-		var is_melee_w := String(eff["category"]) == "melee"
+	# Firing / Melee Swinging (skipped while WMD Killstreak is armed!)
+	if (killstreak_mgr == null or not killstreak_mgr.is_armed()) and Input.is_action_pressed("fire") and _fire_cd <= 0.0 and _reload_timer <= 0.0:
+		var is_melee_w := String(eff_fov["category"]) == "melee"
 		if is_melee_w or not is_sprinting or bool(perk_mods.get("sprint_shoot", false)):
 			fire_current_weapon()
 
@@ -446,6 +467,8 @@ func _tick_timers_and_passives(dt: float, real_dt: float = -1.0) -> void:
 		var extra_rel := 1.0
 		if overdrive_timer > 0.0: extra_rel *= 1.35
 		if near_turret_aura: extra_rel *= (1.35 if bool(perk_mods.get("turret_ammo_fab", false)) else 1.15)
+		if td_manager != null and td_manager.player_in_beacon:
+			extra_rel *= (1.0 + td_manager.beacon_fire_rate_bonus)
 		if current_move_speed >= 9.5 and float(perk_mods.get("stride_aero_rate", 0.0)) > 0.0:
 			extra_rel *= (1.0 + float(perk_mods.get("stride_aero_rate", 0.0)))
 		var reload_step := (rdt * 2.4) if overclock_active else (dt * extra_rel)
@@ -556,10 +579,13 @@ func fire_current_weapon() -> bool:
 			or (String(perk_mods.get("perk_id", "")) == "pyro" and PerkCatalog.has_talent(perk_mods.get("talents", []), "pyro_inferno") and fmode == "flame")
 		)
 		var saw_save := (fmode == "melee_saw" and PerkCatalog.has_talent(perk_mods.get("talents", []), "bz_frenzy") and randf() < 0.5)
-		if not inf_mag and not saw_save:
+		var beacon_save := (td_manager != null and td_manager.beacon_ammo_save_chance > 0.0 and randf() < td_manager.beacon_ammo_save_chance)
+		if not inf_mag and not saw_save and not beacon_save:
 			entry["mag"] = int(entry["mag"]) - 1
 
 	var rate := float(eff["fire_rate"])
+	if td_manager != null and td_manager.player_in_beacon:
+		rate *= (1.0 + td_manager.beacon_fire_rate_bonus)
 	if overdrive_timer > 0.0:
 		rate *= 1.35
 	if inspire_timer > 0.0:
@@ -1319,6 +1345,26 @@ func fire_turret_link() -> bool:
 		play_sfx("heal", -4.0)
 		hud_event.emit("🔧 远程维修 + 炮塔超频!", Color(0.24, 0.94, 1.0))
 		return true
+
+	# V6 Engineer Synergy: Remotely Overclock any Aegis TD Defense Tower (+45% fire rate +20% dmg!)
+	if is_inside_tree():
+		var best_td: DefenseTower = null
+		var best_td_dot := 0.86
+		for node in get_tree().get_nodes_in_group("td_towers"):
+			if is_instance_valid(node) and node is DefenseTower:
+				var tp := (node as DefenseTower).global_position + Vector3(0.0, 1.4, 0.0)
+				var to_t := tp - origin
+				if to_t.length() <= 28.0:
+					var d := fwd.dot(to_t.normalized())
+					if d > best_td_dot:
+						best_td_dot = d
+						best_td = node as DefenseTower
+		if best_td != null:
+			best_td.apply_overclock(7.0 if is_eng else 3.0)
+			WeaponViewmodel.spawn_tracer(world_effects_root, muzzle, best_td.global_position + Vector3(0.0, 1.5, 0.0), Color(0.24, 0.96, 1.0), 0.16)
+			play_sfx("upgrade", -4.0)
+			hud_event.emit("⚡ 扳手超频防线塔 [%s] (+45%%攻速)!" % best_td.pad_id, Color(0.24, 0.96, 1.0))
+			return true
 
 	# Otherwise mark an enemy as Priority Target (+35% Turret Focus-Fire!)
 	if is_inside_tree():

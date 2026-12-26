@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg_wmd_attack_chopper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0e2230"/>
+      <stop offset="100%" stop-color="#0a0f18"/>
+    </linearGradient>
+  </defs>
+  <polygon points="64,6 116,32 116,92 64,122 12,92 12,32" fill="url(#bg_wmd_attack_chopper)" stroke="#38d8ff" stroke-width="4.5"/>
+  <polygon points="64,15 107,37 107,87 64,112 21,87 21,37" fill="none" stroke="#38d8ff" stroke-opacity="0.38" stroke-width="2"/>
+  <path d="M22,36 L44,24 M106,36 L84,24 M22,88 L44,100 M106,88 L84,100" stroke="#38d8ff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="22" y1="36" x2="106" y2="36" stroke="#ffd447" stroke-width="5" stroke-linecap="round"/><line x1="64" y1="36" x2="64" y2="52" stroke="#d0e0f0" stroke-width="5"/><rect x="36" y="52" width="56" height="24" rx="10" fill="#2b3e50" stroke="#38d8ff" stroke-width="3"/><rect x="18" y="60" width="22" height="8" rx="3" fill="#38d8ff"/><line x1="40" y1="86" x2="88" y2="86" stroke="#90a8c0" stroke-width="4" stroke-linecap="round"/>
+</svg>

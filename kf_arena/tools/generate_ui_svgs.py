@@ -578,6 +578,65 @@ def generate_map_blueprints() -> None:
   <polygon points="110,19 115,24 110,29 105,24" fill="#2ef2a4"/>
 </svg>""",
     )
+    # 4. V6 Aegis Conduit (116x72m Dual-Lane Tower Defense Blueprint!)
+    write_svg(
+        "maps/map_aegis_conduit.svg",
+        """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 120" width="220" height="120">
+  <rect x="2" y="2" width="216" height="116" rx="7" fill="#09131e" stroke="#38d8ff" stroke-width="2"/>
+  <rect x="12" y="10" width="196" height="100" rx="4" fill="#101c2a" stroke="#486480" stroke-width="1.5"/>
+  <polyline points="38,18 38,44 74,44 74,72 98,72 98,94 110,98" fill="none" stroke="#ff8c2b" stroke-width="4" stroke-linejoin="round"/>
+  <polyline points="182,18 182,44 146,44 146,72 122,72 122,94 110,98" fill="none" stroke="#38d8ff" stroke-width="4" stroke-linejoin="round"/>
+  <rect x="52" y="54" width="116" height="8" rx="2" fill="#2c4158" stroke="#ffd447" stroke-width="1.2"/>
+  <circle cx="110" cy="96" r="10" fill="#0d2a3a" stroke="#38d8ff" stroke-width="2.5"/>
+  <circle cx="110" cy="96" r="4.5" fill="#ffd447"/>
+  <circle cx="56" cy="30" r="3" fill="#2ef2a4"/><circle cx="164" cy="30" r="3" fill="#2ef2a4"/>
+  <circle cx="88" cy="60" r="3.5" fill="#ffd447"/><circle cx="132" cy="60" r="3.5" fill="#ffd447"/>
+  <circle cx="86" cy="84" r="3" fill="#2ef2a4"/><circle cx="134" cy="84" r="3" fill="#2ef2a4"/>
+</svg>""",
+    )
+
+
+def generate_v6_td_and_wmd_svgs() -> None:
+    """V6 Tower Badges, 6 WMD Killstreak Icons, and 4 New TD Horde Enemy Icons."""
+    # 6 Tower Icons (towers/tower_<id>.svg)
+    tower_specs = [
+        ("pulse", "#ff9428", "#2d1d0c", '<rect x="38" y="66" width="52" height="36" rx="5" fill="#2b3340" stroke="#ff9428" stroke-width="3"/><rect x="48" y="26" width="10" height="44" rx="2" fill="#ffd447"/><rect x="70" y="26" width="10" height="44" rx="2" fill="#ffd447"/><circle cx="64" cy="84" r="8" fill="#ff9428"/>'),
+        ("cryo", "#38d8ff", "#0c2436", '<polygon points="64,20 84,56 64,104 44,56" fill="#38d8ff" fill-opacity="0.35" stroke="#38d8ff" stroke-width="3.5"/><circle cx="64" cy="60" r="18" fill="none" stroke="#c8f6ff" stroke-width="2.5" stroke-dasharray="7 4"/><circle cx="64" cy="60" r="7" fill="#ffffff"/>'),
+        ("arc", "#b66eff", "#211036", '<circle cx="64" cy="36" r="14" fill="#b66eff"/><rect x="46" y="54" width="36" height="8" rx="3" fill="#f5a623"/><rect x="42" y="68" width="44" height="8" rx="3" fill="#f5a623"/><rect x="38" y="82" width="52" height="10" rx="3" fill="#38d8ff"/><polyline points="30,34 48,46 42,60" fill="none" stroke="#38d8ff" stroke-width="3.5"/><polyline points="98,34 80,46 86,60" fill="none" stroke="#38d8ff" stroke-width="3.5"/>'),
+        ("beacon", "#2ef2a4", "#0c2d22", '<polygon points="64,22 96,42 96,86 64,106 32,86 32,42" fill="#2ef2a4" fill-opacity="0.22" stroke="#2ef2a4" stroke-width="3.5"/><rect x="57" y="42" width="14" height="44" rx="3" fill="#2ef2a4"/><rect x="42" y="57" width="44" height="14" rx="3" fill="#2ef2a4"/><circle cx="64" cy="64" r="6" fill="#ffd447"/>'),
+        ("vortex", "#ff3db4", "#2e0d28", '<circle cx="64" cy="64" r="34" fill="none" stroke="#b66eff" stroke-width="3" stroke-dasharray="14 6"/><circle cx="64" cy="64" r="22" fill="none" stroke="#ff3db4" stroke-width="3.5"/><circle cx="64" cy="64" r="12" fill="#090412" stroke="#ff3db4" stroke-width="2.5"/>'),
+        ("mortar", "#ff6224", "#2e150c", '<rect x="32" y="62" width="64" height="36" rx="5" fill="#2d2624" stroke="#ff6224" stroke-width="3"/><rect x="38" y="28" width="16" height="38" rx="3" fill="#ff9428"/><rect x="56" y="22" width="16" height="44" rx="3" fill="#ffd447"/><rect x="74" y="28" width="16" height="38" rx="3" fill="#ff9428"/>'),
+    ]
+    for tid, acc, dark, inner in tower_specs:
+        write_svg(f"towers/tower_{tid}.svg", _crest_shell(acc, dark, inner, f"tw_{tid}"))
+
+    # 6 WMD Killstreak Icons (support/wmd_<id>.svg)
+    wmd_specs = [
+        ("valkyrie_rpg", "#ff5238", "#30120e", '<line x1="26" y1="90" x2="96" y2="34" stroke="#5c6c54" stroke-width="14" stroke-linecap="round"/><polygon points="104,26 84,32 96,46" fill="#ff3b3b"/><circle cx="52" cy="68" r="7" fill="#ffd447"/>'),
+        ("precision_airstrike", "#ff9428", "#2d1b0c", '<polygon points="64,20 76,56 106,74 74,74 70,96 64,88 58,96 54,74 22,74 52,56" fill="#ff9428" stroke="#ffd447" stroke-width="2.5"/><circle cx="64" cy="106" r="6" fill="#ff3b3b"/>'),
+        ("attack_chopper", "#38d8ff", "#0e2230", '<line x1="22" y1="36" x2="106" y2="36" stroke="#ffd447" stroke-width="5" stroke-linecap="round"/><line x1="64" y1="36" x2="64" y2="52" stroke="#d0e0f0" stroke-width="5"/><rect x="36" y="52" width="56" height="24" rx="10" fill="#2b3e50" stroke="#38d8ff" stroke-width="3"/><rect x="18" y="60" width="22" height="8" rx="3" fill="#38d8ff"/><line x1="40" y1="86" x2="88" y2="86" stroke="#90a8c0" stroke-width="4" stroke-linecap="round"/>'),
+        ("orbital_emp", "#b66eff", "#1f1036", '<circle cx="64" cy="64" r="34" fill="#b66eff" fill-opacity="0.20" stroke="#38d8ff" stroke-width="3"/><polygon points="68,24 44,68 62,68 56,104 86,58 68,58" fill="#38d8ff" stroke="#ffffff" stroke-width="2"/>'),
+        ("orbital_ion", "#2ef2ff", "#0a2538", '<rect x="52" y="14" width="24" height="84" fill="#2ef2ff" fill-opacity="0.45"/><rect x="58" y="14" width="12" height="84" fill="#ffffff"/><ellipse cx="64" cy="98" rx="34" ry="10" fill="none" stroke="#2ef2ff" stroke-width="3.5"/>'),
+        ("micro_nuke", "#ffd447", "#362008", '<circle cx="64" cy="64" r="36" fill="#ffd447" fill-opacity="0.18" stroke="#ffd447" stroke-width="3.5"/><path d="M64,64 L44,32 A34,34 0 0,1 84,32 Z" fill="#ffd447"/><path d="M64,64 L96,76 A34,34 0 0,1 74,98 Z" fill="#ffd447"/><path d="M64,64 L54,98 A34,34 0 0,1 32,76 Z" fill="#ffd447"/><circle cx="64" cy="64" r="9" fill="#0d1118" stroke="#ffd447" stroke-width="3"/>'),
+    ]
+    for wid, acc, dark, inner in wmd_specs:
+        write_svg(f"support/wmd_{wid}.svg", _crest_shell(acc, dark, inner, f"wmd_{wid}"))
+
+    # 4 New TD Horde Enemy Icons (enemies/enemy_icon_<id>.svg)
+    enemy_specs = [
+        ("micro_swarmer", "#ff5238", '<circle cx="48" cy="48" r="24" fill="#4a261c" stroke="#ff5238" stroke-width="3"/><circle cx="48" cy="46" r="10" fill="#ff2e2e"/><circle cx="48" cy="46" r="4" fill="#ffffff"/>'),
+        ("splitter_carrier", "#ffd447", '<rect x="22" y="24" width="52" height="48" rx="8" fill="#3a2f16" stroke="#ffd447" stroke-width="3"/><circle cx="38" cy="40" r="7" fill="#ff8c2b"/><circle cx="58" cy="40" r="7" fill="#ff8c2b"/><circle cx="38" cy="58" r="7" fill="#ff8c2b"/><circle cx="58" cy="58" r="7" fill="#ff8c2b"/>'),
+        ("hover_skimmer", "#38d8ff", '<polygon points="48,18 74,56 48,74 22,56" fill="#183448" stroke="#38d8ff" stroke-width="3"/><circle cx="22" cy="50" r="8" fill="none" stroke="#38d8ff" stroke-width="3"/><circle cx="74" cy="50" r="8" fill="none" stroke="#38d8ff" stroke-width="3"/><circle cx="48" cy="46" r="6" fill="#ffffff"/>'),
+        ("phase_runner", "#ff3db4", '<polygon points="48,16 68,48 56,80 40,80 28,48" fill="#2e1028" stroke="#ff3db4" stroke-width="3"/><polygon points="48,26 58,48 48,68 38,48" fill="#ff3db4"/>'),
+    ]
+    for eid, col, inner in enemy_specs:
+        write_svg(
+            f"enemies/enemy_icon_{eid}.svg",
+            f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <rect x="4" y="4" width="88" height="88" rx="12" fill="#0c121b" stroke="{col}" stroke-width="3"/>
+  {inner}
+</svg>""",
+        )
 
 
 def main() -> None:
@@ -586,6 +645,7 @@ def main() -> None:
     generate_enemy_icons()
     generate_ui_icons()
     generate_map_blueprints()
+    generate_v6_td_and_wmd_svgs()
     count = 0
     for _root, _dirs, files in os.walk(UI_DIR):
         count += sum(1 for fn in files if fn.endswith(".svg"))

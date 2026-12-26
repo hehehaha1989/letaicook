@@ -74,9 +74,10 @@ func _initialize() -> void:
 	# 3. Smoke-test ALL 3 expanded Arena maps!
 	var arena_scene = load("res://scenes/arena.tscn")
 	_assert(arena_scene is PackedScene, "arena.tscn failed to load")
-	var sm := root.get_node_or_null("/root/SaveManager")
+	var sm := root.get_node_or_null("SaveManager")
 	var orig_map: String = String(sm.selected_map) if sm != null else "foundry_atrium"
 	var orig_perk: String = String(sm.selected_perk) if sm != null else "medic"
+	var orig_mode: String = String(sm.selected_mode) if sm != null else "standard_5w"
 
 	var map_tests := [
 		["foundry_atrium", "engineer"],
@@ -87,6 +88,7 @@ func _initialize() -> void:
 		var mid: String = pair[0]
 		var pid: String = pair[1]
 		if sm != null:
+			sm.selected_mode = "standard_5w"
 			sm.selected_map = mid
 			sm.selected_perk = pid
 		var arena := (arena_scene as PackedScene).instantiate() as ArenaController
@@ -127,6 +129,7 @@ func _initialize() -> void:
 	if sm != null:
 		sm.selected_map = orig_map
 		sm.selected_perk = orig_perk
+		sm.selected_mode = orig_mode
 
 	if _fails == 0:
 		print("SCENE_SMOKE_TESTS_PASSED")
