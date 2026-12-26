@@ -199,3 +199,4 @@
      - `test_combat_simulation.gd` → `COMBAT_SIM_TESTS_PASSED`（退出码 `0`，实测炮塔部署/超频/集火/自毁、暴走王步数印钞/移速增伤/震地步/500 步核爆/低音炮声波）。
      - `test_scenes_smoke.gd` → `SCENE_SMOKE_TESTS_PASSED`（退出码 `0`，全量校验 49 GLB、67 SVG、大厅 4 页及 3 张大型战场实机加载/部署/HUD 零裁切）。
      - 二轮 6 张 `1600×900` Vulkan GPU 实机截屏人工逐张复核（存放在对话 scratch 目录未污染仓库），并完成低音炮背面霓虹均衡器细节精修与复拍验收。
+     - **职业树持久化精修**：`SaveManager.load_save()` 新增旧版 V3 层号键（`2/4/6/8/10` → `3/7/12/18/25`）按天赋 ID 自动归位迁移与清理、转生保留已点天赋构筑模板、关闭窗口兜底刷盘（`flush()`），并在 `LobbyPerksPage` / `LobbyDeployPage` 升级金色高亮卡片、`✓ 已装配` 徽章与大厅直显生效天赋名；全部 3 组无头测试复测通过。

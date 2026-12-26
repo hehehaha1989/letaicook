@@ -331,9 +331,31 @@ func refresh() -> void:
 	wl1.add_theme_color_override("font_color", UIStyle.ACCENT_GOLD)
 	wpn_meta.add_child(wl1)
 	var wl2 := Label.new()
-	wl2.text = "已装配天赋：%d / 5" % talents.size()
-	wl2.add_theme_font_size_override("font_size", 12)
-	wl2.add_theme_color_override("font_color", UIStyle.TEXT_DIM)
+	var unlocked_tiers := 0
+	for t_i in PerkCatalog.TALENT_TIERS:
+		if lv >= t_i:
+			unlocked_tiers += 1
+	var t_names: Array[String] = []
+	for t_i in PerkCatalog.TALENT_TIERS:
+		if lv >= t_i:
+			var cid := String(sm.get_talent_choice(pid, t_i)) if sm != null else ""
+			if cid != "":
+				for opt in perk["talents"][t_i]:
+					if String(opt["id"]) == cid:
+						t_names.append(String(opt["name"]))
+						break
+	if t_names.is_empty() and unlocked_tiers > 0:
+		wl2.text = "⚠ 有 %d 个新天赋待装配 [PERKS]" % unlocked_tiers
+		wl2.add_theme_color_override("font_color", UIStyle.ACCENT_AMBER)
+	elif not t_names.is_empty():
+		var miss_txt := (" (尚余%d点)" % (unlocked_tiers - t_names.size())) if t_names.size() < unlocked_tiers else ""
+		wl2.text = "★ %s%s" % [" · ".join(t_names), miss_txt]
+		wl2.add_theme_color_override("font_color", UIStyle.ACCENT_MINT)
+	else:
+		wl2.text = "已装配天赋：0 / 5 (LV.3 解锁首层)"
+		wl2.add_theme_color_override("font_color", UIStyle.TEXT_DIM)
+	wl2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	wl2.add_theme_font_size_override("font_size", 11)
 	wpn_meta.add_child(wl2)
 
 	# Slots 2-4: Online Co-Op Lobby Standby Slots

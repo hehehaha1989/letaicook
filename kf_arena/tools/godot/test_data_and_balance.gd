@@ -138,7 +138,22 @@ func _initialize() -> void:
 	save_reload.load_save()
 	_assert(save_reload.selected_map == "skybridge_transit", "Selected map should persist across reload")
 	_assert(save_reload.get_perk_prestige("berserker") == 1, "Prestige rank should persist")
+	_assert(save_reload.get_talent_choice("berserker", 3) == "bz_skirmisher", "Prestige must preserve saved talent build template")
 	_assert(save_reload.get_class_relic_level("engineer") == 1 and save_reload.get_class_relic_level("strider") == 1, "New class relics should persist")
+	# Test legacy V3 tier keys ("2"/"4"/"6"/"8"/"10") auto-migration to ("3"/"7"/"12"/"18"/"25")!
+	save_reload.perk_talents["pyro"] = {"2": "pyro_range", "4": "pyro_thermite", "6": "pyro_blastsuit", "8": "pyro_fuel", "10": "pyro_inferno"}
+	save_reload.write_save()
+	var save_mig = load("res://scripts/core/save_manager.gd").new()
+	save_mig.save_path = "user://kf_arena_test_temp.json"
+	save_mig._init_defaults()
+	save_mig.load_save()
+	_assert(save_mig.get_talent_choice("pyro", 3) == "pyro_range", "Legacy tier 2 must migrate to tier 3")
+	_assert(save_mig.get_talent_choice("pyro", 7) == "pyro_thermite", "Legacy tier 4 must migrate to tier 7")
+	_assert(save_mig.get_talent_choice("pyro", 12) == "pyro_blastsuit", "Legacy tier 6 must migrate to tier 12")
+	_assert(save_mig.get_talent_choice("pyro", 18) == "pyro_fuel", "Legacy tier 8 must migrate to tier 18")
+	_assert(save_mig.get_talent_choice("pyro", 25) == "pyro_inferno", "Legacy tier 10 must migrate to tier 25")
+	_assert(save_mig.perk_talents["pyro"].size() == 5, "Orphaned legacy keys must be cleaned up after migration")
+	save_mig.free()
 	_assert(save_reload.get_class_relic_level("berserker") == 1, "Class relic level should persist")
 	_assert(int(save_reload.global_meta_levels["meta_hp"]) == 1, "Global meta should persist")
 	if FileAccess.file_exists("user://kf_arena_test_temp.json"):

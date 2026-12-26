@@ -12,6 +12,7 @@ signal perk_changed
 var _rail_box: VBoxContainer = null
 var _center_box: VBoxContainer = null
 var _tree_box: VBoxContainer = null
+var _tree_status_lbl: Label = null
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -66,6 +67,10 @@ func _build_layout() -> void:
 	rt.add_theme_color_override("font_color", UIStyle.ACCENT_CYAN)
 	rt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rh.add_child(rt)
+	_tree_status_lbl = Label.new()
+	_tree_status_lbl.add_theme_font_size_override("font_size", 11)
+	_tree_status_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_MINT)
+	rh.add_child(_tree_status_lbl)
 	rh.add_child(UIStyle.make_pill("LV.3 / 7 / 12 / 18 / 25", UIStyle.ACCENT_GOLD, 11))
 
 	var tree_scroll := ScrollContainer.new()
@@ -392,10 +397,28 @@ func _rebuild_tree(pid: String) -> void:
 	var perk := PerkCatalog.get_perk(pid)
 	var pcol: Color = perk["color"]
 	var lv: int = int(sm.get_perk_level(pid)) if sm != null else 1
+	var unlocked_cnt := 0
+	var picked_cnt := 0
+	for t_chk in PerkCatalog.TALENT_TIERS:
+		if lv >= t_chk:
+			unlocked_cnt += 1
+			if sm != null and String(sm.get_talent_choice(pid, t_chk)) != "":
+				picked_cnt += 1
+	if _tree_status_lbl != null:
+		if unlocked_cnt == 0:
+			_tree_status_lbl.text = "LV.3 解锁首层 · 点击即自动存档"
+			_tree_status_lbl.add_theme_color_override("font_color", UIStyle.TEXT_DIM)
+		elif picked_cnt < unlocked_cnt:
+			_tree_status_lbl.text = "⚠ 有 %d 层未装配！点击右侧卡片自动保存" % (unlocked_cnt - picked_cnt)
+			_tree_status_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_AMBER)
+		else:
+			_tree_status_lbl.text = "✓ 已装配 %d/%d · 自动存档" % [picked_cnt, unlocked_cnt]
+			_tree_status_lbl.add_theme_color_override("font_color", UIStyle.ACCENT_MINT)
 
 	for tier in PerkCatalog.TALENT_TIERS:
-		var unlocked := lv >= tier
-		var chosen: String = String(sm.get_talent_choice(pid, tier)) if sm != null else ""
+		var tier_cap: int = tier
+		var unlocked := lv >= tier_cap
+		var chosen: String = String(sm.get_talent_choice(pid, tier_cap)) if sm != null else ""
 
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
@@ -412,7 +435,7 @@ func _rebuild_tree(pid: String) -> void:
 		bvb.alignment = BoxContainer.ALIGNMENT_CENTER
 		badge.add_child(bvb)
 		var bl1 := Label.new()
-		bl1.text = "LV.%d" % tier
+		bl1.text = "LV.%d" % tier_cap
 		bl1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		bl1.add_theme_font_size_override("font_size", 15)
 		bl1.add_theme_color_override("font_color", pcol if unlocked else UIStyle.TEXT_MUTED)
@@ -424,15 +447,18 @@ func _rebuild_tree(pid: String) -> void:
 		bl2.add_theme_color_override("font_color", UIStyle.ACCENT_MINT if unlocked else UIStyle.TEXT_MUTED)
 		bvb.add_child(bl2)
 
-		for opt in perk["talents"][tier]:
+		for opt in perk["talents"][tier_cap]:
 			var oid: String = String(opt["id"])
+			var pid_cap: String = pid
 			var is_picked := (chosen == oid)
+			var is_active_pick := (is_picked and unlocked)
+			var is_saved_locked := (is_picked and not unlocked)
 			var card := PanelContainer.new()
 			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			card.add_theme_stylebox_override("panel", UIStyle.make_accent_card(
-				UIStyle.ACCENT_GOLD if is_picked else (pcol * Color(1, 1, 1, 0.6) if unlocked else Color(0.22, 0.26, 0.34)),
-				UIStyle.BG_CARD_HI if is_picked else (UIStyle.BG_CARD if unlocked else Color(0.05, 0.07, 0.10, 0.72)),
-				4 if is_picked else 2, 10, 8
+				UIStyle.ACCENT_GOLD if is_active_pick else (Color(0.65, 0.54, 0.22) if is_saved_locked else (pcol * Color(1, 1, 1, 0.55) if unlocked else Color(0.22, 0.26, 0.34))),
+				Color(0.20, 0.16, 0.055, 0.96) if is_active_pick else (UIStyle.BG_CARD if unlocked else Color(0.05, 0.07, 0.10, 0.72)),
+				5 if is_active_pick else 2, 10, 8
 			))
 			row.add_child(card)
 
@@ -443,7 +469,10 @@ func _rebuild_tree(pid: String) -> void:
 			btn.pressed.connect(func():
 				var s := _sm()
 				if s != null:
-					s.set_perk_talent(pid, tier, oid)
+					s.set_perk_talent(pid_cap, tier_cap, oid)
+				var cache := get_node_or_null("/root/AssetCache")
+				if cache != null and cache.has_method("play_sfx"):
+					cache.play_sfx("cash", -8.0, 1.15)
 				perk_changed.emit()
 				refresh()
 			)
@@ -455,15 +484,23 @@ func _rebuild_tree(pid: String) -> void:
 			cvb.add_theme_constant_override("separation", 3)
 			btn.add_child(cvb)
 
+			var head_r := HBoxContainer.new()
+			head_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cvb.add_child(head_r)
 			var ct := Label.new()
 			ct.text = ("%s " % ("★" if is_picked else "◇")) + String(opt["name"])
+			ct.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			ct.add_theme_font_size_override("font_size", 14)
-			ct.add_theme_color_override("font_color", UIStyle.ACCENT_GOLD if is_picked else (Color.WHITE if unlocked else UIStyle.TEXT_MUTED))
-			cvb.add_child(ct)
+			ct.add_theme_color_override("font_color", UIStyle.ACCENT_GOLD if is_active_pick else (Color.WHITE if unlocked else UIStyle.TEXT_MUTED))
+			head_r.add_child(ct)
+			if is_active_pick:
+				head_r.add_child(UIStyle.make_pill("✓ 已装配", UIStyle.ACCENT_GOLD, 10))
+			elif is_saved_locked:
+				head_r.add_child(UIStyle.make_pill("已预存·LV.%d生效" % tier_cap, Color(0.70, 0.58, 0.25), 10))
 
 			var cd := Label.new()
 			cd.text = String(opt["desc"])
 			cd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			cd.add_theme_font_size_override("font_size", 12)
-			cd.add_theme_color_override("font_color", UIStyle.TEXT_DIM if unlocked else UIStyle.TEXT_MUTED)
+			cd.add_theme_color_override("font_color", Color(0.95, 0.92, 0.82) if is_active_pick else (UIStyle.TEXT_DIM if unlocked else UIStyle.TEXT_MUTED))
 			cvb.add_child(cd)

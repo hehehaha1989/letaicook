@@ -33,6 +33,14 @@ func _ready() -> void:
 	_init_defaults()
 	load_save()
 
+func _notification(what: int) -> void:
+	if DisplayServer.get_name() != "headless" and (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED):
+		write_save()
+
+func _exit_tree() -> void:
+	if DisplayServer.get_name() != "headless":
+		write_save()
+
 func _init_defaults() -> void:
 	perk_xp.clear()
 	perk_level.clear()
@@ -82,18 +90,66 @@ func load_save() -> void:
 	var saved_pr: Dictionary = d.get("perk_prestige", {})
 	var saved_talents: Dictionary = d.get("perk_talents", {})
 	var saved_relics: Dictionary = d.get("class_relic_levels", {})
+	var migrated_any: bool = false
 	for pid in PerkCatalog.PERK_ORDER:
 		var xp_val: int = maxi(0, int(saved_xp.get(pid, 0)))
 		perk_xp[pid] = xp_val
 		perk_level[pid] = PerkCatalog.level_from_xp(xp_val)
 		perk_prestige[pid] = clampi(int(saved_pr.get(pid, 0)), 0, PerkCatalog.MAX_PRESTIGE)
 		var t_raw = saved_talents.get(pid, {})
-		perk_talents[pid] = t_raw.duplicate(true) if typeof(t_raw) == TYPE_DICTIONARY else {}
+		if typeof(t_raw) == TYPE_DICTIONARY:
+			var mig := _migrate_and_validate_talents(pid, t_raw as Dictionary)
+			perk_talents[pid] = mig["clean"]
+			if bool(mig["changed"]):
+				migrated_any = true
+		else:
+			perk_talents[pid] = {}
 		class_relic_levels[pid] = clampi(int(saved_relics.get(pid, 0)), 0, 5)
 
 	var saved_gm: Dictionary = d.get("global_meta_levels", {})
 	for gid in MetaCatalog.GLOBAL_ORDER:
 		global_meta_levels[gid] = clampi(int(saved_gm.get(gid, 0)), 0, 10)
+
+	if migrated_any:
+		write_save()
+
+func _migrate_and_validate_talents(pid: String, raw_map: Dictionary) -> Dictionary:
+	# Build lookup: talent_id -> true current tier in PerkCatalog (auto-rehomes legacy 2/4/6/8/10 keys!)
+	var perk := PerkCatalog.get_perk(pid)
+	var talents_by_tier: Dictionary = perk.get("talents", {})
+	var id_to_tier: Dictionary = {}
+	for t_key in talents_by_tier.keys():
+		var t_int: int = int(t_key)
+		for opt in talents_by_tier[t_key]:
+			id_to_tier[String(opt["id"])] = str(t_int)
+
+	var clean: Dictionary = {}
+	var changed: bool = false
+	# Pass 1: preserve valid entries already stored under current tier keys
+	for tier in PerkCatalog.TALENT_TIERS:
+		var k := str(tier)
+		if raw_map.has(k):
+			var cid := String(raw_map[k])
+			if id_to_tier.get(cid, "") == k:
+				clean[k] = cid
+			else:
+				changed = true
+	# Pass 2: rescue any legacy/mismatched tier keys (e.g. V3 "2"/"4"/"6"/"8"/"10") into their true current tier
+	for old_k in raw_map.keys():
+		var old_k_str := String(old_k)
+		var cid := String(raw_map[old_k])
+		if id_to_tier.has(cid):
+			var true_k: String = String(id_to_tier[cid])
+			if not clean.has(true_k):
+				clean[true_k] = cid
+				changed = true
+			elif old_k_str != true_k:
+				changed = true
+		else:
+			changed = true
+	if clean.size() != raw_map.size():
+		changed = true
+	return {"clean": clean, "changed": changed}
 
 func write_save() -> void:
 	var payload := {
@@ -119,6 +175,7 @@ func write_save() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(payload, "\t"))
+		f.flush()
 		f.close()
 
 func reset_save_for_test() -> void:
@@ -195,7 +252,7 @@ func prestige_perk(pid: String) -> Dictionary:
 	perk_prestige[pid] = old_p + 1
 	perk_xp[pid] = 0
 	perk_level[pid] = 1
-	perk_talents[pid] = {}
+	# Preserve perk_talents[pid] as remembered build template (auto-reactivates once level reaches each tier!)
 	vault_cores += jackpot
 	write_save()
 	save_updated.emit()
